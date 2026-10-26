@@ -1,22 +1,22 @@
-language: "ko-KR"
+language: 'ko-KR'
 reviews:
   poem: false
   path_filters:
-    - "!pnpm-lock.yaml"
-    - "!dist/**"
-    - "!public/**"
-    - "!src/assets/**"
+    - '!pnpm-lock.yaml'
+    - '!dist/**'
+    - '!public/**'
+    - '!src/assets/**'
   path_instructions:
-    - path: "src/**/*.{ts,tsx}"
+    - path: 'src/**/*.{ts,tsx}'
       instructions: |
         - any 사용, 불필요한 타입 단언(as) 확인
         - 백엔드 ApiResponse 형태({ isSuccess, data, error: { code, message } })에 맞게 타입을 정의했는지 확인
         - 비밀값·API 주소 하드코딩 여부 확인 (환경변수 사용)
-    - path: "src/**/*.tsx"
+    - path: 'src/**/*.tsx'
       instructions: |
         - useEffect · useCallback · useMemo 의존성 배열 누락 확인
         - 불필요한 리렌더, 리스트 key 누락 확인
         - 권한(관리자/제안자 × 직무)에 따라 버튼·화면이 바르게 노출되는지 확인
         - 접근성: button/label 사용, img alt 확인
-    - path: ".env.example"
-      instructions: "VITE_ 접두사 변수는 브라우저에 노출되므로 비밀값을 넣지 않았는지 확인"
+    - path: '.env.example'
+      instructions: 'VITE_ 접두사 변수는 브라우저에 노출되므로 비밀값을 넣지 않았는지 확인'
