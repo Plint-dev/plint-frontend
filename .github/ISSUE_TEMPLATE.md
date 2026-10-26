@@ -1,9 +1,9 @@
 ---
 name: 📌 이슈
 about: 기능 · 버그 · 작업 모두 이 템플릿을 사용해요
-title: "type: 작업 요약"
-labels: ""
-assignees: ""
+title: 'type: 작업 요약'
+labels: ''
+assignees: ''
 ---
 
 <!-- 제목의 type을 바꿔주세요 (feat / fix / refactor / style / docs / test / chore / ci) -->
