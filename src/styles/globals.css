@@ -1,0 +1,59 @@
+@import 'tailwindcss';
+
+/* Figma '컴포넌트 > 기초 · v4' 기준 */
+@theme {
+  --font-sans: 'IBM Plex Sans KR', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* 글자 */
+  --color-fg: #17181a;
+  --color-fg-strong: #3a3d42;
+  --color-fg-sub: #5b5f66;
+  --color-fg-muted: #8b8e94;
+  --color-fg-faint: #9a9ca1;
+  --color-fg-disabled: #c9cbd0;
+
+  /* 강조 · 상태 */
+  --color-primary: #1f56d4;
+  --color-success: #18794e;
+  --color-warning: #8a5300;
+  --color-conflict: #b4410a;
+  --color-danger: #c0362c;
+  --color-danger-button: #c73d29;
+
+  /* 연한 바탕 */
+  --color-primary-soft: #e8eefb;
+  --color-success-soft: #e7f3ec;
+  --color-warning-soft: #fff4e0;
+  --color-conflict-soft: #fdeee6;
+  --color-danger-soft: #fcebe8;
+
+  /* 바탕 · 선 */
+  --color-surface: #ffffff;
+  --color-page: #fafaf8;
+  --color-subtle: #f7f7f5;
+  --color-secondary: #f1f1ee;
+  --color-avatar: #edeff1;
+  --color-line: #e9e9e5;
+  --color-input-border: #dededa;
+  --color-border-strong: #c9cbd0;
+  --color-dark: #17181a;
+
+  /* 컴포넌트에서만 쓰는 값 */
+  --color-outline: #d9d9d5;
+  --color-warning-line: #d9c799;
+  --color-fill: #f3f3f0;
+  --color-disabled-bg: #e2e2de;
+  --color-disabled-fg: #9ea1a6;
+  --color-dot-gray: #b0b3b8;
+  --color-toast-action: #8fb3ff;
+  --color-toast-error: #ff7a6b;
+  --color-dim: rgb(23 23 26 / 0.4);
+
+  /* 그림자 (확인 창 · 토스트) */
+  --shadow-pop: 0 8px 12px rgb(0 0 0 / 0.16);
+}
+
+body {
+  @apply bg-page font-sans text-fg;
+}

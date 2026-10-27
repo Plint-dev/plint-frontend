@@ -1,0 +1,76 @@
+import { createBrowserRouter } from 'react-router';
+
+import InviteAcceptPage from '@/pages/auth/InviteAcceptPage';
+import LoginPage from '@/pages/auth/LoginPage';
+import SignupPage from '@/pages/auth/SignupPage';
+import DocumentComparePage from '@/pages/document/DocumentComparePage';
+import DocumentNewVersionPage from '@/pages/document/DocumentNewVersionPage';
+import DocumentReviewPage from '@/pages/document/DocumentReviewPage';
+import DocumentTimelinePage from '@/pages/document/DocumentTimelinePage';
+import DocumentUploadPage from '@/pages/document/DocumentUploadPage';
+import FeedbackPage from '@/pages/feedback/FeedbackPage';
+import FindTeamPage from '@/pages/find-team/FindTeamPage';
+import HomePage from '@/pages/home/HomePage';
+import IssueDetailPage from '@/pages/issue/IssueDetailPage';
+import IssueListPage from '@/pages/issue/IssueListPage';
+import MemberPage from '@/pages/member/MemberPage';
+import TeamSettingPage from '@/pages/member/TeamSettingPage';
+import NotFoundPage from '@/pages/NotFoundPage';
+import OnboardingPage from '@/pages/onboarding/OnboardingPage';
+import WelcomePage from '@/pages/onboarding/WelcomePage';
+import RecruitPage from '@/pages/recruit/RecruitPage';
+import RequirementListPage from '@/pages/requirement/RequirementListPage';
+import SchedulePage from '@/pages/schedule/SchedulePage';
+import TaskDetailPage from '@/pages/task/TaskDetailPage';
+import TaskListPage from '@/pages/task/TaskListPage';
+import TeamRulePage from '@/pages/team-rule/TeamRulePage';
+
+// 화면 번호는 Figma '와이어프레임_세부 화면' 기준
+const router = createBrowserRouter([
+  // 01 로그인 · 가입 · 초대
+  { path: '/login', element: <LoginPage /> },
+  { path: '/signup', element: <SignupPage /> },
+  { path: '/invite/:inviteCode', element: <InviteAcceptPage /> },
+
+  // 16 가입 후 선택 · 19 합류 첫 화면
+  { path: '/onboarding', element: <OnboardingPage /> },
+  { path: '/welcome', element: <WelcomePage /> },
+
+  // 02 홈
+  { path: '/', element: <HomePage /> },
+
+  // 03 ~ 07 기획서
+  { path: '/documents/upload', element: <DocumentUploadPage /> },
+  { path: '/documents/review', element: <DocumentReviewPage /> },
+  { path: '/documents/compare', element: <DocumentComparePage /> },
+  { path: '/documents/new-version', element: <DocumentNewVersionPage /> },
+  { path: '/documents/timeline', element: <DocumentTimelinePage /> },
+
+  // 08 요구사항
+  { path: '/requirements', element: <RequirementListPage /> },
+
+  // 09 이슈 · 결정
+  { path: '/issues', element: <IssueListPage /> },
+  { path: '/issues/:issueId', element: <IssueDetailPage /> },
+
+  // 10 · 11 태스크
+  { path: '/tasks', element: <TaskListPage /> },
+  { path: '/tasks/:taskId', element: <TaskDetailPage /> },
+
+  // 12 일정 · 13 사용자 피드백 · 14 팀 규칙
+  { path: '/schedule', element: <SchedulePage /> },
+  { path: '/feedback', element: <FeedbackPage /> },
+  { path: '/team-rules', element: <TeamRulePage /> },
+
+  // 15 멤버 · 역할 · 팀 설정
+  { path: '/members', element: <MemberPage /> },
+  { path: '/settings', element: <TeamSettingPage /> },
+
+  // 17 팀원 모집 · 18 팀 찾기
+  { path: '/recruit', element: <RecruitPage /> },
+  { path: '/find-team', element: <FindTeamPage /> },
+
+  { path: '*', element: <NotFoundPage /> },
+]);
+
+export default router;
