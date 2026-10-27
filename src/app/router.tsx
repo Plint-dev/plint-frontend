@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router';
 
+import PageLayout from '@/components/layout/PageLayout';
 import InviteAcceptPage from '@/pages/auth/InviteAcceptPage';
 import LoginPage from '@/pages/auth/LoginPage';
 import SignupPage from '@/pages/auth/SignupPage';
@@ -36,38 +37,46 @@ const router = createBrowserRouter([
   { path: '/onboarding', element: <OnboardingPage /> },
   { path: '/welcome', element: <WelcomePage /> },
 
-  // 02 홈
-  { path: '/', element: <HomePage /> },
+  // 로그인 후 화면: 사이드바 + 상단 바
+  {
+    element: <PageLayout />,
+    children: [
+      // 02 홈
+      { path: '/', element: <HomePage /> },
 
-  // 03 ~ 07 기획서
-  { path: '/documents/upload', element: <DocumentUploadPage /> },
-  { path: '/documents/review', element: <DocumentReviewPage /> },
-  { path: '/documents/compare', element: <DocumentComparePage /> },
-  { path: '/documents/new-version', element: <DocumentNewVersionPage /> },
-  { path: '/documents/timeline', element: <DocumentTimelinePage /> },
+      // 03 ~ 07 기획서
+      { path: '/documents/upload', element: <DocumentUploadPage /> },
+      { path: '/documents/review', element: <DocumentReviewPage /> },
+      { path: '/documents/compare', element: <DocumentComparePage /> },
+      { path: '/documents/new-version', element: <DocumentNewVersionPage /> },
+      { path: '/documents/timeline', element: <DocumentTimelinePage /> },
 
-  // 08 요구사항
-  { path: '/requirements', element: <RequirementListPage /> },
+      // 08 요구사항
+      { path: '/requirements', element: <RequirementListPage /> },
 
-  // 09 이슈 · 결정
-  { path: '/issues', element: <IssueListPage /> },
-  { path: '/issues/:issueId', element: <IssueDetailPage /> },
+      // 09 이슈 · 결정
+      { path: '/issues', element: <IssueListPage /> },
+      { path: '/issues/:issueId', element: <IssueDetailPage /> },
 
-  // 10 · 11 태스크
-  { path: '/tasks', element: <TaskListPage /> },
-  { path: '/tasks/:taskId', element: <TaskDetailPage /> },
+      // 10 · 11 태스크
+      { path: '/tasks', element: <TaskListPage /> },
+      { path: '/tasks/:taskId', element: <TaskDetailPage /> },
 
-  // 12 일정 · 13 사용자 피드백 · 14 팀 규칙
-  { path: '/schedule', element: <SchedulePage /> },
-  { path: '/feedback', element: <FeedbackPage /> },
-  { path: '/team-rules', element: <TeamRulePage /> },
+      // 12 일정 · 13 사용자 피드백 · 14 팀 규칙
+      { path: '/schedule', element: <SchedulePage /> },
+      { path: '/feedback', element: <FeedbackPage /> },
+      { path: '/team-rules', element: <TeamRulePage /> },
 
-  // 15 멤버 · 역할 · 팀 설정
-  { path: '/members', element: <MemberPage /> },
-  { path: '/settings', element: <TeamSettingPage /> },
+      // 15 멤버 · 역할 · 팀 설정
+      { path: '/members', element: <MemberPage /> },
+      { path: '/settings', element: <TeamSettingPage /> },
 
-  // 17 팀원 모집 · 18 팀 찾기
-  { path: '/recruit', element: <RecruitPage /> },
+      // 17 팀원 모집
+      { path: '/recruit', element: <RecruitPage /> },
+    ],
+  },
+
+  // 18 팀 찾기 (팀 없이 들어오는 화면)
   { path: '/find-team', element: <FindTeamPage /> },
 
   { path: '*', element: <NotFoundPage /> },
