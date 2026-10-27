@@ -14,7 +14,7 @@ interface SelectOption {
 
 interface SelectProps extends Omit<
   ComponentProps<'select'>,
-  'children' | 'value' | 'defaultValue'
+  'children' | 'value' | 'defaultValue' | 'multiple'
 > {
   // 칩 색이 선택 값에 따라 바뀌어서 제어 컴포넌트로만 사용
   value: string;
@@ -76,6 +76,10 @@ const Select = ({
           )}
           {...props}
         >
+          {/* 빈 값에 맞는 옵션이 없으면 브라우저가 첫 옵션을 선택된 것처럼 보여줌 */}
+          {!hasValue && options.every((option) => option.value !== '') && (
+            <option value="" hidden />
+          )}
           {options.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}

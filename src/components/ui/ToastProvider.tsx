@@ -22,7 +22,7 @@ const getTopOpenDialog = () => {
 
 const ToastProvider = ({ children }: ToastProviderProps) => {
   const [toast, setToast] = useState<ToastOptions | null>(null);
-  const [host, setHost] = useState<HTMLDialogElement | null>(null);
+  const [host, setHost] = useState<HTMLDialogElement | null>(getTopOpenDialog);
   const timerRef = useRef<number | undefined>(undefined);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -46,14 +46,15 @@ const ToastProvider = ({ children }: ToastProviderProps) => {
 
   useEffect(() => () => window.clearTimeout(timerRef.current), []);
 
-  // 모달이 닫히면 토스트를 body로 되돌림
+  // 토스트가 떠 있는 중에 모달이 열리거나 닫혀도 렌더링 위치를 따라감
   useEffect(() => {
-    if (!host) return;
-
-    const handleClose = () => setHost(null);
-    host.addEventListener('close', handleClose);
-    return () => host.removeEventListener('close', handleClose);
-  }, [host]);
+    const observer = new MutationObserver(() => setHost(getTopOpenDialog()));
+    observer.observe(document.body, {
+      subtree: true,
+      attributeFilter: ['open'],
+    });
+    return () => observer.disconnect();
+  }, []);
 
   // 모달보다 위에 보이도록 popover 맨 위 레이어에 띄움.
   // 읽기 프로그램 알림이 끊기지 않게 늘 열어 두고, 토스트가 바뀔 때마다 다시 열어 맨 앞으로
@@ -95,7 +96,8 @@ const ToastProvider = ({ children }: ToastProviderProps) => {
             />
           )}
         </div>,
-        host ?? document.body,
+        // 모달이 열린 채로 DOM에서 빠지면 open 속성 변화가 없어 감지 못 함 → body로
+        host?.isConnected ? host : document.body,
       )}
     </ToastContext>
   );
