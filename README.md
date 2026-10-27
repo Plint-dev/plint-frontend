@@ -93,7 +93,7 @@
 | Framework       | React `19`       |
 | Build Tool      | Vite             |
 | Language        | TypeScript       |
-| Routing         | React Router     |
+| Routing         | React Router 8   |
 | Styling         | Tailwind CSS     |
 | Server State    | TanStack Query   |
 | Client State    | Zustand          |
@@ -375,7 +375,7 @@ export default IssueRow;
 import { useState } from 'react';
 
 // 2. 외부 라이브러리
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 
 // 3. 내부 절대경로 (features, components, store, lib, ...)
@@ -417,10 +417,10 @@ import type { IssueItem } from '@/features/issue/types';
 
 ### 요구 사항
 
-| 항목    | 버전                                      |
-| ------- | ----------------------------------------- |
-| Node.js | `20.19` 이상 또는 `22.12` 이상 (LTS 권장) |
-| pnpm    | 미설치 시 `corepack enable pnpm`          |
+| 항목    | 버전                               |
+| ------- | ---------------------------------- |
+| Node.js | `22.22` 이상 (React Router 8 요구) |
+| pnpm    | 미설치 시 `corepack enable pnpm`   |
 
 ### 설치 및 실행
 
