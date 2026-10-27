@@ -33,7 +33,6 @@ const Select = ({
   const generatedId = useId();
   const selectId = id ?? generatedId;
   const isChip = variant === 'chip';
-  // 칩: 값이 비면(전체) 보조색, 고르면 진한 글자
   const hasValue = value !== undefined && value !== '';
 
   return (

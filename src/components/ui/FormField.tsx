@@ -8,7 +8,7 @@ interface FormFieldProps {
   children: ReactNode;
 }
 
-// 라벨 + 입력칸 + 오류 문구 묶음. 오류는 토스트 대신 칸 바로 아래에 표시
+// 입력 오류는 토스트가 아니라 칸 바로 아래에 표시 (Figma 얼럿/입력 오류)
 const FormField = ({
   id,
   label,

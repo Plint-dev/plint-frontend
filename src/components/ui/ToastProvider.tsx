@@ -13,7 +13,6 @@ interface ToastProviderProps {
 const DURATION_MS = 4000;
 const DURATION_WITH_ACTION_MS = 6000;
 
-// 한 번에 하나만 — 새 토스트가 오면 이전 것을 바로 교체
 const ToastProvider = ({ children }: ToastProviderProps) => {
   const [toast, setToast] = useState<ToastOptions | null>(null);
   const timerRef = useRef<number | undefined>(undefined);

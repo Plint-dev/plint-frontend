@@ -32,7 +32,6 @@ const Modal = ({
     if (!isOpen && dialog.open) dialog.close();
   }, [isOpen]);
 
-  // 배경(dialog 자신)을 눌렀을 때만 닫기. 안쪽 패널 클릭은 무시
   const handleClick = (event: MouseEvent<HTMLDialogElement>) => {
     if (closeOnBackdrop && event.target === event.currentTarget) onClose();
   };
@@ -42,7 +41,7 @@ const Modal = ({
       ref={dialogRef}
       aria-labelledby={labelledBy}
       onCancel={(event) => {
-        // Esc는 취소와 같음. 열림 상태는 부모가 관리
+        // 브라우저가 직접 닫지 않게 막고, 닫기는 부모의 isOpen으로만
         event.preventDefault();
         onClose();
       }}

@@ -5,7 +5,6 @@ interface ArrowDownIconProps {
   className?: string;
 }
 
-// Figma icon/아래 — 색은 currentColor로 부모 글자색을 따름
 const ArrowDownIcon = ({ size = 16, className }: ArrowDownIconProps) => {
   return (
     <svg
