@@ -8,7 +8,8 @@ interface ModalProps {
   onClose: () => void;
   // 위험한 작업은 false — 배경 클릭으로 닫히지 않음
   closeOnBackdrop?: boolean;
-  labelledBy?: string;
+  // 제목 요소의 id. 스크린 리더가 창 이름으로 읽음
+  labelledBy: string;
   className?: string;
   children: ReactNode;
 }

@@ -32,6 +32,8 @@ const Input = ({
   error,
   id,
   className,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
   ...props
 }: InputProps) => {
   const generatedId = useId();
@@ -41,14 +43,18 @@ const Input = ({
     <FormField id={inputId} label={label} error={error}>
       <input
         id={inputId}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${inputId}-error` : undefined}
+        aria-invalid={error ? true : ariaInvalid}
+        aria-describedby={
+          [ariaDescribedBy, error && `${inputId}-error`]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
         className={cn(
           'w-full border leading-normal text-fg outline-none placeholder:text-fg-muted disabled:cursor-not-allowed disabled:text-fg-disabled',
           BOX_CLASS[variant],
           // 포커스 1.5px = 테두리 1px + 링 0.5px (크기 변화 없음)
           error
-            ? 'border-danger'
+            ? 'border-danger focus:ring-[0.5px] focus:ring-danger'
             : cn(
                 BORDER_CLASS[variant],
                 'focus:border-primary focus:ring-[0.5px] focus:ring-primary',

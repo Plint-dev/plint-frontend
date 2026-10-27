@@ -12,7 +12,12 @@ interface SelectOption {
   label: string;
 }
 
-interface SelectProps extends Omit<ComponentProps<'select'>, 'children'> {
+interface SelectProps extends Omit<
+  ComponentProps<'select'>,
+  'children' | 'value' | 'defaultValue'
+> {
+  // 칩 색이 선택 값에 따라 바뀌어서 제어 컴포넌트로만 사용
+  value: string;
   options: SelectOption[];
   variant?: SelectVariant;
   label?: string;
@@ -28,12 +33,14 @@ const Select = ({
   id,
   value,
   className,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
   ...props
 }: SelectProps) => {
   const generatedId = useId();
   const selectId = id ?? generatedId;
   const isChip = variant === 'chip';
-  const hasValue = value !== undefined && value !== '';
+  const hasValue = value !== '';
 
   return (
     <FormField
@@ -46,8 +53,12 @@ const Select = ({
         <select
           id={selectId}
           value={value}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${selectId}-error` : undefined}
+          aria-invalid={error ? true : ariaInvalid}
+          aria-describedby={
+            [ariaDescribedBy, error && `${selectId}-error`]
+              .filter(Boolean)
+              .join(' ') || undefined
+          }
           className={cn(
             'w-full cursor-pointer appearance-none leading-normal outline-none disabled:cursor-not-allowed disabled:text-fg-disabled',
             isChip
@@ -58,7 +69,7 @@ const Select = ({
               : cn(
                   'h-10 rounded-[10px] border bg-surface pr-[30px] pl-3 text-sm text-fg',
                   error
-                    ? 'border-danger'
+                    ? 'border-danger focus:ring-[0.5px] focus:ring-danger'
                     : 'border-input-border focus:border-primary focus:ring-[0.5px] focus:ring-primary',
                 ),
             className,

@@ -9,7 +9,15 @@ interface TextareaProps extends ComponentProps<'textarea'> {
   error?: string;
 }
 
-const Textarea = ({ label, error, id, className, ...props }: TextareaProps) => {
+const Textarea = ({
+  label,
+  error,
+  id,
+  className,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
+  ...props
+}: TextareaProps) => {
   const generatedId = useId();
   const textareaId = id ?? generatedId;
 
@@ -17,12 +25,16 @@ const Textarea = ({ label, error, id, className, ...props }: TextareaProps) => {
     <FormField id={textareaId} label={label} error={error}>
       <textarea
         id={textareaId}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${textareaId}-error` : undefined}
+        aria-invalid={error ? true : ariaInvalid}
+        aria-describedby={
+          [ariaDescribedBy, error && `${textareaId}-error`]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
         className={cn(
           'h-22 w-full resize-none rounded-lg border bg-fill p-3 text-sm leading-normal text-fg outline-none placeholder:text-fg-muted disabled:cursor-not-allowed disabled:text-fg-disabled',
           error
-            ? 'border-danger'
+            ? 'border-danger focus:ring-[0.5px] focus:ring-danger'
             : 'border-transparent focus:border-primary focus:ring-[0.5px] focus:ring-primary',
           className,
         )}

@@ -10,13 +10,13 @@ interface ToastProps {
 
 const Toast = ({ message, type = 'default', action }: ToastProps) => {
   return (
-    <div className="flex items-center gap-4 rounded-[10px] bg-dark px-[18px] py-3 text-sm leading-normal whitespace-nowrap shadow-pop">
+    <div className="flex max-w-[calc(100vw-32px)] items-center gap-4 rounded-[10px] bg-dark px-[18px] py-3 text-sm leading-normal shadow-pop">
       <div className="flex items-center gap-2">
         {type !== 'default' && (
           <span
             aria-hidden="true"
             className={cn(
-              'size-2 rounded-full',
+              'size-2 shrink-0 rounded-full',
               type === 'error' ? 'bg-toast-error' : 'bg-fg-muted',
             )}
           />
@@ -27,7 +27,7 @@ const Toast = ({ message, type = 'default', action }: ToastProps) => {
         <button
           type="button"
           onClick={action.onClick}
-          className="cursor-pointer font-semibold text-toast-action"
+          className="shrink-0 cursor-pointer font-semibold whitespace-nowrap text-toast-action"
         >
           {action.label}
         </button>
