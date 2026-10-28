@@ -1,0 +1,195 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+
+import HomeHeading from '@/components/home/HomeHeading';
+import HomeSection from '@/components/home/HomeSection';
+import OpinionStatusIcon from '@/components/home/OpinionStatusIcon';
+import Button from '@/components/ui/Button';
+import StatusDot from '@/components/ui/StatusDot';
+import { MOCK_HOME_MEMBER } from '@/mocks/home';
+
+import type { HomeTaskStatus } from '@/mocks/home';
+
+interface MemberHomeProps {
+  firstName: string;
+}
+
+const TASK_STATUS: Record<
+  HomeTaskStatus,
+  { label: string; color: 'blue' | 'gray' }
+> = {
+  IN_PROGRESS: { label: '진행 중', color: 'blue' },
+  TODO: { label: '할 일', color: 'gray' },
+};
+
+const getHeadline = (
+  firstName: string,
+  unansweredCount: number,
+  blockedCount: number,
+  hasPlanChange: boolean,
+  taskCount: number,
+) => {
+  if (unansweredCount > 0)
+    return `${firstName} 님, 답해야 할 의견 요청이 ${unansweredCount}개 있어요`;
+  if (blockedCount > 0)
+    return `${firstName} 님, 막힌 태스크가 ${blockedCount}개 있어요`;
+  if (hasPlanChange)
+    return `${firstName} 님, 내 작업과 관련된 기획이 바뀌었어요`;
+  return `${firstName} 님, 오늘 할 태스크는 ${taskCount}개예요`;
+};
+
+const HEAD_CELL = 'px-0 text-[13px] font-medium text-fg-sub';
+const CELL = 'text-center text-[13px]';
+
+// 02d 관리자가 아닌 멤버의 홈
+const MemberHome = ({ firstName }: MemberHomeProps) => {
+  const navigate = useNavigate();
+  const { tasks, opinionRequests, hasPlanChange } = MOCK_HOME_MEMBER;
+  // TODO: 닫기 상태는 알림 읽음 API로 저장 (지금은 화면에서만 숨김)
+  const [isPlanBannerOpen, setIsPlanBannerOpen] = useState(hasPlanChange);
+
+  const unansweredCount = opinionRequests.filter((r) => !r.isAnswered).length;
+  const blockedCount = tasks.filter((task) => task.isBlocked).length;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <HomeHeading
+        title={getHeadline(
+          firstName,
+          unansweredCount,
+          blockedCount,
+          hasPlanChange,
+          tasks.length,
+        )}
+      />
+
+      {isPlanBannerOpen && (
+        <div className="flex items-center gap-3 rounded-lg bg-primary-soft p-5">
+          <p className="flex-1 text-[15px] leading-normal font-semibold text-primary">
+            내 작업과 관련된 기획이 바뀌었어요
+          </p>
+          <Button size="sm" onClick={() => navigate('/documents/review')}>
+            원문에서 보기 →
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setIsPlanBannerOpen(false)}
+          >
+            닫기
+          </Button>
+        </div>
+      )}
+
+      <HomeSection title="내 태스크">
+        {tasks.length === 0 ? (
+          <p className="px-4 text-[13px] leading-normal text-fg-sub">
+            현재 내 관련 태스크가 없습니다.
+          </p>
+        ) : (
+          <table className="w-full table-fixed leading-normal">
+            <thead>
+              <tr className="h-10 border-b border-line">
+                <th className={`${HEAD_CELL} pl-4 text-left`}>태스크</th>
+                <th className={`${HEAD_CELL} w-[102px]`}>상태</th>
+                <th className={`${HEAD_CELL} w-[152px]`}>막힘</th>
+                <th className={`${HEAD_CELL} w-[132px]`}>결정</th>
+                <th className={`${HEAD_CELL} w-[158px] pr-4`}>기간</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tasks.map((task) => {
+                const status = TASK_STATUS[task.status];
+
+                return (
+                  <tr
+                    key={task.id}
+                    className="h-12 border-b border-line last:border-b-0"
+                  >
+                    <td className="pl-4">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Link
+                          to={`/tasks/${task.id}`}
+                          className="truncate text-[13px] hover:underline"
+                        >
+                          {task.code} {task.title}
+                        </Link>
+                        {task.isChanged && (
+                          <span className="shrink-0 rounded bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">
+                            바뀜
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className={CELL}>
+                      <StatusDot color={status.color} label={status.label} />
+                    </td>
+                    <td className={CELL}>
+                      {task.isBlocked ? (
+                        <StatusDot color="orange" label="막힘" />
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td
+                      className={`${CELL} ${task.decisionCode ? 'text-fg-sub' : 'text-fg-muted'}`}
+                    >
+                      {task.decisionCode ?? '–'}
+                    </td>
+                    <td className={`${CELL} pr-4`}>{task.period}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </HomeSection>
+
+      <HomeSection title="나에게 온 의견 요청">
+        {opinionRequests.length === 0 ? (
+          <p className="px-4 text-[13px] leading-normal text-fg-sub">
+            현재 나에게 온 의견 요청이 없습니다.
+          </p>
+        ) : (
+          <table className="w-full table-fixed leading-normal">
+            <thead>
+              <tr className="h-10 border-b border-line">
+                <th className={`${HEAD_CELL} pl-4 text-left`}>요청</th>
+                <th className={`${HEAD_CELL} w-[112px]`}>요청자</th>
+                <th className={`${HEAD_CELL} w-[122px]`}>기한</th>
+                <th className={`${HEAD_CELL} w-[108px] pr-4`}>답변</th>
+              </tr>
+            </thead>
+            <tbody>
+              {opinionRequests.map((request) => (
+                <tr
+                  key={request.id}
+                  className="h-12 border-b border-line last:border-b-0"
+                >
+                  <td className="pl-4">
+                    {/* TODO: 이슈 상세에서 의견 작성 칸으로 포커스 (09b 작업 때) */}
+                    <Link
+                      to={`/issues/${request.issueId}`}
+                      className="block truncate text-[13px] hover:underline"
+                    >
+                      {request.question}
+                    </Link>
+                  </td>
+                  <td className={`${CELL} truncate`}>{request.requester}</td>
+                  <td className={CELL}>{request.dueDate}</td>
+                  <td className={`${CELL} pr-4`}>
+                    <span className="inline-flex align-middle">
+                      <OpinionStatusIcon isAnswered={request.isAnswered} />
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </HomeSection>
+    </div>
+  );
+};
+
+export default MemberHome;
