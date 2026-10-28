@@ -14,3 +14,6 @@ interface Viewer {
 export const canSeeMenu = (menu: MenuAccess, viewer: Viewer) =>
   (!menu.isOwnerOnly || viewer.isOwner) &&
   menu.jobs.some((job) => viewer.jobs.includes(job));
+
+// 홈은 관리자 여부로 나뉨 (02a~02c 관리자 · 02d 그 외). 직무는 사이드바 메뉴에만 영향
+export const canSeeAdminHome = (viewer: { isAdmin: boolean }) => viewer.isAdmin;
