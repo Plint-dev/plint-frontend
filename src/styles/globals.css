@@ -50,6 +50,7 @@
   --color-toast-error: #ff7a6b;
   --color-dim: rgb(23 23 26 / 0.4);
   --color-nav-active: #edede9;
+  --color-team-logo: #e6e6e2;
 
   /* 그림자 (확인 창 · 토스트 / 펼친 메뉴) */
   --shadow-pop: 0 8px 12px rgb(0 0 0 / 0.16);
