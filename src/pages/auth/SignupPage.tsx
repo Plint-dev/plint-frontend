@@ -78,6 +78,7 @@ const SignupPage = () => {
         <Input
           variant="filled"
           label="이름"
+          required
           placeholder="이름 입력"
           autoComplete="name"
           value={name}
@@ -88,6 +89,7 @@ const SignupPage = () => {
           variant="filled"
           type="email"
           label="이메일"
+          required
           placeholder="name@company.com"
           autoComplete="email"
           value={email}
@@ -98,6 +100,7 @@ const SignupPage = () => {
           variant="filled"
           type="password"
           label="비밀번호"
+          required
           placeholder="8자 이상"
           autoComplete="new-password"
           value={password}

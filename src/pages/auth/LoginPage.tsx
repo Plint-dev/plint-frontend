@@ -30,6 +30,7 @@ const LoginPage = () => {
         <Input
           type="email"
           label="이메일"
+          required
           autoComplete="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
@@ -41,6 +42,7 @@ const LoginPage = () => {
           id="login-password"
           type="password"
           label="비밀번호"
+          required
           autoComplete="current-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
