@@ -39,6 +39,10 @@ const SignupPage = () => {
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<SignupErrors>({});
 
+  // 고쳐 입력하면 그 칸 오류만 지움. 다시 검사는 제출할 때
+  const clearError = (field: keyof SignupErrors) =>
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+
   // TODO: 가입 API 연결. 직접 가입은 가입 후 선택(16), 초대 가입은 합류 첫 화면(19)으로
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -82,7 +86,10 @@ const SignupPage = () => {
           placeholder="이름 입력"
           autoComplete="name"
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => {
+            setName(event.target.value);
+            clearError('name');
+          }}
           error={errors.name}
         />
         <Input
@@ -93,7 +100,10 @@ const SignupPage = () => {
           placeholder="name@company.com"
           autoComplete="email"
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            clearError('email');
+          }}
           error={errors.email}
         />
         <Input
@@ -104,7 +114,10 @@ const SignupPage = () => {
           placeholder="8자 이상"
           autoComplete="new-password"
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            clearError('password');
+          }}
           hint="영문과 숫자를 함께 사용해야 합니다."
           error={errors.password}
         />

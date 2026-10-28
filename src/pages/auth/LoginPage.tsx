@@ -33,7 +33,10 @@ const LoginPage = () => {
           required
           autoComplete="email"
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            setHasError(false);
+          }}
           aria-invalid={hasError || undefined}
           // 오류 문구는 비밀번호 칸 아래 하나만 두고 이메일 칸도 같이 가리킴
           aria-describedby={hasError ? 'login-password-error' : undefined}
@@ -45,7 +48,10 @@ const LoginPage = () => {
           required
           autoComplete="current-password"
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            setHasError(false);
+          }}
           error={hasError ? LOGIN_ERROR : undefined}
         />
         <Button type="submit" size="lg" className="w-full">
