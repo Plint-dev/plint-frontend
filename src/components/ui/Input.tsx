@@ -10,6 +10,7 @@ interface InputProps extends ComponentProps<'input'> {
   variant?: InputVariant;
   label?: string;
   error?: string;
+  hint?: string;
 }
 
 const BOX_CLASS: Record<InputVariant, string> = {
@@ -30,6 +31,7 @@ const Input = ({
   variant = 'default',
   label,
   error,
+  hint,
   id,
   className,
   'aria-invalid': ariaInvalid,
@@ -38,14 +40,20 @@ const Input = ({
 }: InputProps) => {
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  // 메시지 없이 테두리만 빨갛게 할 때는 aria-invalid만 넘김 (예: 로그인 이메일 칸)
+  const isInvalid =
+    Boolean(error) || ariaInvalid === true || ariaInvalid === 'true';
 
   return (
-    <FormField id={inputId} label={label} error={error}>
+    <FormField id={inputId} label={label} error={error} hint={hint}>
       <input
         id={inputId}
-        aria-invalid={error ? true : ariaInvalid}
+        aria-invalid={isInvalid || ariaInvalid}
         aria-describedby={
-          [ariaDescribedBy, error && `${inputId}-error`]
+          [
+            ariaDescribedBy,
+            error ? `${inputId}-error` : hint && `${inputId}-hint`,
+          ]
             .filter(Boolean)
             .join(' ') || undefined
         }
@@ -53,7 +61,7 @@ const Input = ({
           'w-full border leading-normal text-fg outline-none placeholder:text-fg-muted disabled:cursor-not-allowed disabled:text-fg-disabled',
           BOX_CLASS[variant],
           // 포커스 1.5px = 테두리 1px + 링 0.5px (크기 변화 없음)
-          error
+          isInvalid
             ? 'border-danger focus:ring-[0.5px] focus:ring-danger'
             : cn(
                 BORDER_CLASS[variant],

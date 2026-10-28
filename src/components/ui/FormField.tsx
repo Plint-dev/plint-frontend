@@ -4,6 +4,8 @@ interface FormFieldProps {
   id: string;
   label?: string;
   error?: string;
+  // 칸 아래 안내 문구. 오류가 있으면 오류로 바뀜
+  hint?: string;
   className?: string;
   children: ReactNode;
 }
@@ -13,6 +15,7 @@ const FormField = ({
   id,
   label,
   error,
+  hint,
   className,
   children,
 }: FormFieldProps) => {
@@ -30,6 +33,11 @@ const FormField = ({
           className="text-[13px] leading-normal text-danger"
         >
           {error}
+        </p>
+      )}
+      {!error && hint && (
+        <p id={`${id}-hint`} className="text-xs leading-normal text-fg-sub">
+          {hint}
         </p>
       )}
     </div>
