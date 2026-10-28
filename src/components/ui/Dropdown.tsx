@@ -60,7 +60,13 @@ const Dropdown = ({
       {isOpen && (
         <div
           id={panelId}
-          onClick={() => setIsOpen(false)}
+          onClick={(event) => {
+            if (!(event.target as HTMLElement).closest('button')) return;
+            // 고른 항목이 사라지면 포커스가 body로 튀므로 버튼으로 돌려줌.
+            // 페이지가 바뀌는 항목이면 버튼도 사라져서 아무 일도 없음
+            setIsOpen(false);
+            buttonRef.current?.focus();
+          }}
           className={cn(
             'absolute top-full z-20 mt-2 flex min-w-50 flex-col rounded-lg border border-line bg-surface p-1.5 shadow-menu',
             align === 'right' ? 'right-0' : 'left-0',
