@@ -141,7 +141,6 @@ const RequirementDetailPanel = ({
         variant="secondary"
         size="lg"
         className="w-full"
-        // TODO: 원문 검토에서 이 요구사항 위치로 스크롤 · 강조
         onClick={() =>
           navigate('/documents/review', {
             state: { requirement: requirement.label },
