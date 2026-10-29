@@ -41,7 +41,13 @@ const PDF_SIGNATURE = '%PDF-';
 
 const getFileStatus = async (file: File): Promise<UploadFile['status']> => {
   if (!file.name.toLowerCase().endsWith('.pdf')) return 'NOT_PDF';
-  const head = await file.slice(0, PDF_SIGNATURE.length).text();
+  let head: string;
+  try {
+    head = await file.slice(0, PDF_SIGNATURE.length).text();
+  } catch {
+    // 고른 뒤 파일이 지워졌거나 권한이 없어 읽지 못한 경우
+    return 'READ_FAILED';
+  }
   if (head !== PDF_SIGNATURE) return 'NOT_PDF';
   if (file.size > MAX_FILE_SIZE) return 'TOO_LARGE';
   if (file.name.includes(MOCK_FAIL_KEYWORDS.scanned)) return 'SCANNED';
@@ -66,6 +72,8 @@ const UploadForm = ({
 }: UploadFormProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // 마지막으로 고른 파일 번호. 확인이 늦게 끝난 이전 파일 결과는 버림
+  const selectionRef = useRef(0);
   const nameId = useId();
   const textId = useId();
   const [isDragging, setIsDragging] = useState(false);
@@ -91,7 +99,15 @@ const UploadForm = ({
   }, [mode]);
 
   const selectFile = async (selected: File) => {
+    const selectionId = ++selectionRef.current;
+    // 확인이 끝날 때까지 이전 파일로 검토를 시작하지 못하게 바로 '읽는 중'으로 바꿈
+    onFileChange({
+      name: selected.name,
+      size: selected.size,
+      status: 'CHECKING',
+    });
     const status = await getFileStatus(selected);
+    if (selectionId !== selectionRef.current) return;
     onFileChange({ name: selected.name, size: selected.size, status });
     // 프로젝트 이름이 비어 있으면 확장자를 뺀 파일 이름으로 채움
     if (status === 'READING' && !projectName.trim()) {
@@ -180,7 +196,10 @@ const UploadForm = ({
               <UploadFileCard
                 file={file}
                 onPickFile={() => fileInputRef.current?.click()}
-                onDelete={() => onFileChange(null)}
+                onDelete={() => {
+                  selectionRef.current += 1;
+                  onFileChange(null);
+                }}
                 onPasteText={() => onModeChange('text')}
               />
             ) : (

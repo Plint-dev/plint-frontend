@@ -1,8 +1,16 @@
 import Button from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 
+// CHECKING: PDF인지 확인 중 · READING: 글자 읽는 중 (화면에선 둘 다 '읽는 중')
 export type UploadFileStatus =
-  'READING' | 'READY' | 'SCANNED' | 'ENCRYPTED' | 'NOT_PDF' | 'TOO_LARGE';
+  | 'CHECKING'
+  | 'READING'
+  | 'READY'
+  | 'SCANNED'
+  | 'ENCRYPTED'
+  | 'NOT_PDF'
+  | 'TOO_LARGE'
+  | 'READ_FAILED';
 
 export interface UploadFile {
   name: string;
@@ -26,6 +34,7 @@ const ERROR_MESSAGE: Partial<Record<UploadFileStatus, string>> = {
   NOT_PDF:
     'PDF 파일만 올릴 수 있어요. Word · 한글 문서는 PDF로 저장해서 올려 주세요.',
   TOO_LARGE: '50MB보다 작은 파일만 올릴 수 있어요.',
+  READ_FAILED: '파일을 읽지 못했어요. 다시 골라 주세요.',
 };
 
 const formatSize = (bytes: number) =>
@@ -46,7 +55,7 @@ const UploadFileCard = ({
   const isError = Boolean(errorMessage);
 
   const detail =
-    file.status === 'READING'
+    file.status === 'CHECKING' || file.status === 'READING'
       ? `${formatSize(file.size)} · 글자 읽는 중…`
       : `${file.pageCount}쪽 · ${formatSize(file.size)} · 글자 읽기 완료`;
 
