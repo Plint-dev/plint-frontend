@@ -56,7 +56,6 @@ export const MENU_GROUPS: MenuGroup[] = [
             path: '/documents/review',
           },
           { label: '버전 비교', path: '/documents/compare' },
-          { label: '버전 타임라인', path: '/documents/timeline' },
         ],
       },
       {

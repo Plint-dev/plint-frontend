@@ -8,7 +8,6 @@ import SignupPage from '@/pages/auth/SignupPage';
 import DocumentComparePage from '@/pages/document/DocumentComparePage';
 import DocumentNewVersionPage from '@/pages/document/DocumentNewVersionPage';
 import DocumentReviewPage from '@/pages/document/DocumentReviewPage';
-import DocumentTimelinePage from '@/pages/document/DocumentTimelinePage';
 import DocumentUploadPage from '@/pages/document/DocumentUploadPage';
 import FeedbackPage from '@/pages/feedback/FeedbackPage';
 import FindTeamPage from '@/pages/find-team/FindTeamPage';
@@ -51,7 +50,6 @@ const router = createBrowserRouter([
       { path: '/documents/review', element: <DocumentReviewPage /> },
       { path: '/documents/compare', element: <DocumentComparePage /> },
       { path: '/documents/new-version', element: <DocumentNewVersionPage /> },
-      { path: '/documents/timeline', element: <DocumentTimelinePage /> },
 
       // 08 요구사항
       { path: '/requirements', element: <RequirementListPage /> },
