@@ -7,7 +7,7 @@ import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Avatar from '@/components/ui/Avatar';
 import { cn } from '@/lib/cn';
 import { canSeeMenu } from '@/lib/permission';
-import { JOB_LABEL } from '@/types/code';
+import { JOB, JOB_LABEL } from '@/types/code';
 
 import type { MenuItem, MenuKey } from '@/components/layout/menu';
 import type { Job } from '@/types/code';
@@ -99,7 +99,8 @@ const Sidebar = ({ userName, jobs, isOwner, badges = {} }: SidebarProps) => {
             {item.children.map((child) => (
               <li key={child.path}>
                 <SidebarLink to={child.path} isSub>
-                  {child.label}
+                  {(jobs.includes(JOB.PLANNER) && child.plannerLabel) ||
+                    child.label}
                 </SidebarLink>
               </li>
             ))}
