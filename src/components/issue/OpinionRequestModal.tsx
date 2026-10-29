@@ -255,7 +255,8 @@ const OpinionRequestModal = ({
                 검색 결과가 없거나 고를 수 없는 팀원이에요.
               </p>
             ) : (
-              <>
+              // 짧은 화면에서도 아래 팀원까지 닿게 목록 안에서 스크롤
+              <div className="flex max-h-[min(320px,50vh)] flex-col overflow-y-auto">
                 {recommendedResults.length > 0 && (
                   <>
                     <p className="px-2 pt-2 pb-1 text-xs leading-normal text-fg-sub">
@@ -272,7 +273,7 @@ const OpinionRequestModal = ({
                     <ul>{otherResults.map(renderMemberOption)}</ul>
                   </>
                 )}
-              </>
+              </div>
             )}
           </Popover>
         </div>
