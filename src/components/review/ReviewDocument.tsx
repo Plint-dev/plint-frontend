@@ -1,0 +1,271 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router';
+
+import { circled } from '@/components/review/reviewLabels';
+import { cn } from '@/lib/cn';
+
+import type { ReviewBlock, ReviewField, ReviewSentence } from '@/mocks/review';
+
+// 요구사항 추가 · 제안 뒤 바뀐 문장 (원문에 회색 'R-44 추가' 표시)
+export interface SentenceOverride {
+  text: string;
+  addedLabel: string;
+}
+
+interface ReviewDocumentProps {
+  blocks: ReviewBlock[];
+  // 고른 분야가 아닌 문장은 흐리게 (심각도 높은 문제 문장은 그대로)
+  focusField: ReviewField | null;
+  severeIssueNos: Set<number>;
+  activeIssueNo: number | null;
+  selectedSentenceId: string | null;
+  overrides: Record<string, SentenceOverride>;
+  proposalCounts: Record<string, number>;
+  // 이전 버전이면 문장을 골라도 버튼이 뜨지 않음
+  isReadOnly: boolean;
+  selectLabel: string;
+  canSelectSentence: (sentence: ReviewSentence) => boolean;
+  onIssueHover: (no: number | null) => void;
+  onIssueSelect: (no: number) => void;
+  onSentenceSelect: (sentence: ReviewSentence) => void;
+  onSelectBlocked: () => void;
+}
+
+interface SelectionTip {
+  sentence: ReviewSentence;
+  top: number;
+  left: number;
+}
+
+const PARAGRAPH_CLASS = 'text-[15px] leading-[1.9] whitespace-pre-wrap';
+
+// 04b 원문: 문제 문장 밑줄 + 번호, 최근 변경 · 제안 점선, 빠진 내용 상자, 문장 골라서 제안 (04d)
+const ReviewDocument = ({
+  blocks,
+  focusField,
+  severeIssueNos,
+  activeIssueNo,
+  selectedSentenceId,
+  overrides,
+  proposalCounts,
+  isReadOnly,
+  selectLabel,
+  canSelectSentence,
+  onIssueHover,
+  onIssueSelect,
+  onSentenceSelect,
+  onSelectBlocked,
+}: ReviewDocumentProps) => {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [tip, setTip] = useState<SelectionTip | null>(null);
+
+  const sentenceById = new Map(
+    blocks.flatMap((block) =>
+      block.type === 'paragraph'
+        ? block.sentences.map((sentence) => [sentence.id, sentence] as const)
+        : [],
+    ),
+  );
+
+  useEffect(() => {
+    if (!tip) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setTip(null);
+      window.getSelection()?.removeAllRanges();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [tip]);
+
+  // 한 문장 안에서 드래그하면 그 문장 아래에 버튼을 띄움
+  const handleMouseUp = () => {
+    if (isReadOnly) return;
+    const selection = window.getSelection();
+    const root = rootRef.current;
+    if (!selection || selection.isCollapsed || !root) {
+      setTip(null);
+      return;
+    }
+    const findSentence = (node: Node | null) =>
+      (node instanceof Element
+        ? node
+        : node?.parentElement
+      )?.closest<HTMLElement>('[data-sentence-id]');
+    const anchor = findSentence(selection.anchorNode);
+    const focus = findSentence(selection.focusNode);
+    const sentence =
+      anchor && sentenceById.get(anchor.dataset.sentenceId ?? '');
+    if (!sentence || anchor !== focus || !root.contains(anchor)) {
+      setTip(null);
+      return;
+    }
+    if (!canSelectSentence(sentence)) {
+      setTip(null);
+      onSelectBlocked();
+      return;
+    }
+    const rect = selection.getRangeAt(0).getBoundingClientRect();
+    const rootRect = root.getBoundingClientRect();
+    setTip({
+      sentence,
+      top: rect.bottom - rootRect.top + 8,
+      left: rect.left - rootRect.left + rect.width / 2,
+    });
+  };
+
+  const renderSentence = (sentence: ReviewSentence, index: number) => {
+    const override = overrides[sentence.id];
+    const proposalCount = proposalCounts[sentence.id] ?? 0;
+    const isSevere =
+      sentence.issueNo !== undefined && severeIssueNos.has(sentence.issueNo);
+    const isDimmed =
+      focusField !== null && !sentence.fields.includes(focusField) && !isSevere;
+    const isActive =
+      sentence.issueNo !== undefined && sentence.issueNo === activeIssueNo;
+    const issueNo = sentence.issueNo;
+
+    return (
+      <span key={sentence.id}>
+        {index > 0 && '  '}
+        <span className={cn(isDimmed && 'opacity-40')}>
+          {issueNo !== undefined && !override && (
+            <button
+              type="button"
+              aria-label={`문제 ${issueNo} 보기`}
+              onClick={() => onIssueSelect(issueNo)}
+              className="mr-1 cursor-pointer text-[13px] font-semibold text-primary"
+            >
+              {circled(issueNo)}
+            </button>
+          )}
+          <span
+            data-sentence-id={sentence.id}
+            onMouseEnter={() => issueNo !== undefined && onIssueHover(issueNo)}
+            onMouseLeave={() => issueNo !== undefined && onIssueHover(null)}
+            onClick={() => {
+              // 글자를 드래그한 경우는 문제 보기로 넘어가지 않음
+              if (issueNo === undefined || override) return;
+              if (!window.getSelection()?.isCollapsed) return;
+              onIssueSelect(issueNo);
+            }}
+            className={cn(
+              'rounded-sm underline-offset-[5px] transition-colors',
+              issueNo !== undefined && !override && 'cursor-pointer underline',
+              issueNo !== undefined &&
+                !override &&
+                (isSevere
+                  ? 'font-medium decoration-conflict decoration-[3px]'
+                  : 'decoration-issue-line decoration-2'),
+              issueNo === undefined &&
+                sentence.isChanged &&
+                'underline decoration-change-line decoration-dotted decoration-[1.5px]',
+              issueNo === undefined &&
+                proposalCount > 0 &&
+                'underline decoration-proposal-line decoration-dotted decoration-[1.5px]',
+              isActive && 'bg-fill',
+              selectedSentenceId === sentence.id && 'bg-primary-soft',
+              override && 'text-fg-muted',
+            )}
+          >
+            {override?.text ?? sentence.text}
+          </span>
+          {override && (
+            <span className="text-xs text-fg-muted">
+              {' '}
+              {override.addedLabel} 추가
+            </span>
+          )}
+          {!override && sentence.isChanged && (
+            <span className="text-xs font-medium text-warning"> 최근 변경</span>
+          )}
+          {!override && proposalCount > 0 && (
+            <Link
+              to={`/issues?q=${sentence.requirementLabel ?? ''}`}
+              className="text-xs font-medium text-primary"
+            >
+              {' '}
+              제안 {proposalCount} ›
+            </Link>
+          )}
+        </span>
+      </span>
+    );
+  };
+
+  return (
+    <div
+      ref={rootRef}
+      onMouseUp={handleMouseUp}
+      className="relative flex flex-col gap-3 px-2 pt-2 pb-10"
+    >
+      {blocks.map((block, blockIndex) => {
+        const key = `${block.type}-${blockIndex}`;
+        if (block.type === 'title') {
+          return (
+            <h2 key={key} className="text-xl leading-normal font-semibold">
+              {block.text}
+            </h2>
+          );
+        }
+        if (block.type === 'heading') {
+          return (
+            <h3 key={key} className="text-base leading-normal font-semibold">
+              {block.text}
+            </h3>
+          );
+        }
+        if (block.type === 'missing') {
+          const isDimmed =
+            focusField !== null &&
+            !block.fields.includes(focusField) &&
+            !severeIssueNos.has(block.issueNo);
+          return (
+            <button
+              key={key}
+              type="button"
+              onClick={() => onIssueSelect(block.issueNo)}
+              onMouseEnter={() => onIssueHover(block.issueNo)}
+              onMouseLeave={() => onIssueHover(null)}
+              className={cn(
+                'flex w-full cursor-pointer items-center gap-2 rounded-lg border border-dashed border-missing-line bg-warning-soft px-3.5 py-2.5 text-left leading-normal',
+                activeIssueNo === block.issueNo && 'bg-conflict-soft',
+                isDimmed && 'opacity-40',
+              )}
+            >
+              <span className="text-[13px] font-semibold text-primary">
+                {circled(block.issueNo)}
+              </span>
+              <span className="text-sm font-medium text-warning">
+                빠진 내용: {block.text}
+              </span>
+            </button>
+          );
+        }
+        return (
+          <p key={key} className={PARAGRAPH_CLASS}>
+            {block.sentences.map(renderSentence)}
+          </p>
+        );
+      })}
+
+      {tip && (
+        <button
+          type="button"
+          // 버튼을 누를 때 선택이 풀리지 않도록 mousedown 기본 동작을 막음
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            onSentenceSelect(tip.sentence);
+            setTip(null);
+          }}
+          style={{ top: tip.top, left: tip.left }}
+          className="absolute z-10 -translate-x-1/2 cursor-pointer rounded-lg bg-primary px-3 py-2 text-[13px] leading-normal font-medium whitespace-nowrap text-white shadow-menu"
+        >
+          {selectLabel}
+        </button>
+      )}
+    </div>
+  );
+};
+
+export default ReviewDocument;
