@@ -12,6 +12,8 @@ interface SegmentedControlProps<T extends string> {
   onChange: (value: T) => void;
   // 칸을 너비에 맞춰 똑같이 나눔 (패널의 미해결 · 해결 · 전체처럼)
   isFull?: boolean;
+  // sm: 버전 비교 종류처럼 작은 묶음
+  size?: 'md' | 'sm';
   className?: string;
 }
 
@@ -22,6 +24,7 @@ const SegmentedControl = <T extends string>({
   value,
   onChange,
   isFull = false,
+  size = 'md',
   className,
 }: SegmentedControlProps<T>) => {
   return (
@@ -29,7 +32,8 @@ const SegmentedControl = <T extends string>({
       role="group"
       aria-label={label}
       className={cn(
-        'flex rounded-[9px] bg-line p-[3px]',
+        'flex bg-line',
+        size === 'md' ? 'rounded-[9px] p-[3px]' : 'rounded-lg p-0.5',
         isFull ? 'w-full' : 'w-fit',
         className,
       )}
@@ -44,7 +48,10 @@ const SegmentedControl = <T extends string>({
             aria-pressed={isSelected}
             onClick={() => onChange(option.value)}
             className={cn(
-              'flex h-8 cursor-pointer items-center justify-center rounded-[7px] px-3.5 text-[13px] leading-normal whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
+              'flex cursor-pointer items-center justify-center leading-normal whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
+              size === 'md'
+                ? 'h-8 rounded-[7px] px-3.5 text-[13px]'
+                : 'h-7 rounded-md px-2.5 text-xs',
               isFull && 'flex-1',
               isSelected
                 ? 'bg-surface font-semibold text-fg'

@@ -32,6 +32,8 @@ interface UploadFormProps {
   onTextChange: (text: string) => void;
   onPickFileHandled: () => void;
   onSubmit: () => void;
+  // 06a 새 버전 올리기: 프로젝트 이름 대신 버전을 보여 주고 취소 버튼을 둠
+  newVersion?: { fromLabel: string; toLabel: string; onCancel: () => void };
 }
 
 const LABEL_CLASS = 'text-[13px] font-medium text-fg-sub';
@@ -69,6 +71,7 @@ const UploadForm = ({
   onTextChange,
   onPickFileHandled,
   onSubmit,
+  newVersion,
 }: UploadFormProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -146,7 +149,8 @@ const UploadForm = ({
     onModeChange('pdf');
   };
 
-  const isNameValid = Boolean(projectName.trim());
+  // 새 버전은 이미 있는 프로젝트라 이름을 받지 않음
+  const isNameValid = Boolean(newVersion) || Boolean(projectName.trim());
   const canSubmit =
     isNameValid &&
     (mode === 'pdf' ? file?.status === 'READY' : Boolean(text.trim()));
@@ -155,32 +159,47 @@ const UploadForm = ({
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-0.5 leading-normal">
         <h1 className="text-[26px] font-semibold tracking-[-0.02em]">
-          기획서 올리기
+          {newVersion ? '새 버전 올리기' : '기획서 올리기'}
         </h1>
-        <p className="text-[13px] text-fg-sub">
-          {mode === 'pdf'
-            ? '기획서를 올리면 AI가 바로 검토해요.'
-            : '기획서를 붙여넣으면 AI가 바로 검토해요.'}
-        </p>
+        {!newVersion && (
+          <p className="text-[13px] text-fg-sub">
+            {mode === 'pdf'
+              ? '기획서를 올리면 AI가 바로 검토해요.'
+              : '기획서를 붙여넣으면 AI가 바로 검토해요.'}
+          </p>
+        )}
       </div>
 
       <div className="flex flex-col gap-7">
-        <div className="flex w-[480px] max-w-full flex-col gap-2">
-          <label htmlFor={nameId} className={LABEL_CLASS}>
-            프로젝트 이름
-          </label>
-          <Input
-            id={nameId}
-            required
-            placeholder={
-              mode === 'pdf'
-                ? 'PDF를 올리면 기획서 제목으로 채워져요'
-                : '붙여넣은 글의 첫 줄로 채워져요'
-            }
-            value={projectName}
-            onChange={(event) => onProjectNameChange(event.target.value)}
-          />
-        </div>
+        {newVersion ? (
+          <div className="flex flex-col gap-2">
+            <p className={LABEL_CLASS}>버전</p>
+            <p className="flex w-fit items-center gap-2.5 rounded-lg bg-subtle px-3.5 py-2.5 text-sm leading-normal">
+              <span className="text-fg-sub">{newVersion.fromLabel}</span>
+              <span aria-hidden="true" className="text-fg-muted">
+                →
+              </span>
+              <span className="font-semibold">{newVersion.toLabel}</span>
+            </p>
+          </div>
+        ) : (
+          <div className="flex w-[480px] max-w-full flex-col gap-2">
+            <label htmlFor={nameId} className={LABEL_CLASS}>
+              프로젝트 이름
+            </label>
+            <Input
+              id={nameId}
+              required
+              placeholder={
+                mode === 'pdf'
+                  ? 'PDF를 올리면 기획서 제목으로 채워져요'
+                  : '붙여넣은 글의 첫 줄로 채워져요'
+              }
+              value={projectName}
+              onChange={(event) => onProjectNameChange(event.target.value)}
+            />
+          </div>
+        )}
 
         {mode === 'pdf' ? (
           <div className="flex flex-col gap-2">
@@ -275,6 +294,15 @@ const UploadForm = ({
           >
             PDF로 올리기
           </Button>
+        )}
+        {newVersion && (
+          <button
+            type="button"
+            onClick={newVersion.onCancel}
+            className="cursor-pointer text-[13px] leading-normal font-medium text-fg-sub hover:text-fg"
+          >
+            취소
+          </button>
         )}
         <Button
           size="lg"

@@ -96,14 +96,19 @@ const Sidebar = ({ userName, jobs, isOwner, badges = {} }: SidebarProps) => {
         </button>
         {isSubMenuOpen && (
           <ul className="mt-0.5 flex flex-col gap-0.5">
-            {item.children.map((child) => (
-              <li key={child.path}>
-                <SidebarLink to={child.path} isSub>
-                  {(jobs.includes(JOB.PLANNER) && child.plannerLabel) ||
-                    child.label}
-                </SidebarLink>
-              </li>
-            ))}
+            {item.children
+              .filter(
+                (child) =>
+                  !child.jobs || child.jobs.some((job) => jobs.includes(job)),
+              )
+              .map((child) => (
+                <li key={child.path}>
+                  <SidebarLink to={child.path} isSub>
+                    {(jobs.includes(JOB.PLANNER) && child.plannerLabel) ||
+                      child.label}
+                  </SidebarLink>
+                </li>
+              ))}
           </ul>
         )}
       </li>

@@ -4,9 +4,16 @@ export interface DiffPart {
 }
 
 // 글자 단위 비교 (가장 긴 공통 부분). 한 문장 길이라 O(n·m)으로 충분함
-export const diffText = (before: string, after: string): DiffPart[] => {
-  const a = [...before];
-  const b = [...after];
+// word면 띄어쓰기 단위로 비교 (문장이 많이 바뀐 경우 덜 잘게 쪼개짐)
+export const diffText = (
+  before: string,
+  after: string,
+  unit: 'char' | 'word' = 'char',
+): DiffPart[] => {
+  const split = (text: string) =>
+    unit === 'char' ? [...text] : text.split(/(\s+)/).filter(Boolean);
+  const a = split(before);
+  const b = split(after);
   const table = Array.from({ length: a.length + 1 }, () =>
     new Array<number>(b.length + 1).fill(0),
   );
