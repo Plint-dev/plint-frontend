@@ -1,3 +1,5 @@
+import { JOB } from '@/types/code';
+
 import type { Job } from '@/types/code';
 
 interface MenuAccess {
@@ -17,3 +19,25 @@ export const canSeeMenu = (menu: MenuAccess, viewer: Viewer) =>
 
 // 홈은 관리자 여부로 나뉨 (02a~02c 관리자 · 02d 그 외). 직무는 사이드바 메뉴에만 영향
 export const canSeeAdminHome = (viewer: { isAdmin: boolean }) => viewer.isAdmin;
+
+interface RoleViewer {
+  jobs: readonly Job[];
+  isAdmin: boolean;
+}
+
+const isPlanner = (viewer: { jobs: readonly Job[] }) =>
+  viewer.jobs.includes(JOB.PLANNER);
+
+// 기획서 올리기 · 새 버전 올리기는 관리자 + 기획
+export const canUploadDocument = (viewer: RoleViewer) =>
+  viewer.isAdmin && isPlanner(viewer);
+
+// 원문에서 요구사항 바로 추가는 기획 직무면 가능 (관리자가 아니어도). 그 외는 이슈로 제안
+export const canAddRequirement = (viewer: { jobs: readonly Job[] }) =>
+  isPlanner(viewer);
+
+// 이슈 결정은 관리자. 요구사항이 걸린 이슈는 관리자 + 기획만
+export const canDecideIssue = (
+  viewer: RoleViewer,
+  issue: { hasRequirement: boolean },
+) => viewer.isAdmin && (!issue.hasRequirement || isPlanner(viewer));
