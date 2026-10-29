@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useCallback, useState } from 'react';
 
 import { FILTER_KINDS } from '@/components/requirement/requirementLabels';
+import Popover from '@/components/ui/Popover';
 import { cn } from '@/lib/cn';
 
 import type {
@@ -13,45 +13,6 @@ const KINDS = Object.keys(FILTER_KINDS) as FilterKind[];
 
 const MENU_ITEM_CLASS =
   'flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-left leading-normal hover:bg-subtle focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent';
-
-interface PopoverProps {
-  isOpen: boolean;
-  onClose: () => void;
-  trigger: ReactNode;
-  children: ReactNode;
-}
-
-// 바깥을 누르거나 Esc를 누르면 닫히는 펼친 목록. 안에서 단계를 넘겨야 해서 Dropdown 대신 씀
-const Popover = ({ isOpen, onClose, trigger, children }: PopoverProps) => {
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) onClose();
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, onClose]);
-
-  return (
-    <div ref={rootRef} className="relative">
-      {trigger}
-      {isOpen && (
-        <div className="absolute top-full left-0 z-20 mt-2 flex w-[300px] flex-col rounded-xl border border-line bg-surface p-1.5 shadow-menu">
-          {children}
-        </div>
-      )}
-    </div>
-  );
-};
 
 interface RequirementFiltersProps {
   values: RequirementFilterValues;

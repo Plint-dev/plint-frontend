@@ -10,6 +10,8 @@ interface ModalProps {
   closeOnBackdrop?: boolean;
   // 제목 요소의 id. 스크린 리더가 창 이름으로 읽음
   labelledBy: string;
+  // 창 밖으로 펼친 목록(Popover)이 잘리지 않게 함. 창이 화면보다 길면 쓰지 않음
+  allowOverflow?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -20,6 +22,7 @@ const Modal = ({
   onClose,
   closeOnBackdrop = true,
   labelledBy,
+  allowOverflow = false,
   className,
   children,
 }: ModalProps) => {
@@ -47,7 +50,10 @@ const Modal = ({
         onClose();
       }}
       onClick={handleClick}
-      className="m-auto max-h-none max-w-none bg-transparent p-4 backdrop:bg-dim"
+      className={cn(
+        'm-auto max-h-none max-w-none bg-transparent p-4 backdrop:bg-dim',
+        allowOverflow && 'overflow-visible',
+      )}
     >
       <div
         className={cn(
