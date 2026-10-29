@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import IssueDetail from '@/components/review/IssueDetail';
 import IssueList from '@/components/review/IssueList';
+import NewVersionBanner from '@/components/review/NewVersionBanner';
+import NewVersionMatchForm from '@/components/review/NewVersionMatchForm';
 import { CONFLICT_TYPE_LABEL } from '@/components/review/reviewLabels';
 import RequirementForm from '@/components/review/RequirementForm';
 import ReviewDocument from '@/components/review/ReviewDocument';
@@ -25,6 +27,8 @@ import {
 import { MOCK_LAYOUT } from '@/mocks/layout';
 import {
   MOCK_HAS_DOCUMENT,
+  MOCK_NEW_VERSION,
+  MOCK_NEW_VERSION_CHECKS,
   MOCK_NEXT_ISSUE_LABEL,
   MOCK_NEXT_REQUIREMENT_LABEL,
   MOCK_REVIEW_DOCUMENT,
@@ -37,7 +41,14 @@ import { JOB } from '@/types/code';
 import type { IssueStatusTab } from '@/components/review/IssueList';
 import type { RequirementDraft } from '@/components/review/RequirementForm';
 import type { SentenceOverride } from '@/components/review/ReviewDocument';
-import type { ConflictType, ReviewField, ReviewSentence } from '@/mocks/review';
+import type {
+  ConflictType,
+  NewVersionMatch,
+  ReviewBlock,
+  ReviewField,
+  ReviewSentence,
+  ReviewVersion,
+} from '@/mocks/review';
 import type { Job } from '@/types/code';
 
 type FieldFilter = 'ALL' | ReviewField;
@@ -55,6 +66,35 @@ const JOB_FIELD: Record<Job, ReviewField> = {
   [JOB.BACKEND]: 'TECH',
   [JOB.QA]: 'TECH',
 };
+
+// 06a 새 버전 올리기에서 넘어온 경우
+interface ReviewLocationState {
+  isNewVersion?: boolean;
+}
+
+// 새 버전 원문: 확인할 문장은 새 문장으로, 확인을 마친 문장은 고른 결과대로 바꿈
+const toNewVersionBlocks = (
+  matches: Record<string, NewVersionMatch>,
+): ReviewBlock[] =>
+  MOCK_REVIEW_DOCUMENT.map((block) => {
+    if (block.type !== 'paragraph') return block;
+    return {
+      ...block,
+      sentences: block.sentences.map((sentence) => {
+        const check = MOCK_NEW_VERSION_CHECKS.find(
+          (item) => item.sentenceId === sentence.id,
+        );
+        if (!check) return sentence;
+        const match = matches[sentence.id];
+        return {
+          ...sentence,
+          text: check.after,
+          isChanged: Boolean(match),
+          requirementLabel: match === 'NEW' ? check.newLabel : check.label,
+        };
+      }),
+    };
+  });
 
 const GUIDE_HIDDEN_KEY = 'plint:review-guide-hidden';
 
@@ -90,9 +130,11 @@ const DocumentIcon = () => (
 );
 
 // 04 원문 검토: 목록 · 상세 (04b·04c·04h·04i), 이전 버전 (04g·04j),
-// 처음 안내 창 (04a), 문장 골라 요구사항 추가 · 제안 (04d~04f), 기획서 없음 (04k)
+// 처음 안내 창 (04a), 문장 골라 요구사항 추가 · 제안 (04d~04f), 기획서 없음 (04k),
+// 새 버전 확인 (06b~06e)
 const DocumentReviewPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { showToast } = useToast();
   // TODO: authStore 연결 후 로그인 사용자 값으로 교체
   const { jobs, isAdmin } = MOCK_LAYOUT;
@@ -102,7 +144,23 @@ const DocumentReviewPage = () => {
   // 고칠 수 있는 기획은 '원문 검토', 그 외는 읽고 제안만 하므로 '원문 확인'
   const pageTitle = canAdd ? '원문 검토' : '원문 확인';
 
-  const [versionId, setVersionId] = useState(MOCK_REVIEW_VERSIONS[0].id);
+  // TODO: 새 버전 확인 목록(DOC-12) API 연결. 지금은 06a에서 넘어오면 확인을 시작함
+  const [isNewVersion] = useState(() =>
+    Boolean((location.state as ReviewLocationState | null)?.isNewVersion),
+  );
+  const [matches, setMatches] = useState<Record<string, NewVersionMatch>>({});
+  const [activeCheckId, setActiveCheckId] = useState<string | null>(null);
+  const versions: ReviewVersion[] = isNewVersion
+    ? [
+        {
+          id: MOCK_NEW_VERSION.toLabel,
+          label: MOCK_NEW_VERSION.toLabel,
+          isLatest: true,
+        },
+        ...MOCK_REVIEW_VERSIONS.map((item) => ({ ...item, isLatest: false })),
+      ]
+    : MOCK_REVIEW_VERSIONS;
+  const [versionId, setVersionId] = useState(versions[0].id);
   // 관리자는 전체로, 그 외는 내 담당 분야로 시작
   const [fieldFilter, setFieldFilter] = useState<FieldFilter>(
     isAdmin ? 'ALL' : myField,
@@ -130,10 +188,22 @@ const DocumentReviewPage = () => {
       ),
   );
 
-  const version =
-    MOCK_REVIEW_VERSIONS.find((item) => item.id === versionId) ??
-    MOCK_REVIEW_VERSIONS[0];
+  const version = versions.find((item) => item.id === versionId) ?? versions[0];
   const isReadOnly = !version.isLatest;
+  const isNewVersionShown = isNewVersion && version.isLatest;
+  const confirmedCheckIds = new Set(Object.keys(matches));
+  const pendingChecks = MOCK_NEW_VERSION_CHECKS.filter(
+    (check) => !confirmedCheckIds.has(check.sentenceId),
+  );
+  const isCheckingNewVersion = isNewVersionShown && pendingChecks.length > 0;
+  const activeCheck = isCheckingNewVersion
+    ? MOCK_NEW_VERSION_CHECKS.find(
+        (check) => check.sentenceId === activeCheckId,
+      )
+    : undefined;
+  const documentBlocks = isNewVersionShown
+    ? toNewVersionBlocks(matches)
+    : MOCK_REVIEW_DOCUMENT;
 
   // 문서에 처음 나온 순서 (같은 심각도면 이 순서로 정렬)
   const documentOrder = useMemo(() => {
@@ -239,6 +309,42 @@ const DocumentReviewPage = () => {
     });
   };
 
+  // TODO: 새 버전 확인 결과(DOC-13) API 연결. 다 마치면 새 버전 기준으로 문제를 다시 찾음
+  const handleMatchConfirm = (sentenceId: string, match: NewVersionMatch) => {
+    const nextMatches = { ...matches, [sentenceId]: match };
+    setMatches(nextMatches);
+    // 새로 생긴 문장으로 처리하면 앞 문장의 제안은 종료됨
+    const check = MOCK_NEW_VERSION_CHECKS.find(
+      (item) => item.sentenceId === sentenceId,
+    );
+    setProposalCounts((prev) => ({
+      ...prev,
+      [sentenceId]: match === 'NEW' ? 0 : (check?.proposalCount ?? 0),
+    }));
+    const nextCheck = MOCK_NEW_VERSION_CHECKS.find(
+      (check) => !(check.sentenceId in nextMatches),
+    );
+    setActiveCheckId(nextCheck?.sentenceId ?? null);
+    if (nextCheck) {
+      scrollToSentence(nextCheck.sentenceId);
+      return;
+    }
+    showToast({
+      message: `새 버전 확인을 마쳤어요. ${MOCK_NEW_VERSION.toLabel} 기준으로 문제를 다시 찾았어요.`,
+      action: {
+        label: '버전 비교 보기',
+        onClick: () =>
+          navigate('/documents/compare', {
+            state: {
+              fromId: MOCK_NEW_VERSION.fromLabel,
+              toId: MOCK_NEW_VERSION.toLabel,
+              isNewVersionChecked: true,
+            },
+          }),
+      },
+    });
+  };
+
   if (!MOCK_HAS_DOCUMENT) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-2 text-center leading-normal">
@@ -302,7 +408,7 @@ const DocumentReviewPage = () => {
               </>
             }
           >
-            {MOCK_REVIEW_VERSIONS.map((item) => (
+            {versions.map((item) => (
               <DropdownItem
                 key={item.id}
                 isSelected={item.id === versionId}
@@ -324,16 +430,18 @@ const DocumentReviewPage = () => {
             <StatusDot color="green" label="최신 버전" />
           )}
           <span className="flex-1" />
-          {!isReadOnly && canUploadDocument(viewer) && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-auto px-3.5 py-[9px]"
-              onClick={() => navigate('/documents/new-version')}
-            >
-              새 버전 올리기
-            </Button>
-          )}
+          {!isReadOnly &&
+            !isCheckingNewVersion &&
+            canUploadDocument(viewer) && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-auto px-3.5 py-[9px]"
+                onClick={() => navigate('/documents/new-version')}
+              >
+                새 버전 올리기
+              </Button>
+            )}
         </div>
 
         <div className="flex items-center gap-3">
@@ -380,7 +488,7 @@ const DocumentReviewPage = () => {
         </div>
 
         <ReviewDocument
-          blocks={MOCK_REVIEW_DOCUMENT}
+          blocks={documentBlocks}
           focusField={fieldFilter === 'ALL' ? null : fieldFilter}
           severeIssueNos={severeIssueNos}
           activeIssueNo={activeIssueNo}
@@ -407,17 +515,81 @@ const DocumentReviewPage = () => {
               message: '밑줄 있는 요구사항 문장에서만 제안할 수 있어요.',
             })
           }
+          banner={
+            isCheckingNewVersion && (
+              <NewVersionBanner
+                fromLabel={MOCK_NEW_VERSION.fromLabel}
+                toLabel={MOCK_NEW_VERSION.toLabel}
+                checks={MOCK_NEW_VERSION_CHECKS}
+                confirmedIds={confirmedCheckIds}
+                activeId={activeCheckId}
+                onSelect={(sentenceId) => {
+                  setActiveCheckId(sentenceId);
+                  setIsPanelCollapsed(false);
+                  scrollToSentence(sentenceId);
+                }}
+              />
+            )
+          }
+          newVersionCheck={
+            isCheckingNewVersion
+              ? { activeSentenceId: activeCheckId }
+              : undefined
+          }
         />
       </div>
 
       <ReviewSidePanel
         width={panelWidth}
         isCollapsed={isPanelCollapsed}
-        collapsedLabel={`확인할 문제 ${openIssues.length}개`}
+        collapsedLabel={
+          isCheckingNewVersion
+            ? `새 버전 확인 ${pendingChecks.length}개`
+            : `확인할 문제 ${openIssues.length}개`
+        }
         onWidthChange={setPanelWidth}
         onCollapsedChange={setIsPanelCollapsed}
       >
-        {panelView.kind === 'form' ? (
+        {activeCheck ? (
+          <NewVersionMatchForm
+            key={activeCheck.sentenceId}
+            check={activeCheck}
+            fromLabel={MOCK_NEW_VERSION.fromLabel}
+            toLabel={MOCK_NEW_VERSION.toLabel}
+            position={{
+              index: MOCK_NEW_VERSION_CHECKS.indexOf(activeCheck) + 1,
+              total: MOCK_NEW_VERSION_CHECKS.length,
+            }}
+            initialMatch={
+              matches[activeCheck.sentenceId] ?? activeCheck.recommended
+            }
+            onConfirm={(match) =>
+              handleMatchConfirm(activeCheck.sentenceId, match)
+            }
+          />
+        ) : isCheckingNewVersion ? (
+          <div className="flex flex-col gap-3.5 leading-normal">
+            <div className="flex items-center">
+              <h2 className="flex-1 text-[15px] font-semibold">확인할 문제</h2>
+              <button
+                type="button"
+                onClick={() => setIsPanelCollapsed(true)}
+                className="flex h-11 cursor-pointer items-center px-2 text-[13px] font-medium text-fg-sub"
+              >
+                접기 <span className="ml-0.5 text-lg">›</span>
+              </button>
+            </div>
+            <div className="flex flex-col items-center gap-1.5 rounded-xl bg-subtle px-5 py-8 text-center">
+              <p className="text-sm font-medium">
+                새 버전 확인을 마치면 보여요
+              </p>
+              <p className="text-xs text-fg-sub">
+                원문 위의 새 버전 확인 {pendingChecks.length}개를 먼저 끝내
+                주세요.
+              </p>
+            </div>
+          </div>
+        ) : panelView.kind === 'form' ? (
           <RequirementForm
             key={panelView.sentence.id}
             mode={canAdd ? 'add' : 'propose'}

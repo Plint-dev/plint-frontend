@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { circled } from '@/components/review/reviewLabels';
@@ -29,6 +30,10 @@ interface ReviewDocumentProps {
   onIssueSelect: (no: number) => void;
   onSentenceSelect: (sentence: ReviewSentence) => void;
   onSelectBlocked: () => void;
+  // 06b~06d 새 버전 확인 중: 원문은 흐리게, 고른 문장이 있는 곳만 또렷하게
+  newVersionCheck?: { activeSentenceId: string | null };
+  // 기획서 제목 바로 아래에 넣을 내용 (06b 새 버전 확인)
+  banner?: ReactNode;
 }
 
 interface SelectionTip {
@@ -55,6 +60,8 @@ const ReviewDocument = ({
   onIssueSelect,
   onSentenceSelect,
   onSelectBlocked,
+  newVersionCheck,
+  banner,
 }: ReviewDocumentProps) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const [tip, setTip] = useState<SelectionTip | null>(null);
@@ -66,6 +73,28 @@ const ReviewDocument = ({
         : [],
     ),
   );
+
+  // 확인 중인 문장의 문단과 그 위 제목
+  const focusBlockIndexes = new Set<number>();
+  const activeCheckId = newVersionCheck?.activeSentenceId;
+  blocks.forEach((block, index) => {
+    if (
+      block.type === 'paragraph' &&
+      block.sentences.some((sentence) => sentence.id === activeCheckId)
+    ) {
+      focusBlockIndexes.add(index);
+      if (blocks[index - 1]?.type === 'heading')
+        focusBlockIndexes.add(index - 1);
+    }
+  });
+  const isOutOfFocus = (blockIndex: number) =>
+    Boolean(newVersionCheck) && !focusBlockIndexes.has(blockIndex);
+  // 새 버전 확인을 마칠 때까지 원문은 읽기만 함
+  const checkClass = (blockIndex: number) =>
+    cn(
+      newVersionCheck && 'pointer-events-none',
+      isOutOfFocus(blockIndex) && 'opacity-40',
+    );
 
   useEffect(() => {
     if (!tip) return;
@@ -88,7 +117,7 @@ const ReviewDocument = ({
 
   // 한 문장 안에서 드래그하면 그 문장 아래에 버튼을 띄움
   const handleMouseUp = () => {
-    if (isReadOnly) return;
+    if (isReadOnly || newVersionCheck) return;
     const selection = window.getSelection();
     const root = rootRef.current;
     if (!selection || selection.isCollapsed || !root) {
@@ -132,6 +161,7 @@ const ReviewDocument = ({
     const isActive =
       sentence.issueNo !== undefined && sentence.issueNo === activeIssueNo;
     const issueNo = sentence.issueNo;
+    const isCheckTarget = sentence.id === activeCheckId;
 
     return (
       <span key={sentence.id}>
@@ -159,21 +189,29 @@ const ReviewDocument = ({
             }}
             className={cn(
               'rounded-sm underline-offset-[5px] transition-colors',
-              issueNo !== undefined && !override && 'cursor-pointer underline',
               issueNo !== undefined &&
                 !override &&
+                !isCheckTarget &&
+                'cursor-pointer underline',
+              issueNo !== undefined &&
+                !override &&
+                !isCheckTarget &&
                 (isSevere
                   ? 'font-medium decoration-conflict decoration-[3px]'
                   : 'decoration-issue-line decoration-2'),
               issueNo === undefined &&
+                !isCheckTarget &&
                 sentence.isChanged &&
                 'underline decoration-change-line decoration-dotted decoration-[1.5px]',
               issueNo === undefined &&
+                !isCheckTarget &&
                 proposalCount > 0 &&
                 'underline decoration-proposal-line decoration-dotted decoration-[1.5px]',
               isActive && 'bg-fill',
               selectedSentenceId === sentence.id && 'bg-primary-soft',
               override && 'text-fg-muted',
+              isCheckTarget &&
+                'font-medium text-warning underline decoration-change-line decoration-dotted decoration-[1.5px]',
             )}
           >
             {override?.text ?? sentence.text}
@@ -205,20 +243,29 @@ const ReviewDocument = ({
     <div
       ref={rootRef}
       onMouseUp={handleMouseUp}
-      className="relative flex flex-col gap-3 px-2 pt-2 pb-10"
+      className={cn('relative flex flex-col gap-3 px-2 pt-2 pb-10')}
     >
       {blocks.map((block, blockIndex) => {
         const key = `${block.type}-${blockIndex}`;
         if (block.type === 'title') {
           return (
-            <h2 key={key} className="text-xl leading-normal font-semibold">
-              {block.text}
-            </h2>
+            <Fragment key={key}>
+              <h2 className="text-xl leading-normal font-semibold">
+                {block.text}
+              </h2>
+              {banner}
+            </Fragment>
           );
         }
         if (block.type === 'heading') {
           return (
-            <h3 key={key} className="text-base leading-normal font-semibold">
+            <h3
+              key={key}
+              className={cn(
+                'text-base leading-normal font-semibold',
+                checkClass(blockIndex),
+              )}
+            >
               {block.text}
             </h3>
           );
@@ -239,6 +286,7 @@ const ReviewDocument = ({
                 'flex w-full cursor-pointer items-center gap-2 rounded-lg border border-dashed border-missing-line bg-warning-soft px-3.5 py-2.5 text-left leading-normal',
                 activeIssueNo === block.issueNo && 'bg-conflict-soft',
                 isDimmed && 'opacity-40',
+                checkClass(blockIndex),
               )}
             >
               <span className="text-[13px] font-semibold text-primary">
@@ -251,7 +299,7 @@ const ReviewDocument = ({
           );
         }
         return (
-          <p key={key} className={PARAGRAPH_CLASS}>
+          <p key={key} className={cn(PARAGRAPH_CLASS, checkClass(blockIndex))}>
             {block.sentences.map(renderSentence)}
           </p>
         );
