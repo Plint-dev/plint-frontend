@@ -64,7 +64,7 @@ export const MOCK_HOME_SETUP = {
 export const MOCK_HOME_ADMIN = {
   decisions: [
     {
-      id: 1,
+      id: 5,
       title: '가입 30초 이내 ↔ 2단계 인증 필수',
       type: '상호 모순',
       severity: '심각도 높음',
@@ -75,7 +75,7 @@ export const MOCK_HOME_ADMIN = {
       dueInDays: 0,
     },
     {
-      id: 2,
+      id: 6,
       title: '결제 실패 처리가 빠졌어요',
       type: '누락',
       severity: '심각도 높음',
@@ -87,7 +87,7 @@ export const MOCK_HOME_ADMIN = {
       dueInDays: 2,
     },
     {
-      id: 3,
+      id: 7,
       title: '"적절한 시점"이 언제인지 정해지지 않았어요',
       type: '모호함',
       severity: '심각도 보통',
@@ -99,7 +99,7 @@ export const MOCK_HOME_ADMIN = {
       dueInDays: 5,
     },
     {
-      id: 4,
+      id: 8,
       title: '마케팅 동의를 필수 약관과 함께 받아요',
       type: '법·규제 리스크',
       severity: '심각도 높음',
@@ -110,7 +110,7 @@ export const MOCK_HOME_ADMIN = {
       dueInDays: 7,
     },
     {
-      id: 5,
+      id: 10,
       title: '비밀번호 재설정 메일 유효 시간이 없어요',
       type: '누락',
       severity: '심각도 보통',
@@ -184,7 +184,7 @@ export const MOCK_HOME_MEMBER = {
   opinionRequests: [
     {
       id: 1,
-      issueId: 3,
+      issueId: 7,
       question: '"적절한 시점"에 이메일 알림도 꼭 보내야 할까요?',
       requester: '한서윤',
       dueDate: '10/21',
@@ -192,7 +192,7 @@ export const MOCK_HOME_MEMBER = {
     },
     {
       id: 2,
-      issueId: 1,
+      issueId: 5,
       question: '가입 때 SMS 인증 화면이 몇 초 걸려요?',
       requester: '한서윤',
       dueDate: '10/14',
