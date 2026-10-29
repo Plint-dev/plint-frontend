@@ -9,7 +9,7 @@ import Pagination from '@/components/ui/Pagination';
 import Tabs from '@/components/ui/Tabs';
 import useToast from '@/components/ui/useToast';
 import { cn } from '@/lib/cn';
-import { MOCK_ISSUES, MOCK_ME } from '@/mocks/issue';
+import { MOCK_ISSUES, MOCK_ME, addMockIssue } from '@/mocks/issue';
 import { MOCK_LAYOUT } from '@/mocks/layout';
 
 import type { IssueDraft } from '@/components/issue/IssueCreateModal';
@@ -45,7 +45,7 @@ const IssueListPage = () => {
   const { isAdmin } = MOCK_LAYOUT;
 
   // TODO: 이슈 목록 API(ISS-01) 연결. 지금은 받은 목록을 화면에서 거름
-  const [issues, setIssues] = useState(MOCK_ISSUES);
+  const [issues, setIssues] = useState(() => [...MOCK_ISSUES]);
   const [tab, setTab] = useState<IssueTab>('PENDING');
   const [source, setSource] = useState<IssueSource | 'ALL'>('ALL');
   // 요구사항 화면의 이슈 수(/issues?q=R-43)로 들어오면 그 번호로 검색
@@ -89,6 +89,7 @@ const IssueListPage = () => {
       isRequestedToMe: false,
     };
     // 새 이슈는 결정 대기 맨 위에 보임
+    addMockIssue(created);
     setIssues([created, ...issues]);
     setTab('PENDING');
     setSource('ALL');

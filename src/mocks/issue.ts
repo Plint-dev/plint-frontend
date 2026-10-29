@@ -322,6 +322,11 @@ const MOCK_ISSUE_DETAILS: Record<
   },
 };
 
+// 목록에서 새로 올린 이슈도 상세에서 찾을 수 있게 같은 목업에 넣음
+export const addMockIssue = (issue: IssueListItem) => {
+  MOCK_ISSUES.unshift(issue);
+};
+
 // 상세 목업이 없는 이슈는 목록 값으로 채움
 export const getMockIssueDetail = (id: number): IssueDetail | undefined => {
   const item = MOCK_ISSUES.find((issue) => issue.id === id);
