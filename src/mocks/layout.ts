@@ -3,11 +3,12 @@ import { JOB } from '@/types/code';
 import type { Job } from '@/types/code';
 
 // TODO: 로그인 · 팀 API 연결 후 authStore 값으로 교체
-// 직무별 메뉴는 jobs · isOwner를 바꿔서 확인
+// 직무별 메뉴는 jobs · isOwner, 홈(02c 관리자 · 02d 관리자 아닌 멤버)은 isAdmin을 바꿔서 확인
 export const MOCK_LAYOUT = {
   userName: '한서윤',
   jobs: [JOB.PLANNER] as Job[],
   isOwner: true,
+  isAdmin: true,
   notificationCount: 3,
   teams: [
     { id: 1, name: '그로서리랩' },
