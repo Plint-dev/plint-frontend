@@ -1,0 +1,307 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import type { ChangeEvent, DragEvent } from 'react';
+
+import UploadFileCard from '@/components/document/UploadFileCard';
+import Button from '@/components/ui/Button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import Input from '@/components/ui/Input';
+import { cn } from '@/lib/cn';
+import {
+  MAX_FILE_SIZE,
+  MOCK_FAIL_KEYWORDS,
+  MOCK_PAGE_COUNT,
+  MOCK_READ_DELAY_MS,
+} from '@/mocks/document';
+
+import type { UploadFile } from '@/components/document/UploadFileCard';
+
+export type UploadMode = 'pdf' | 'text';
+
+interface UploadFormProps {
+  mode: UploadMode;
+  projectName: string;
+  file: UploadFile | null;
+  text: string;
+  // 추출 확인에서 '파일 다시 올리기'로 돌아오면 파일 선택 창을 바로 엶
+  shouldPickFile: boolean;
+  // 붙여넣은 글을 확인 없이 바로 분석하는 중
+  isSubmitting: boolean;
+  onModeChange: (mode: UploadMode) => void;
+  onProjectNameChange: (name: string) => void;
+  onFileChange: (file: UploadFile | null) => void;
+  onTextChange: (text: string) => void;
+  onPickFileHandled: () => void;
+  onSubmit: () => void;
+}
+
+const LABEL_CLASS = 'text-[13px] font-medium text-fg-sub';
+
+// PDF는 파일 맨 앞이 '%PDF-'로 시작함. 확장자만 바꾼 파일을 거르기 위해 내용을 확인
+const PDF_SIGNATURE = '%PDF-';
+
+const getFileStatus = async (file: File): Promise<UploadFile['status']> => {
+  if (!file.name.toLowerCase().endsWith('.pdf')) return 'NOT_PDF';
+  let head: string;
+  try {
+    head = await file.slice(0, PDF_SIGNATURE.length).text();
+  } catch {
+    // 고른 뒤 파일이 지워졌거나 권한이 없어 읽지 못한 경우
+    return 'READ_FAILED';
+  }
+  if (head !== PDF_SIGNATURE) return 'NOT_PDF';
+  if (file.size > MAX_FILE_SIZE) return 'TOO_LARGE';
+  if (file.name.includes(MOCK_FAIL_KEYWORDS.scanned)) return 'SCANNED';
+  if (file.name.includes(MOCK_FAIL_KEYWORDS.encrypted)) return 'ENCRYPTED';
+  return 'READING';
+};
+
+// 03a 기획서 올리기 · 03b 파일 고른 뒤 · 03c 실패 · 03d 텍스트 붙여넣기
+const UploadForm = ({
+  mode,
+  projectName,
+  file,
+  text,
+  shouldPickFile,
+  isSubmitting,
+  onModeChange,
+  onProjectNameChange,
+  onFileChange,
+  onTextChange,
+  onPickFileHandled,
+  onSubmit,
+}: UploadFormProps) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // 마지막으로 고른 파일 번호. 확인이 늦게 끝난 이전 파일 결과는 버림
+  const selectionRef = useRef(0);
+  const nameId = useId();
+  const textId = useId();
+  const [isDragging, setIsDragging] = useState(false);
+  const [isClearTextOpen, setIsClearTextOpen] = useState(false);
+
+  // TODO: 글자 읽기 API 연결. 지금은 일정 시간 뒤 읽기 완료로 바꿈
+  useEffect(() => {
+    if (file?.status !== 'READING') return;
+    const timer = window.setTimeout(() => {
+      onFileChange({ ...file, status: 'READY', pageCount: MOCK_PAGE_COUNT });
+    }, MOCK_READ_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [file, onFileChange]);
+
+  useEffect(() => {
+    if (!shouldPickFile) return;
+    fileInputRef.current?.click();
+    onPickFileHandled();
+  }, [shouldPickFile, onPickFileHandled]);
+
+  useEffect(() => {
+    if (mode === 'text') textareaRef.current?.focus();
+  }, [mode]);
+
+  const selectFile = async (selected: File) => {
+    const selectionId = ++selectionRef.current;
+    // 확인이 끝날 때까지 이전 파일로 검토를 시작하지 못하게 바로 '읽는 중'으로 바꿈
+    onFileChange({
+      name: selected.name,
+      size: selected.size,
+      status: 'CHECKING',
+    });
+    const status = await getFileStatus(selected);
+    if (selectionId !== selectionRef.current) return;
+    onFileChange({ name: selected.name, size: selected.size, status });
+    // 프로젝트 이름이 비어 있으면 확장자를 뺀 파일 이름으로 채움
+    if (status === 'READING' && !projectName.trim()) {
+      onProjectNameChange(selected.name.replace(/\.pdf$/i, ''));
+    }
+  };
+
+  const handleFileInput = (event: ChangeEvent<HTMLInputElement>) => {
+    const selected = event.target.files?.[0];
+    if (selected) void selectFile(selected);
+    // 같은 파일을 다시 골라도 change가 일어나도록 비움
+    event.target.value = '';
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsDragging(false);
+    const dropped = event.dataTransfer.files[0];
+    if (dropped) void selectFile(dropped);
+  };
+
+  const handleTextChange = (value: string) => {
+    onTextChange(value);
+    // 프로젝트 이름이 비어 있으면 첫 줄로 채움
+    if (!projectName.trim()) {
+      const firstLine = value.split('\n').find((line) => line.trim());
+      if (firstLine) onProjectNameChange(firstLine.trim());
+    }
+  };
+
+  const switchToPdf = () => {
+    if (text.trim()) {
+      setIsClearTextOpen(true);
+      return;
+    }
+    onModeChange('pdf');
+  };
+
+  const isNameValid = Boolean(projectName.trim());
+  const canSubmit =
+    isNameValid &&
+    (mode === 'pdf' ? file?.status === 'READY' : Boolean(text.trim()));
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-0.5 leading-normal">
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em]">
+          기획서 올리기
+        </h1>
+        <p className="text-[13px] text-fg-sub">
+          {mode === 'pdf'
+            ? '기획서를 올리면 AI가 바로 검토해요.'
+            : '기획서를 붙여넣으면 AI가 바로 검토해요.'}
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-7">
+        <div className="flex w-[480px] max-w-full flex-col gap-2">
+          <label htmlFor={nameId} className={LABEL_CLASS}>
+            프로젝트 이름
+          </label>
+          <Input
+            id={nameId}
+            required
+            placeholder={
+              mode === 'pdf'
+                ? 'PDF를 올리면 기획서 제목으로 채워져요'
+                : '붙여넣은 글의 첫 줄로 채워져요'
+            }
+            value={projectName}
+            onChange={(event) => onProjectNameChange(event.target.value)}
+          />
+        </div>
+
+        {mode === 'pdf' ? (
+          <div className="flex flex-col gap-2">
+            <p className={LABEL_CLASS}>기획서 파일</p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/pdf,.pdf"
+              className="hidden"
+              onChange={handleFileInput}
+            />
+            {file ? (
+              <UploadFileCard
+                file={file}
+                onPickFile={() => fileInputRef.current?.click()}
+                onDelete={() => {
+                  selectionRef.current += 1;
+                  onFileChange(null);
+                }}
+                onPasteText={() => onModeChange('text')}
+              />
+            ) : (
+              <div
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={handleDrop}
+                className={cn(
+                  'flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-14 leading-normal',
+                  isDragging
+                    ? 'border-primary bg-primary-soft'
+                    : 'border-border-strong bg-surface',
+                )}
+              >
+                <p className="text-sm font-medium">
+                  PDF 파일을 여기에 끌어다 놓으세요
+                </p>
+                <p className="text-xs text-fg-sub">
+                  글자를 선택할 수 있는 PDF만 가능해요. 스캔한 PDF는 지원하지
+                  않아요.
+                </p>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  className="my-1"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  파일 선택
+                </Button>
+                <Button
+                  variant="text"
+                  size="xs"
+                  className="text-[13px]"
+                  onClick={() => onModeChange('text')}
+                >
+                  또는 텍스트 붙여넣기
+                </Button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <label htmlFor={textId} className={LABEL_CLASS}>
+              기획서 내용
+            </label>
+            <div className="flex flex-col gap-3 rounded-xl border-[1.5px] border-border-strong bg-surface px-6 pt-5 pb-4 focus-within:border-primary">
+              <textarea
+                ref={textareaRef}
+                id={textId}
+                value={text}
+                onChange={(event) => handleTextChange(event.target.value)}
+                placeholder="기획서 내용을 붙여넣어 주세요"
+                className="h-60 w-full resize-none text-sm leading-[23px] outline-none placeholder:text-fg-muted"
+              />
+              <p className="self-end text-xs text-fg-muted">
+                {text.length.toLocaleString()}자
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center justify-end gap-5">
+        {mode === 'text' && (
+          <Button
+            variant="text"
+            size="xs"
+            className="text-[13px]"
+            onClick={switchToPdf}
+          >
+            PDF로 올리기
+          </Button>
+        )}
+        <Button
+          size="lg"
+          className="px-6"
+          disabled={!canSubmit}
+          isLoading={isSubmitting}
+          onClick={onSubmit}
+        >
+          검토 시작
+        </Button>
+      </div>
+
+      <ConfirmDialog
+        isOpen={isClearTextOpen}
+        type="danger"
+        title="PDF로 올릴까요?"
+        description="작성하던 기획서를 삭제합니다."
+        confirmLabel="삭제하고 PDF로 올리기"
+        onConfirm={() => {
+          setIsClearTextOpen(false);
+          onTextChange('');
+          onModeChange('pdf');
+        }}
+        onCancel={() => setIsClearTextOpen(false)}
+      />
+    </div>
+  );
+};
+
+export default UploadForm;
