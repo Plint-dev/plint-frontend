@@ -1,5 +1,6 @@
 // TODO: 이슈 API(ISS-01 ~ ISS-12) 연결 후 서버 값으로 교체 (번호는 서버 label 그대로)
 
+import { MOCK_REQUIREMENTS } from '@/mocks/requirement';
 import { JOB } from '@/types/code';
 
 import type { ConflictType } from '@/mocks/review';
@@ -335,7 +336,13 @@ export const getMockIssueDetail = (id: number): IssueDetail | undefined => {
     ...item,
     ...(MOCK_ISSUE_DETAILS[id] ?? {
       summary: item.title,
-      requirements: [],
+      // 이슈를 올릴 때 고른 요구사항은 요구사항 목업에서 문장을 찾아 채움
+      requirements: item.requirementLabels.map((label) => ({
+        label,
+        text:
+          MOCK_REQUIREMENTS.find((requirement) => requirement.label === label)
+            ?.text ?? '',
+      })),
       options: [],
       opinions: [],
       requestedOpinionCount: 0,
