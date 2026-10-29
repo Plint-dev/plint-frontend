@@ -74,8 +74,16 @@ const ReviewDocument = ({
       setTip(null);
       window.getSelection()?.removeAllRanges();
     };
+    // 원문 밖을 눌러 선택이 풀리면 버튼도 같이 지움
+    const handleSelectionChange = () => {
+      if (window.getSelection()?.isCollapsed) setTip(null);
+    };
     document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    document.addEventListener('selectionchange', handleSelectionChange);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('selectionchange', handleSelectionChange);
+    };
   }, [tip]);
 
   // 한 문장 안에서 드래그하면 그 문장 아래에 버튼을 띄움
@@ -249,7 +257,7 @@ const ReviewDocument = ({
         );
       })}
 
-      {tip && (
+      {tip && !isReadOnly && (
         <button
           type="button"
           // 버튼을 누를 때 선택이 풀리지 않도록 mousedown 기본 동작을 막음
