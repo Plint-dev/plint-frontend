@@ -84,7 +84,14 @@ const CheckBox = ({
           onChange={(event) => onChange(event.target.value)}
           onFocus={() => onEditingChange(true)}
           onBlur={() => onEditingChange(false)}
-          className="w-full resize-none bg-transparent text-sm outline-none"
+          // 확인 전엔 입력칸 모양으로 고칠 수 있음을 보여주고, 확인하면 잠금 (다시 고치기로 풀림)
+          readOnly={isConfirmed}
+          className={cn(
+            'w-full resize-none rounded-md border text-sm outline-none',
+            isConfirmed
+              ? 'border-transparent bg-transparent'
+              : 'cursor-text border-warning-line bg-surface px-2.5 py-1.5 hover:border-warning focus:border-primary focus:ring-[0.5px] focus:ring-primary',
+          )}
         />
       </div>
       {isConfirmed ? (
