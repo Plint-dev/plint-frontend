@@ -49,7 +49,6 @@ const ChangeRow = ({ change, sourceVersionId }: ChangeRowProps) => {
         className="mt-0.5 w-14 shrink-0"
       />
       <p className="mt-0.5 w-[118px] shrink-0 text-xs text-fg-sub">
-        {/* TODO: 원문 검토에서 그 요구사항 위치로 스크롤 */}
         <Link
           to="/documents/review"
           state={{ versionId: sourceVersionId, requirement: change.label }}

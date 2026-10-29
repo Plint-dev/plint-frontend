@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import IssueDetail from '@/components/review/IssueDetail';
@@ -67,9 +67,11 @@ const JOB_FIELD: Record<Job, ReviewField> = {
   [JOB.QA]: 'TECH',
 };
 
-// 06a 새 버전 올리기에서 넘어온 경우
+// 06a 새 버전 올리기에서 넘어온 경우 · 요구사항(08) · 버전 비교(05)에서 R-번호로 넘어온 경우
 interface ReviewLocationState {
   isNewVersion?: boolean;
+  requirement?: string;
+  versionId?: string;
 }
 
 // 새 버전 원문: 확인할 문장은 새 문장으로, 확인을 마친 문장은 고른 결과대로 바꿈
@@ -144,10 +146,18 @@ const DocumentReviewPage = () => {
   // 고칠 수 있는 기획은 '원문 검토', 그 외는 읽고 제안만 하므로 '원문 확인'
   const pageTitle = canAdd ? '원문 검토' : '원문 확인';
 
+  const locationState = location.state as ReviewLocationState | null;
   // TODO: 새 버전 확인 목록(DOC-12) API 연결. 지금은 06a에서 넘어오면 확인을 시작함
-  const [isNewVersion] = useState(() =>
-    Boolean((location.state as ReviewLocationState | null)?.isNewVersion),
-  );
+  const [isNewVersion] = useState(() => Boolean(locationState?.isNewVersion));
+  // TODO: 원문 API 연결 후 서버가 주는 문장 위치로 교체. 지금은 목업 원문에서 R-번호로 찾음
+  const [focusedSentenceId, setFocusedSentenceId] = useState(() => {
+    const label = locationState?.requirement;
+    if (!label) return null;
+    const sentence = MOCK_REVIEW_DOCUMENT.flatMap((block) =>
+      block.type === 'paragraph' ? block.sentences : [],
+    ).find((item) => item.requirementLabel === label);
+    return sentence?.id ?? null;
+  });
   const [matches, setMatches] = useState<Record<string, NewVersionMatch>>({});
   const [activeCheckId, setActiveCheckId] = useState<string | null>(null);
   const versions: ReviewVersion[] = isNewVersion
@@ -160,7 +170,19 @@ const DocumentReviewPage = () => {
         ...MOCK_REVIEW_VERSIONS.map((item) => ({ ...item, isLatest: false })),
       ]
     : MOCK_REVIEW_VERSIONS;
-  const [versionId, setVersionId] = useState(versions[0].id);
+  // 삭제된 요구사항처럼 앞 버전에서 봐야 하면 그 버전으로 시작
+  const [versionId, setVersionId] = useState(
+    () =>
+      versions.find((item) => item.id === locationState?.versionId)?.id ??
+      versions[0].id,
+  );
+
+  // R-번호로 넘어오면 그 문장으로 스크롤해서 강조 (문제나 문장을 고르면 강조를 풂)
+  useEffect(() => {
+    if (focusedSentenceId) scrollToSentence(focusedSentenceId);
+    // 처음 들어올 때만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // 관리자는 전체로, 그 외는 내 담당 분야로 시작
   const [fieldFilter, setFieldFilter] = useState<FieldFilter>(
     isAdmin ? 'ALL' : myField,
@@ -264,6 +286,7 @@ const DocumentReviewPage = () => {
   };
 
   const selectIssue = (issueNo: number) => {
+    setFocusedSentenceId(null);
     setPanelView({ kind: 'detail', issueNo });
     setIsPanelCollapsed(false);
   };
@@ -493,7 +516,9 @@ const DocumentReviewPage = () => {
           severeIssueNos={severeIssueNos}
           activeIssueNo={activeIssueNo}
           selectedSentenceId={
-            panelView.kind === 'form' ? panelView.sentence.id : null
+            panelView.kind === 'form'
+              ? panelView.sentence.id
+              : focusedSentenceId
           }
           overrides={overrides}
           proposalCounts={proposalCounts}
@@ -506,6 +531,7 @@ const DocumentReviewPage = () => {
           onIssueHover={setHoveredIssueNo}
           onIssueSelect={selectIssue}
           onSentenceSelect={(sentence) => {
+            setFocusedSentenceId(null);
             setPanelView({ kind: 'form', sentence });
             setIsPanelCollapsed(false);
           }}
