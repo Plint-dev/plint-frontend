@@ -22,7 +22,13 @@ export interface MenuItem {
   jobs: readonly Job[];
   isOwnerOnly?: boolean;
   // plannerLabel: 기획 직무에게만 다르게 보이는 이름 (원문 검토 / 그 외 원문 확인)
-  children?: { label: string; plannerLabel?: string; path: string }[];
+  // jobs: 하위 메뉴를 볼 수 있는 직무 (없으면 상위 메뉴와 같음)
+  children?: {
+    label: string;
+    plannerLabel?: string;
+    path: string;
+    jobs?: readonly Job[];
+  }[];
 }
 
 export interface MenuGroup {
@@ -47,7 +53,7 @@ export const MENU_GROUPS: MenuGroup[] = [
         key: 'document',
         label: '기획서',
         path: '/documents',
-        // 원문 · 버전 비교는 모든 직무가 봄. 고치는 기능만 기획 (원문 검토 화면에서 나뉨)
+        // 원문은 모든 직무가 봄. 고치는 기능은 기획 (원문 검토 화면에서 나뉨), 버전 비교는 기획만
         jobs: ALL_JOBS,
         children: [
           {
@@ -55,7 +61,11 @@ export const MENU_GROUPS: MenuGroup[] = [
             plannerLabel: '원문 검토',
             path: '/documents/review',
           },
-          { label: '버전 비교', path: '/documents/compare' },
+          {
+            label: '버전 비교',
+            path: '/documents/compare',
+            jobs: [JOB.PLANNER],
+          },
         ],
       },
       {
