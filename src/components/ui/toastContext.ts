@@ -12,6 +12,8 @@ export interface ToastOptions {
   message: string;
   type?: ToastType;
   action?: ToastAction;
+  // 실행 취소처럼 시간이 정해진 경우만 (ms)
+  duration?: number;
 }
 
 export interface ToastContextValue {
