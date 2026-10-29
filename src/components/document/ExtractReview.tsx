@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -129,6 +129,16 @@ const ExtractReview = (props: ExtractReviewProps) => {
   const checkRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
   const total = checks.length;
+  // 붙여넣은 글: 줄 번호 → 확인 항목 순서. 줄마다 목록을 다시 뒤지지 않도록 한 번만 만듦
+  const checkIndexByLine = useMemo(
+    () =>
+      new Map(
+        props.mode === 'text'
+          ? props.checks.map((check, index) => [check.lineIndex, index])
+          : [],
+      ),
+    [props.mode, props.checks],
+  );
   const currentCheck = checks[currentIndex];
   const confirmedCount = confirmedIds.length;
   const uncheckedCount = total - confirmedCount;
@@ -337,10 +347,8 @@ const ExtractReview = (props: ExtractReviewProps) => {
             </div>
             <div className="flex flex-1 flex-col gap-3 overflow-y-auto rounded-xl bg-subtle p-7 text-sm leading-normal">
               {props.text.split('\n').map((line, lineIndex) => {
-                const checkIndex = props.checks.findIndex(
-                  (check) => check.lineIndex === lineIndex,
-                );
-                if (checkIndex >= 0) {
+                const checkIndex = checkIndexByLine.get(lineIndex);
+                if (checkIndex !== undefined) {
                   const check = props.checks[checkIndex];
                   return (
                     <div

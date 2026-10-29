@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import ExtractReview from '@/components/document/ExtractReview';
@@ -31,7 +31,10 @@ const DocumentUploadPage = () => {
   const [shouldPickFile, setShouldPickFile] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 
-  const textChecks = mode === 'text' ? findTextChecks(text) : [];
+  const textChecks = useMemo(
+    () => (mode === 'text' ? findTextChecks(text) : []),
+    [mode, text],
+  );
 
   // TODO: AI 분석 요청 API 연결. 분석은 서버에서 계속되고 원문 검토(04)로 이동
   useEffect(() => {
