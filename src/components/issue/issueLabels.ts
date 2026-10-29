@@ -1,0 +1,82 @@
+import { JOB_LABEL } from '@/types/code';
+
+import type {
+  DecisionResult,
+  IssueMember,
+  IssueSeverity,
+  IssueSource,
+  IssueStatus,
+  IssueType,
+} from '@/mocks/issue';
+import type { ConflictType } from '@/mocks/review';
+
+type DotColor = 'gray' | 'blue' | 'green' | 'yellow' | 'orange' | 'red';
+
+export const ISSUE_TYPE_LABEL: Record<IssueType, string> = {
+  PLANNING: '기획',
+  POLICY: '정책',
+  DESIGN: '디자인',
+  DEV: '개발',
+  QA: 'QA',
+};
+
+// 09 시안 표기 (04 원문 검토의 문제 유형 표기와 다름)
+export const DETECT_TYPE: Record<
+  ConflictType,
+  { label: string; color: DotColor }
+> = {
+  CONTRADICTION: { label: '상호 모순', color: 'orange' },
+  NUMBER_MISMATCH: { label: '숫자 불일치', color: 'orange' },
+  PRIORITY_CONFLICT: { label: '우선순위 충돌', color: 'orange' },
+  AMBIGUOUS: { label: '모호한 표현', color: 'gray' },
+  MISSING: { label: '누락', color: 'yellow' },
+  INFEASIBLE: { label: '실현 어려움', color: 'yellow' },
+  TEAM_RULE: { label: '팀 규칙 위반', color: 'red' },
+  LEGAL: { label: '법·규제 리스크', color: 'red' },
+};
+
+export const SEVERITY: Record<
+  IssueSeverity,
+  { label: string; color: DotColor }
+> = {
+  HIGH: { label: '높음', color: 'red' },
+  MEDIUM: { label: '보통', color: 'yellow' },
+  LOW: { label: '낮음', color: 'gray' },
+};
+
+export const STATUS: Record<IssueStatus, { label: string; color: DotColor }> = {
+  DISCUSSION: { label: '논의', color: 'yellow' },
+  REQUESTING: { label: '의견 요청 중', color: 'blue' },
+  HELD: { label: '보류', color: 'gray' },
+  APPROVED: { label: '승인', color: 'green' },
+  REJECTED: { label: '반려', color: 'red' },
+};
+
+export const SOURCE_LABEL: Record<IssueSource, string> = {
+  AI: 'AI 이슈',
+  FEEDBACK: '사용자 피드백',
+  MANUAL: '직접 올림',
+};
+
+export const DECISION_LABEL: Record<DecisionResult, string> = {
+  APPROVED: '승인',
+  REJECTED: '반려',
+  HELD: '보류',
+};
+
+export const isPendingStatus = (status: IssueStatus) =>
+  status === 'DISCUSSION' || status === 'REQUESTING' || status === 'HELD';
+
+// '프론트' 표기는 #25에서 JOB_LABEL을 바꿀 때 같이 바뀜
+export const memberJobLabel = (member: Pick<IssueMember, 'jobs'>) =>
+  member.jobs.map((job) => JOB_LABEL[job]).join(', ');
+
+// 결정 기한 표시: D-DAY · D-2 · D+1 · -
+export const formatDDay = (dDay?: number) => {
+  if (dDay === undefined) return '-';
+  if (dDay === 0) return 'D-DAY';
+  return dDay > 0 ? `D-${dDay}` : `D+${-dDay}`;
+};
+
+export const formatDate = (date: Date) =>
+  `${date.getMonth() + 1}/${date.getDate()}`;
