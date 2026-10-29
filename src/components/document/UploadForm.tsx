@@ -36,8 +36,13 @@ interface UploadFormProps {
 
 const LABEL_CLASS = 'text-[13px] font-medium text-fg-sub';
 
-const getFileStatus = (file: File): UploadFile['status'] => {
+// PDF는 파일 맨 앞이 '%PDF-'로 시작함. 확장자만 바꾼 파일을 거르기 위해 내용을 확인
+const PDF_SIGNATURE = '%PDF-';
+
+const getFileStatus = async (file: File): Promise<UploadFile['status']> => {
   if (!file.name.toLowerCase().endsWith('.pdf')) return 'NOT_PDF';
+  const head = await file.slice(0, PDF_SIGNATURE.length).text();
+  if (head !== PDF_SIGNATURE) return 'NOT_PDF';
   if (file.size > MAX_FILE_SIZE) return 'TOO_LARGE';
   if (file.name.includes(MOCK_FAIL_KEYWORDS.scanned)) return 'SCANNED';
   if (file.name.includes(MOCK_FAIL_KEYWORDS.encrypted)) return 'ENCRYPTED';
@@ -85,8 +90,8 @@ const UploadForm = ({
     if (mode === 'text') textareaRef.current?.focus();
   }, [mode]);
 
-  const selectFile = (selected: File) => {
-    const status = getFileStatus(selected);
+  const selectFile = async (selected: File) => {
+    const status = await getFileStatus(selected);
     onFileChange({ name: selected.name, size: selected.size, status });
     // 프로젝트 이름이 비어 있으면 확장자를 뺀 파일 이름으로 채움
     if (status === 'READING' && !projectName.trim()) {
@@ -96,7 +101,7 @@ const UploadForm = ({
 
   const handleFileInput = (event: ChangeEvent<HTMLInputElement>) => {
     const selected = event.target.files?.[0];
-    if (selected) selectFile(selected);
+    if (selected) void selectFile(selected);
     // 같은 파일을 다시 골라도 change가 일어나도록 비움
     event.target.value = '';
   };
@@ -105,7 +110,7 @@ const UploadForm = ({
     event.preventDefault();
     setIsDragging(false);
     const dropped = event.dataTransfer.files[0];
-    if (dropped) selectFile(dropped);
+    if (dropped) void selectFile(dropped);
   };
 
   const handleTextChange = (value: string) => {
