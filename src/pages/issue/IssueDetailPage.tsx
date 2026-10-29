@@ -93,7 +93,6 @@ const IssueDetailPage = () => {
         },
         ...issue.opinions,
       ],
-      requestedOpinionCount: issue.requestedOpinionCount + 1,
     });
     setAnsweredAt(today);
     showToast({ message: '의견을 보냈어요' });
