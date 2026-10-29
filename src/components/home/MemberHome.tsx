@@ -87,61 +87,63 @@ const MemberHome = ({ firstName }: MemberHomeProps) => {
             현재 내 관련 태스크가 없습니다.
           </p>
         ) : (
-          <table className="w-full table-fixed leading-normal">
-            <thead>
-              <tr className="h-10 border-b border-line">
-                <th className={`${HEAD_CELL} pl-4 text-left`}>태스크</th>
-                <th className={`${HEAD_CELL} w-[102px]`}>상태</th>
-                <th className={`${HEAD_CELL} w-[152px]`}>막힘</th>
-                <th className={`${HEAD_CELL} w-[132px]`}>결정</th>
-                <th className={`${HEAD_CELL} w-[158px] pr-4`}>기간</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tasks.map((task) => {
-                const status = TASK_STATUS[task.status];
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] table-fixed leading-normal">
+              <thead>
+                <tr className="h-10 border-b border-line">
+                  <th className={`${HEAD_CELL} pl-4 text-left`}>태스크</th>
+                  <th className={`${HEAD_CELL} w-[102px]`}>상태</th>
+                  <th className={`${HEAD_CELL} w-[152px]`}>막힘</th>
+                  <th className={`${HEAD_CELL} w-[132px]`}>결정</th>
+                  <th className={`${HEAD_CELL} w-[158px] pr-4`}>기간</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tasks.map((task) => {
+                  const status = TASK_STATUS[task.status];
 
-                return (
-                  <tr
-                    key={task.id}
-                    className="h-12 border-b border-line last:border-b-0"
-                  >
-                    <td className="pl-4">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <Link
-                          to={`/tasks/${task.id}`}
-                          className="truncate text-[13px] hover:underline"
-                        >
-                          {task.code} {task.title}
-                        </Link>
-                        {task.isChanged && (
-                          <span className="shrink-0 rounded bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">
-                            바뀜
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className={CELL}>
-                      <StatusDot color={status.color} label={status.label} />
-                    </td>
-                    <td className={CELL}>
-                      {task.isBlocked ? (
-                        <StatusDot color="orange" label="막힘" />
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td
-                      className={`${CELL} ${task.decisionCode ? 'text-fg-sub' : 'text-fg-muted'}`}
+                  return (
+                    <tr
+                      key={task.id}
+                      className="h-12 border-b border-line last:border-b-0"
                     >
-                      {task.decisionCode ?? '–'}
-                    </td>
-                    <td className={`${CELL} pr-4`}>{task.period}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      <td className="pl-4">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Link
+                            to={`/tasks/${task.id}`}
+                            className="truncate text-[13px] hover:underline"
+                          >
+                            {task.code} {task.title}
+                          </Link>
+                          {task.isChanged && (
+                            <span className="shrink-0 rounded bg-primary-soft px-1.5 py-px text-[11px] font-medium text-primary">
+                              바뀜
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className={CELL}>
+                        <StatusDot color={status.color} label={status.label} />
+                      </td>
+                      <td className={CELL}>
+                        {task.isBlocked ? (
+                          <StatusDot color="orange" label="막힘" />
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td
+                        className={`${CELL} ${task.decisionCode ? 'text-fg-sub' : 'text-fg-muted'}`}
+                      >
+                        {task.decisionCode ?? '–'}
+                      </td>
+                      <td className={`${CELL} pr-4`}>{task.period}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </HomeSection>
 
@@ -151,41 +153,43 @@ const MemberHome = ({ firstName }: MemberHomeProps) => {
             현재 나에게 온 의견 요청이 없습니다.
           </p>
         ) : (
-          <table className="w-full table-fixed leading-normal">
-            <thead>
-              <tr className="h-10 border-b border-line">
-                <th className={`${HEAD_CELL} pl-4 text-left`}>요청</th>
-                <th className={`${HEAD_CELL} w-[112px]`}>요청자</th>
-                <th className={`${HEAD_CELL} w-[122px]`}>기한</th>
-                <th className={`${HEAD_CELL} w-[108px] pr-4`}>답변</th>
-              </tr>
-            </thead>
-            <tbody>
-              {opinionRequests.map((request) => (
-                <tr
-                  key={request.id}
-                  className="h-12 border-b border-line last:border-b-0"
-                >
-                  <td className="pl-4">
-                    {/* TODO: 이슈 상세에서 의견 작성 칸으로 포커스 (09b 작업 때) */}
-                    <Link
-                      to={`/issues/${request.issueId}`}
-                      className="block truncate text-[13px] hover:underline"
-                    >
-                      {request.question}
-                    </Link>
-                  </td>
-                  <td className={`${CELL} truncate`}>{request.requester}</td>
-                  <td className={CELL}>{request.dueDate}</td>
-                  <td className={`${CELL} pr-4`}>
-                    <span className="inline-flex align-middle">
-                      <OpinionStatusIcon isAnswered={request.isAnswered} />
-                    </span>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] table-fixed leading-normal">
+              <thead>
+                <tr className="h-10 border-b border-line">
+                  <th className={`${HEAD_CELL} pl-4 text-left`}>요청</th>
+                  <th className={`${HEAD_CELL} w-[112px]`}>요청자</th>
+                  <th className={`${HEAD_CELL} w-[122px]`}>기한</th>
+                  <th className={`${HEAD_CELL} w-[108px] pr-4`}>답변</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {opinionRequests.map((request) => (
+                  <tr
+                    key={request.id}
+                    className="h-12 border-b border-line last:border-b-0"
+                  >
+                    <td className="pl-4">
+                      {/* TODO: 이슈 상세에서 의견 작성 칸으로 포커스 (09b 작업 때) */}
+                      <Link
+                        to={`/issues/${request.issueId}`}
+                        className="block truncate text-[13px] hover:underline"
+                      >
+                        {request.question}
+                      </Link>
+                    </td>
+                    <td className={`${CELL} truncate`}>{request.requester}</td>
+                    <td className={CELL}>{request.dueDate}</td>
+                    <td className={`${CELL} pr-4`}>
+                      <span className="inline-flex align-middle">
+                        <OpinionStatusIcon isAnswered={request.isAnswered} />
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </HomeSection>
     </div>
