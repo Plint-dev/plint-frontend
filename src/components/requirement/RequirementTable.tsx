@@ -29,6 +29,8 @@ const RequirementTable = ({
     event: KeyboardEvent<HTMLTableRowElement>,
     id: number,
   ) => {
+    // 줄 안의 이슈 링크에서 누른 키는 링크가 처리하도록 둠
+    if (event.target !== event.currentTarget) return;
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
     onSelect(id);
