@@ -7,6 +7,7 @@ import Modal from '@/components/ui/Modal';
 
 interface ReviewGuideDialogProps {
   isOpen: boolean;
+  title: string;
   // 관리자가 아니면 흐린 문장 안내를 한 줄 더 보여줌
   showsDimmedGuide: boolean;
   onClose: () => void;
@@ -36,6 +37,7 @@ const GuideRow = ({
 // 04a 원문 검토 화면 보는 법. 처음 들어올 때 · (i) 버튼으로 다시 열기
 const ReviewGuideDialog = ({
   isOpen,
+  title,
   showsDimmedGuide,
   onClose,
   onHide,
@@ -51,7 +53,7 @@ const ReviewGuideDialog = ({
       className="flex max-h-[90vh] w-[500px] flex-col gap-4 overflow-y-auto"
     >
       <h2 id={titleId} className="text-lg leading-normal font-semibold">
-        원문 검토 화면 보는 법
+        {title} 화면 보는 법
       </h2>
       <GuideRow
         example={

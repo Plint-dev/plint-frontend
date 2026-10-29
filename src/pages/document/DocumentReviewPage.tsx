@@ -99,6 +99,8 @@ const DocumentReviewPage = () => {
   const viewer = { jobs, isAdmin };
   const myField = JOB_FIELD[jobs[0]];
   const canAdd = canAddRequirement(viewer);
+  // 고칠 수 있는 기획은 '원문 검토', 그 외는 읽고 제안만 하므로 '원문 확인'
+  const pageTitle = canAdd ? '원문 검토' : '원문 확인';
 
   const [versionId, setVersionId] = useState(MOCK_REVIEW_VERSIONS[0].id);
   // 관리자는 전체로, 그 외는 내 담당 분야로 시작
@@ -288,7 +290,7 @@ const DocumentReviewPage = () => {
       <div className="flex min-w-0 flex-1 flex-col gap-6 px-8 py-10">
         <div className="flex items-center gap-3">
           <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-            원문 검토
+            {pageTitle}
           </h1>
           <Dropdown
             triggerLabel={`버전 선택, 현재 ${version.label}`}
@@ -440,7 +442,7 @@ const DocumentReviewPage = () => {
                   </p>
                   <button
                     type="button"
-                    aria-label="원문 검토 화면 보는 법"
+                    aria-label={`${pageTitle} 화면 보는 법`}
                     onClick={() => setIsGuideOpen(true)}
                     className="flex size-[22px] cursor-pointer items-center justify-center rounded-full border-[1.2px] border-border-strong text-xs font-semibold text-fg-sub"
                   >
@@ -494,6 +496,7 @@ const DocumentReviewPage = () => {
 
       <ReviewGuideDialog
         isOpen={isGuideOpen}
+        title={pageTitle}
         showsDimmedGuide={!isAdmin}
         onClose={closeGuide}
         onHide={hideGuide}
