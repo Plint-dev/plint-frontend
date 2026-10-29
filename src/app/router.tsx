@@ -24,6 +24,7 @@ import RequirementListPage from '@/pages/requirement/RequirementListPage';
 import SchedulePage from '@/pages/schedule/SchedulePage';
 import TaskDetailPage from '@/pages/task/TaskDetailPage';
 import TaskListPage from '@/pages/task/TaskListPage';
+import TaskUpdatePage from '@/pages/task/TaskUpdatePage';
 import TeamRulePage from '@/pages/team-rule/TeamRulePage';
 
 // 화면 번호는 Figma '와이어프레임_세부 화면' 기준
@@ -58,8 +59,9 @@ const router = createBrowserRouter([
       { path: '/issues', element: <IssueListPage /> },
       { path: '/issues/:issueId', element: <IssueDetailPage /> },
 
-      // 10 · 11 태스크
+      // 10 · 11 태스크 (10j ~ 10l 갱신안)
       { path: '/tasks', element: <TaskListPage /> },
+      { path: '/tasks/updates', element: <TaskUpdatePage /> },
       { path: '/tasks/:taskId', element: <TaskDetailPage /> },
 
       // 12 일정 · 13 사용자 피드백 · 14 팀 규칙
