@@ -53,6 +53,8 @@ const DocumentUploadPage = () => {
   };
 
   const handleReupload = () => {
+    // 분석 요청 중이면 취소해서 원문 검토로 넘어가지 않게 함
+    setIsAnalyzing(false);
     setStep('upload');
     if (mode === 'pdf') {
       setFile(null);

@@ -405,7 +405,12 @@ const ExtractReview = (props: ExtractReviewProps) => {
             </div>
           </div>
         )}
-        <Button variant="secondary" size="lg" onClick={handleReupload}>
+        <Button
+          variant="secondary"
+          size="lg"
+          disabled={isAnalyzing}
+          onClick={handleReupload}
+        >
           {mode === 'pdf' ? '파일 다시 올리기' : '텍스트 다시 붙여넣기'}
         </Button>
         <Button
