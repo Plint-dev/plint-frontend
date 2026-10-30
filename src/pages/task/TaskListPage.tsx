@@ -36,6 +36,8 @@ export interface TaskListLocationState {
 
 const UNDO_MS = 5000;
 
+const NO_REQUIREMENT_LABEL = '연결 요구사항 없음';
+
 const EMPTY_BOX =
   'flex flex-col items-center gap-4 rounded-xl bg-subtle px-6 py-12 leading-normal';
 
@@ -144,7 +146,12 @@ const TaskListPage = () => {
                 ...task,
                 children: [
                   ...task.children,
-                  { id: createdId, label: createdLabel, ...base },
+                  {
+                    id: createdId,
+                    label: createdLabel,
+                    ...base,
+                    isBlocked: draft.isBlocked,
+                  },
                 ],
               }
             : task,
@@ -160,7 +167,8 @@ const TaskListPage = () => {
         isBlocked: draft.isBlocked,
         children: [],
       };
-      const label = draft.requirementLabel;
+      // 요구사항 없이 만든 태스크는 한 줄로 모음
+      const label = draft.requirementLabel || NO_REQUIREMENT_LABEL;
       const hasGroup = groups.some(
         (group) => group.requirement.label === label,
       );
@@ -177,7 +185,7 @@ const TaskListPage = () => {
             ...groups,
             {
               requirement: {
-                label: label || '연결 요구사항 없음',
+                label,
                 text: requirement?.text ?? '',
               },
               tasks: [created],
