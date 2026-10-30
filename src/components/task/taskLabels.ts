@@ -27,13 +27,7 @@ export const TASK_MARK: Record<TaskMark, { label: string; color: DotColor }> = {
   NEW: { label: '새로 추가', color: 'green' },
 };
 
-export const TASK_ROLES: Job[] = [
-  JOB.PLANNER,
-  JOB.DESIGN,
-  JOB.FRONTEND,
-  JOB.BACKEND,
-  JOB.QA,
-];
+export const TASK_ROLES: Job[] = [JOB.FRONTEND, JOB.BACKEND];
 
 export interface TaskFilterValues {
   roles: Job[];

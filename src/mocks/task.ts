@@ -1,4 +1,5 @@
 // TODO: 태스크 API(TSK-01 ~ TSK-17) 연결 후 서버 값으로 교체 (번호는 서버 label 그대로)
+// 태스크는 개발 직무 전용: 담당 · 역할은 프론트엔드 · 백엔드만
 
 import { JOB } from '@/types/code';
 
@@ -17,10 +18,11 @@ export interface TaskChild {
   assignee: string;
   role: Job;
   period: string;
+  // 연결 요구사항에 결정 대기 이슈가 있으면 막힘
+  isBlocked?: boolean;
 }
 
 export interface Task extends TaskChild {
-  // 연결 요구사항에 결정 대기 이슈가 있으면 막힘
   isBlocked: boolean;
   mark?: TaskMark;
   children: TaskChild[];
@@ -55,9 +57,8 @@ export const MOCK_TASK_VIEWER = '박도현';
 export const MOCK_TASK_MEMBERS: TaskMember[] = [
   { userId: 2, name: '박도현', jobs: [JOB.FRONTEND] },
   { userId: 6, name: '정민호', jobs: [JOB.BACKEND] },
-  { userId: 5, name: '오지수', jobs: [JOB.DESIGN] },
+  { userId: 8, name: '최유나', jobs: [JOB.FRONTEND] },
   { userId: 7, name: '김태오', jobs: [JOB.FRONTEND, JOB.BACKEND] },
-  { userId: 1, name: '한서윤', jobs: [JOB.PLANNER] },
 ];
 
 const BEFORE_UPDATE: TaskGroup[] = [
@@ -70,11 +71,11 @@ const BEFORE_UPDATE: TaskGroup[] = [
       {
         id: 6,
         label: 'T-06',
-        title: '가입 화면 디자인',
+        title: '가입 화면 퍼블리싱',
         status: 'DONE',
         isBlocked: false,
-        assignee: '오지수',
-        role: JOB.DESIGN,
+        assignee: '최유나',
+        role: JOB.FRONTEND,
         period: '10/13 ~ 10/17',
         children: [],
       },
@@ -186,8 +187,8 @@ const AFTER_UPDATE: TaskGroup[] = [
         status: 'TODO',
         isBlocked: false,
         mark: 'NEW',
-        assignee: '오지수',
-        role: JOB.DESIGN,
+        assignee: '최유나',
+        role: JOB.FRONTEND,
         period: '11/6 ~ 11/8',
         children: [],
       },
@@ -326,16 +327,19 @@ export const getMockTaskDetail = (id: number) => {
       }
       const child = task.children.find((item) => item.id === id);
       if (child) {
-        return {
-          task: { ...child, isBlocked: false, children: [] } as Task,
-          detail: {
-            isChangedByDecision: false,
-            requirement: group.requirement,
-            parent: parentLabel,
-            branch: `feature/${child.label}`,
-            pullRequests: [],
-          } as TaskDetail,
+        const childTask: Task = {
+          ...child,
+          isBlocked: child.isBlocked ?? false,
+          children: [],
         };
+        const childDetail: TaskDetail = {
+          isChangedByDecision: false,
+          requirement: group.requirement,
+          parent: parentLabel,
+          branch: `feature/${child.label}`,
+          pullRequests: [],
+        };
+        return { task: childTask, detail: childDetail };
       }
     }
   }
@@ -395,10 +399,10 @@ export const MOCK_UPDATE_REVIEW: UpdateReviewItem[] = [
     id: 502,
     kind: 'DONE_IMPACT',
     taskLabel: 'T-06',
-    title: '가입 화면 디자인',
+    title: '가입 화면 퍼블리싱',
     summary: '완료한 태스크예요',
     description: '연결된 요구사항(R-03)이 바뀌었어요.',
-    assignee: '오지수',
+    assignee: '최유나',
   },
   {
     id: 503,
@@ -412,9 +416,9 @@ export const MOCK_UPDATE_REVIEW: UpdateReviewItem[] = [
     kind: 'SCHEDULE_CONFLICT',
     taskLabel: 'T-22',
     title: '결제 실패 화면',
-    summary: '오지수 님의 T-18과 겹쳐요',
+    summary: '최유나 님의 T-18과 겹쳐요',
     description: '같은 담당자의 일정이 11/3 ~ 11/5에 겹쳐요.',
-    assignee: '오지수',
+    assignee: '최유나',
     schedule: {
       days: ['11/1', '11/3', '11/5', '11/7', '11/9'],
       existing: { label: 'T-18', from: 1, to: 2 },
