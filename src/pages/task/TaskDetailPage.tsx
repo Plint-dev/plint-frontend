@@ -30,8 +30,9 @@ const TaskDetailPage = () => {
   // TODO: 태스크 상세 API(TSK-04) 연결
   const [found] = useState(() => getMockTaskDetail(Number(taskId)));
   const [task, setTask] = useState(found?.task);
+  const [detail, setDetail] = useState(found?.detail);
 
-  if (!found || !task) {
+  if (!task || !detail) {
     return (
       <div className="flex flex-col items-start gap-3 py-16 leading-normal">
         <p className="text-sm font-semibold">태스크를 찾을 수 없어요</p>
@@ -42,19 +43,22 @@ const TaskDetailPage = () => {
     );
   }
 
-  const { detail } = found;
   const parentOptions = MOCK_TASK_STATE.groups.flatMap((group) => group.tasks);
-  // GitHub를 연결하지 않았으면 언제든 완료. 연결했으면 PR이 모두 머지돼야 완료
+  const hasPullRequest = detail.pullRequests.length > 0;
+  // GitHub를 연결하지 않았으면 언제든 완료. 연결했으면 PR이 1개 이상이고 모두 머지돼야 완료
   const canComplete =
     !MOCK_GITHUB_CONNECTED ||
-    detail.pullRequests.every((pr) => pr.state === 'MERGED');
+    (hasPullRequest &&
+      detail.pullRequests.every((pr) => pr.state === 'MERGED'));
 
   // TODO: 태스크 수정 API(TSK-05) 연결. DONE은 PR이 다 머지되지 않으면 409
   const changeStatus = (status: TaskStatus) => {
     if (status === 'DONE' && !canComplete) {
       showToast({
         type: 'error',
-        message: '연결된 PR이 모두 머지되어야 완료할 수 있어요',
+        message: hasPullRequest
+          ? '연결된 PR이 모두 머지되어야 완료할 수 있어요'
+          : 'PR을 만들어 머지하면 완료할 수 있어요',
       });
       return;
     }
@@ -62,8 +66,9 @@ const TaskDetailPage = () => {
     if (status === 'DONE') showToast({ message: `${task.label}을 완료했어요` });
   };
 
-  const handleSave = ({ assignee, role, period }: TaskInfoValues) => {
+  const handleSave = ({ assignee, role, period, parent }: TaskInfoValues) => {
     setTask({ ...task, assignee, role, period });
+    setDetail({ ...detail, parent });
     showToast({
       message:
         assignee !== task.assignee
@@ -176,25 +181,45 @@ const TaskDetailPage = () => {
                     {detail.pullRequests.length}
                   </span>
                 </h2>
-                <p className="flex items-center gap-2 text-xs leading-normal">
-                  <span className="text-fg-muted">브랜치</span>
-                  <span className="font-mono">{detail.branch}</span>
-                  <button
-                    type="button"
-                    aria-label="브랜치 이름 복사"
-                    onClick={copyBranch}
-                    className="cursor-pointer text-fg-sub hover:text-fg"
-                  >
-                    <span aria-hidden="true">⧉</span>
-                  </button>
-                </p>
+                {/* PR이 없으면 브랜치는 아래 안내 상자에 크게 보여 줌 */}
+                {hasPullRequest && (
+                  <p className="flex items-center gap-2 text-xs leading-normal">
+                    <span className="text-fg-muted">브랜치</span>
+                    <span className="font-mono">{detail.branch}</span>
+                    <button
+                      type="button"
+                      aria-label="브랜치 이름 복사"
+                      onClick={copyBranch}
+                      className="cursor-pointer text-fg-sub hover:text-fg"
+                    >
+                      <span aria-hidden="true">⧉</span>
+                    </button>
+                  </p>
+                )}
               </div>
-              {detail.pullRequests.length > 0 ? (
+              {hasPullRequest ? (
                 <PullRequestList pullRequests={detail.pullRequests} />
               ) : (
-                <p className="rounded-xl bg-subtle px-4 py-6 text-center text-[13px] leading-normal text-fg-sub">
-                  이 태스크에 연결하려면 위 브랜치에서 PR을 만들어 주세요.
-                </p>
+                // 연결된 PR이 없으면 브랜치에서 PR을 만들도록 크게 안내 (11a 정책)
+                <div className="flex flex-col items-center gap-2 rounded-xl bg-subtle px-6 py-10 text-center leading-normal">
+                  <p className="text-sm font-semibold">
+                    아직 연결된 PR이 없어요
+                  </p>
+                  <p className="text-[13px] text-fg-sub">
+                    이 태스크에 연결하려면 아래 브랜치에서 PR을 만들어 주세요.
+                  </p>
+                  <p className="mt-2 flex items-center gap-2 rounded-lg bg-surface px-3 py-2 text-xs">
+                    <span className="font-mono">{detail.branch}</span>
+                    <button
+                      type="button"
+                      aria-label="브랜치 이름 복사"
+                      onClick={copyBranch}
+                      className="cursor-pointer text-fg-sub hover:text-fg"
+                    >
+                      <span aria-hidden="true">⧉</span>
+                    </button>
+                  </p>
+                </div>
               )}
             </>
           ) : (
@@ -212,7 +237,14 @@ const TaskDetailPage = () => {
           )}
         </section>
 
-        <div className="mt-auto flex justify-end pt-6">
+        <div className="mt-auto flex items-center justify-end gap-3 pt-6">
+          {!canComplete && (
+            <p className="text-xs leading-normal text-fg-sub">
+              {hasPullRequest
+                ? '연결된 PR이 모두 머지되면 완료할 수 있어요'
+                : 'PR을 만들어 머지하면 완료할 수 있어요'}
+            </p>
+          )}
           <Button
             size="lg"
             disabled={!canComplete || task.status === 'DONE'}
