@@ -85,7 +85,9 @@ const TaskCreatePanel = ({
   const [description, setDescription] = useState('');
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
 
-  const isPeriodInvalid = endDate < startDate;
+  // 날짜를 지웠으면 저장 막기. 순서 에러는 두 날짜가 다 있을 때만
+  const isPeriodEmpty = !startDate || !endDate;
+  const isPeriodInvalid = !isPeriodEmpty && endDate < startDate;
   const isBlocked =
     requirementLabel !== '' && isBlockedRequirement(requirementLabel);
   const isDirty = title.trim() !== '' || description.trim() !== '';
@@ -258,7 +260,7 @@ const TaskCreatePanel = ({
           </Button>
           <Button
             size="lg"
-            disabled={!title.trim() || isPeriodInvalid}
+            disabled={!title.trim() || isPeriodEmpty || isPeriodInvalid}
             onClick={handleCreate}
           >
             만들기
