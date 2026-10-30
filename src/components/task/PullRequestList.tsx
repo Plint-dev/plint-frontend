@@ -86,7 +86,10 @@ const PullRequestList = ({ pullRequests }: PullRequestListProps) => {
                   </p>
                   <ul className="flex flex-col gap-2">
                     {pr.commits.map((commit, index) => (
-                      <li key={commit.time} className="flex items-center gap-3">
+                      <li
+                        key={`${commit.time} ${commit.message}`}
+                        className="flex items-center gap-3"
+                      >
                         <span
                           aria-hidden="true"
                           className={cn(
