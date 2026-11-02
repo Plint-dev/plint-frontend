@@ -38,7 +38,8 @@ const ToastProvider = ({ children }: ToastProviderProps) => {
       setToast(options);
       timerRef.current = window.setTimeout(
         hideToast,
-        options.action ? DURATION_WITH_ACTION_MS : DURATION_MS,
+        options.duration ??
+          (options.action ? DURATION_WITH_ACTION_MS : DURATION_MS),
       );
     },
     [hideToast],
