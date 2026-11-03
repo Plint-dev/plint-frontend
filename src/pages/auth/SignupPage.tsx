@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import AuthCard from '@/components/auth/AuthCard';
 import AuthDivider from '@/components/auth/AuthDivider';
@@ -161,6 +161,13 @@ const SignupPage = () => {
           {submitLabel}
         </Button>
       </form>
+
+      <p className="flex justify-center gap-1.5 text-[13px] leading-normal">
+        <span className="text-fg-sub">이미 계정이 있으신가요?</span>
+        <Link to="/login" className="font-medium text-primary">
+          로그인
+        </Link>
+      </p>
 
       <AuthDivider />
 
