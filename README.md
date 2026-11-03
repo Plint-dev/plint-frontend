@@ -37,6 +37,7 @@
     - [컴포넌트 작성 규칙](#컴포넌트-작성-규칙)
     - [import 순서](#import-순서)
     - [⚠️ 구현 시 유의사항](#-구현-시-유의사항)
+    - [API 요청 · 서버 데이터](#api-요청--서버-데이터)
   - [⚙️ 개발환경 세팅](#-개발환경-세팅)
     - [요구 사항](#요구-사항)
     - [설치 및 실행](#설치-및-실행)
@@ -412,6 +413,65 @@ import type { IssueItem } from '@/features/issue/types';
 | 디자인         | 파란색은 주요 버튼 · 링크만 (화면당 주요 버튼 1개), 상태는 점 + 글자, 폰트 IBM Plex Sans KR         |
 | 화면 문구      | 화면 안에 동작 설명 문구 넣지 않음                                                                  |
 
+### API 요청 · 서버 데이터
+
+| 위치                 | 역할                                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------------- |
+| `lib/axios.ts`       | `http.get/post/...` — `/api/v1` · `Authorization` · 쿠키를 붙이고 공통 응답에서 `data`만 반환 |
+| `lib/apiError.ts`    | 실패는 모두 `ApiError(status, code, message)`로 throw. 화면 문구는 `getErrorMessage`          |
+| `lib/queryClient.ts` | TanStack Query 기본값 (4xx는 재시도 안 함, 창 포커스 때 다시 부르지 않음)                     |
+| `store/authStore.ts` | Access Token (메모리에만). Refresh Token은 서버가 httpOnly 쿠키로 관리                        |
+
+**토큰 재발급**
+
+- 응답이 `AUTH_401_TOKEN_EXPIRED`면 `AUTH-07` 재발급 후 원래 요청을 한 번 다시 보냅니다
+- 여러 요청이 동시에 만료돼도 재발급은 한 번만 보내고, 나머지는 그 결과를 기다립니다
+- 재발급도 401이면(`AUTH_401_REFRESH_EXPIRED`) 토큰 · 캐시를 지우고 `/login`으로 이동합니다
+- 새로고침 · Google 로그인 콜백처럼 토큰이 없을 때는 `refreshAccessToken()`을 직접 부릅니다
+
+**목업 → API로 바꾸는 방법**
+
+화면은 `src/mocks` 대신 `features/<도메인>`의 훅을 씁니다. 요청 함수와 훅을 나눠 둡니다.
+
+```ts
+// features/issue/api.ts — 요청 함수 (명세서 API ID를 주석으로)
+export const issueApi = {
+  // ISS-01 이슈 목록 조회
+  getList: (projectId: number, params: IssueListParams) =>
+    http.get<PageResponse<IssueSummary>>(`/projects/${projectId}/issues`, {
+      params,
+    }),
+  // ISS-10 이슈 결정
+  decide: (issueId: number, body: DecideRequest) =>
+    http.post<void>(`/issues/${issueId}/decision`, body),
+};
+
+// features/issue/hooks.ts — 쿼리 키는 도메인마다 한 곳에서
+export const issueKeys = {
+  all: ['issue'] as const,
+  list: (projectId: number, params: IssueListParams) =>
+    [...issueKeys.all, 'list', projectId, params] as const,
+};
+
+export const useIssueList = (projectId: number, params: IssueListParams) =>
+  useQuery({
+    queryKey: issueKeys.list(projectId, params),
+    queryFn: () => issueApi.getList(projectId, params),
+  });
+
+export const useDecideIssue = (issueId: number) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: DecideRequest) => issueApi.decide(issueId, body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: issueKeys.all }),
+  });
+};
+```
+
+- 에러 문구는 화면에서 코드별로 고릅니다: `getErrorMessage(error, { ISSUE_409_ALREADY_DECIDED: '이미 결정된 이슈예요.' })` — 없는 코드는 서버 `message`
+- API로 바꾼 화면의 목업은 `src/mocks`에서 지웁니다 (다른 화면이 아직 쓰면 남김)
+- 요청 · 응답 타입은 노션 API 명세서 필드 이름 그대로 `features/<도메인>/types.ts`에 둡니다
+
 ---
 
 ## ⚙️ 개발환경 세팅
@@ -460,6 +520,9 @@ pnpm dev
 - **실제 값은 커밋 금지**
 - `VITE_` 접두사 변수는 빌드 결과물에 포함되어 **브라우저에 노출** → 시크릿 키는 프론트에 두지 않음 (Google 로그인 · OpenAI 키는 백엔드에서 처리)
 
-| 변수명         | 필수 | 노출 범위 | 설명                                    |
-| -------------- | ---- | --------- | --------------------------------------- |
-| `VITE_API_URL` | ✅   | Client    | API 서버 주소 (`https://{host}/api/v1`) |
+| 변수명                  | 필수 | 노출 범위 | 설명                                                                                          |
+| ----------------------- | ---- | --------- | --------------------------------------------------------------------------------------------- |
+| `VITE_API_BASE_URL`     |      | Client    | API 서버 주소 (`https://{host}`, `/api/v1`은 자동으로 붙음). 비우면 프론트와 같은 주소로 요청 |
+| `VITE_API_PROXY_TARGET` |      | 개발 서버 | `pnpm dev`에서 `/api` 요청을 넘길 백엔드 주소 (기본 `http://localhost:8080`)                  |
+
+- 백엔드에 CORS 설정이 없어 로컬에서는 `VITE_API_BASE_URL`을 비우고 Vite 프록시로 붙습니다 (Refresh 쿠키도 같은 주소로 받음)
