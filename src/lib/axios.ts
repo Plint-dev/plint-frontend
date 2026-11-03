@@ -73,7 +73,14 @@ apiClient.interceptors.response.use(
 
     config._retried = true;
     try {
-      const accessToken = await refreshAccessToken();
+      // 다른 요청이 이미 재발급을 끝냈으면(보낸 토큰 ≠ 지금 토큰) 재발급 없이 지금 토큰으로 다시 보냄
+      const currentToken = useAuthStore.getState().accessToken;
+      const isAlreadyRefreshed =
+        currentToken !== null &&
+        config.headers.Authorization !== `Bearer ${currentToken}`;
+      const accessToken = isAlreadyRefreshed
+        ? currentToken
+        : await refreshAccessToken();
       config.headers.Authorization = `Bearer ${accessToken}`;
       return await apiClient(config);
     } catch (retryError) {
