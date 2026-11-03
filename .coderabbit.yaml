@@ -10,7 +10,7 @@ reviews:
     - path: 'src/**/*.{ts,tsx}'
       instructions: |
         - any 사용, 불필요한 타입 단언(as) 확인
-        - 백엔드 ApiResponse 형태({ isSuccess, data, error: { code, message } })에 맞게 타입을 정의했는지 확인
+        - 백엔드 ApiResponse 형태({ success, code, message, data }, 실패하면 data는 null)와 목록 PageResponse({ content, page(1부터), size, totalElements, totalPages, hasNext })에 맞게 타입을 정의했는지 확인 (src/types/api.ts)
         - 비밀값·API 주소 하드코딩 여부 확인 (환경변수 사용)
     - path: 'src/**/*.tsx'
       instructions: |
