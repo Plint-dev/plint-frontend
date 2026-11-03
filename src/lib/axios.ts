@@ -56,7 +56,8 @@ apiClient.interceptors.request.use((config) => {
 });
 
 interface RetryConfig extends InternalAxiosRequestConfig {
-  _retried?: boolean;
+  _reusedToken?: boolean; // 다른 요청이 받아 둔 새 토큰으로 다시 보냄
+  _refreshed?: boolean; // 이 요청이 재발급까지 함
 }
 
 apiClient.interceptors.response.use(
@@ -67,31 +68,39 @@ apiClient.interceptors.response.use(
       ? (error.config as RetryConfig | undefined)
       : undefined;
 
-    if (apiError.code !== TOKEN_EXPIRED_CODE || !config || config._retried) {
+    if (apiError.code !== TOKEN_EXPIRED_CODE || !config || config._refreshed) {
       throw apiError;
     }
 
-    config._retried = true;
-    try {
-      // 다른 요청이 이미 재발급을 끝냈으면(보낸 토큰 ≠ 지금 토큰) 재발급 없이 지금 토큰으로 다시 보냄
-      const currentToken = useAuthStore.getState().accessToken;
-      const isAlreadyRefreshed =
-        currentToken !== null &&
-        config.headers.Authorization !== `Bearer ${currentToken}`;
-      const accessToken = isAlreadyRefreshed
-        ? currentToken
-        : await refreshAccessToken();
-      config.headers.Authorization = `Bearer ${accessToken}`;
-      return await apiClient(config);
-    } catch (retryError) {
-      const finalError = toApiError(retryError);
-      // 재발급이 401이면(AUTH_401_REFRESH_EXPIRED 등) 로그인부터 다시
-      if (finalError.status === 401) {
-        useAuthStore.getState().clearAccessToken();
-        onSessionExpired();
+    // 다른 요청이 이미 재발급을 끝냈으면(보낸 토큰 ≠ 지금 토큰) 재발급 없이 지금 토큰으로 다시 보냄
+    // 그 토큰도 만료면 다음 401에서 재발급
+    const currentToken = useAuthStore.getState().accessToken;
+    const canReuseToken =
+      !config._reusedToken &&
+      currentToken !== null &&
+      config.headers.Authorization !== `Bearer ${currentToken}`;
+
+    let accessToken: string;
+    if (canReuseToken) {
+      config._reusedToken = true;
+      accessToken = currentToken;
+    } else {
+      config._refreshed = true;
+      try {
+        accessToken = await refreshAccessToken();
+      } catch (refreshError) {
+        const finalError = toApiError(refreshError);
+        // 재발급이 401이면(AUTH_401_REFRESH_EXPIRED 등) 로그인부터 다시
+        if (finalError.status === 401) {
+          useAuthStore.getState().clearAccessToken();
+          onSessionExpired();
+        }
+        throw finalError;
       }
-      throw finalError;
     }
+
+    config.headers.Authorization = `Bearer ${accessToken}`;
+    return apiClient(config);
   },
 );
 
