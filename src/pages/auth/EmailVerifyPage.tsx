@@ -6,7 +6,7 @@ import AuthCard from '@/components/auth/AuthCard';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import useToast from '@/components/ui/useToast';
-import { MOCK_EMAIL_VERIFY } from '@/mocks/auth';
+import { MOCK_EMAIL_VERIFY, mockSendEmailCode } from '@/mocks/auth';
 import { NEXT_STEP } from '@/types/code';
 
 import type { NextStep } from '@/types/code';
@@ -26,10 +26,14 @@ const NEXT_PATH: Partial<Record<NextStep, string>> = {
   [NEXT_STEP.WAITING_INVITE]: '/invite-waiting',
 };
 
-// 가입 화면(01b · 01c)에서 넘겨주는 값
+// 가입 화면(01b · 01c)에서 넘겨주는 값. 새로고침해도 남은 시간이 맞도록 보낸 시각 기준 값을 함께 둠
 export interface EmailVerifyState {
   email: string;
   inviteCode: string | null;
+  // 코드 만료 시각. 메일 발송이 실패하면 null
+  expiresAt: number | null;
+  // 코드 다시 받기가 가능해지는 시각
+  resendAt: number;
 }
 
 const formatTime = (totalSec: number) => {
@@ -44,21 +48,11 @@ const EmailVerifyPage = () => {
   const { showToast } = useToast();
 
   const [now, setNow] = useState(() => Date.now());
-  // 코드 만료 · 다시 받기 가능 시각. 메일 발송이 실패하면 null
-  const [expiresAt, setExpiresAt] = useState<number | null>(() =>
-    MOCK_EMAIL_VERIFY.mailSendFails
-      ? null
-      : Date.now() + MOCK_EMAIL_VERIFY.expiresInSec * 1000,
-  );
-  const [resendAt, setResendAt] = useState(() =>
-    MOCK_EMAIL_VERIFY.mailSendFails
-      ? 0
-      : Date.now() + MOCK_EMAIL_VERIFY.resendCooldownSec * 1000,
-  );
   const [code, setCode] = useState('');
+  // 틀린 횟수 제한은 서버가 지킴 (5번 틀리면 코드 무효). 화면은 안내만
   const [failCount, setFailCount] = useState(0);
   const [error, setError] = useState<string | undefined>(
-    MOCK_EMAIL_VERIFY.mailSendFails ? MAIL_SEND_FAILED_MESSAGE : undefined,
+    state?.expiresAt === null ? MAIL_SEND_FAILED_MESSAGE : undefined,
   );
 
   useEffect(() => {
@@ -67,6 +61,8 @@ const EmailVerifyPage = () => {
   }, []);
 
   if (!state?.email) return <Navigate to="/signup" replace />;
+
+  const { expiresAt, resendAt } = state;
 
   const remainingSec =
     expiresAt === null ? 0 : Math.ceil((expiresAt - now) / 1000);
@@ -95,14 +91,14 @@ const EmailVerifyPage = () => {
 
   // TODO: #34 AUTH-01 코드 보내기 API 연결 (1분 안에 다시 보내면 AUTH_429_TOO_MANY_REQUESTS)
   const handleResend = () => {
-    if (MOCK_EMAIL_VERIFY.mailSendFails) {
+    const sent = mockSendEmailCode();
+    if (sent.expiresAt === null) {
       setError(MAIL_SEND_FAILED_MESSAGE);
       return;
     }
-    const sentAt = Date.now();
-    setNow(sentAt);
-    setExpiresAt(sentAt + MOCK_EMAIL_VERIFY.expiresInSec * 1000);
-    setResendAt(sentAt + MOCK_EMAIL_VERIFY.resendCooldownSec * 1000);
+    const nextState: EmailVerifyState = { ...state, ...sent };
+    navigate('/signup/verify', { replace: true, state: nextState });
+    setNow(Date.now());
     setCode('');
     setFailCount(0);
     setError(undefined);

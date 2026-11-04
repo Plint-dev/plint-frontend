@@ -28,3 +28,16 @@ export const MOCK_EMAIL_VERIFY = {
   mailSendFails: false,
   next: NEXT_STEP.ONBOARDING as NextStep,
 };
+
+// 인증 코드를 보낸 결과 (AUTH-01 응답 expiresInSec 기준). 발송 실패면 expiresAt은 null
+export const mockSendEmailCode = () => {
+  const sentAt = Date.now();
+  return {
+    expiresAt: MOCK_EMAIL_VERIFY.mailSendFails
+      ? null
+      : sentAt + MOCK_EMAIL_VERIFY.expiresInSec * 1000,
+    resendAt: MOCK_EMAIL_VERIFY.mailSendFails
+      ? 0
+      : sentAt + MOCK_EMAIL_VERIFY.resendCooldownSec * 1000,
+  };
+};

@@ -6,7 +6,7 @@ import AuthCard from '@/components/auth/AuthCard';
 import AuthDivider from '@/components/auth/AuthDivider';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
-import { MOCK_INVITE } from '@/mocks/auth';
+import { MOCK_INVITE, mockSendEmailCode } from '@/mocks/auth';
 
 import type { EmailVerifyState } from '@/pages/auth/EmailVerifyPage';
 
@@ -67,6 +67,7 @@ const SignupPage = () => {
     const verifyState: EmailVerifyState = {
       email: email.trim(),
       inviteCode,
+      ...mockSendEmailCode(),
     };
     navigate('/signup/verify', { state: verifyState });
   };
