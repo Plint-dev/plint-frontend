@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import AuthCard from '@/components/auth/AuthCard';
 import AuthDivider from '@/components/auth/AuthDivider';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
-import { MOCK_INVITE } from '@/mocks/auth';
+import { MOCK_INVITE, mockSendEmailCode } from '@/mocks/auth';
+
+import type { EmailVerifyState } from '@/pages/auth/EmailVerifyPage';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
@@ -15,20 +17,31 @@ interface SignupErrors {
   name?: string;
   email?: string;
   password?: string;
+  passwordConfirm?: string;
 }
 
-const validate = (name: string, email: string, password: string) => {
+const validate = (
+  name: string,
+  email: string,
+  password: string,
+  passwordConfirm: string,
+) => {
   const errors: SignupErrors = {};
   if (!name.trim()) errors.name = '이름을 입력해 주세요.';
   if (!EMAIL_PATTERN.test(email.trim()))
     errors.email = '이메일 형식을 다시 확인해 주세요.';
   if (!PASSWORD_PATTERN.test(password))
     errors.password = '8자 이상, 영문과 숫자를 함께 사용해 주세요.';
+  if (!passwordConfirm)
+    errors.passwordConfirm = '비밀번호를 한 번 더 입력해 주세요.';
+  else if (passwordConfirm !== password)
+    errors.passwordConfirm = '비밀번호가 일치하지 않습니다.';
   return errors;
 };
 
 // 01b 직접 가입 · 01c 초대 링크로 가입 (?invite=초대 코드)
 const SignupPage = () => {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const inviteCode = searchParams.get('invite');
   // TODO: 초대 코드로 초대 정보 조회
@@ -37,16 +50,26 @@ const SignupPage = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordConfirm, setPasswordConfirm] = useState('');
   const [errors, setErrors] = useState<SignupErrors>({});
 
   // 고쳐 입력하면 그 칸 오류만 지움. 다시 검사는 제출할 때
   const clearError = (field: keyof SignupErrors) =>
     setErrors((prev) => ({ ...prev, [field]: undefined }));
 
-  // TODO: 가입 API 연결. 직접 가입은 가입 후 선택(16), 초대 가입은 합류 첫 화면(19)으로
+  // TODO: #34 AUTH-03 가입 → AUTH-01 코드 보내기 API 연결. 성공(next: VERIFY_EMAIL)하면 메일 인증으로
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setErrors(validate(name, email, password));
+    const nextErrors = validate(name, email, password, passwordConfirm);
+    setErrors(nextErrors);
+    if (Object.values(nextErrors).some(Boolean)) return;
+
+    const verifyState: EmailVerifyState = {
+      email: email.trim(),
+      inviteCode,
+      ...mockSendEmailCode(),
+    };
+    navigate('/signup/verify', { state: verifyState });
   };
 
   // TODO: Google 가입 연결
@@ -121,10 +144,31 @@ const SignupPage = () => {
           hint="영문과 숫자를 함께 사용해야 합니다."
           error={errors.password}
         />
+        <Input
+          variant="filled"
+          type="password"
+          label="비밀번호 확인"
+          required
+          placeholder="비밀번호 다시 입력"
+          autoComplete="new-password"
+          value={passwordConfirm}
+          onChange={(event) => {
+            setPasswordConfirm(event.target.value);
+            clearError('passwordConfirm');
+          }}
+          error={errors.passwordConfirm}
+        />
         <Button type="submit" size="lg" className="w-full">
           {submitLabel}
         </Button>
       </form>
+
+      <p className="flex justify-center gap-1.5 text-[13px] leading-normal">
+        <span className="text-fg-sub">이미 계정이 있으신가요?</span>
+        <Link to="/login" className="font-medium text-primary">
+          로그인
+        </Link>
+      </p>
 
       <AuthDivider />
 

@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router';
 
 import PageLayout from '@/components/layout/PageLayout';
+import EmailVerifyPage from '@/pages/auth/EmailVerifyPage';
 import InviteAcceptPage from '@/pages/auth/InviteAcceptPage';
 import InviteWaitingPage from '@/pages/auth/InviteWaitingPage';
 import LoginPage from '@/pages/auth/LoginPage';
@@ -32,6 +33,7 @@ const router = createBrowserRouter([
   // 01 로그인 · 가입 · 초대
   { path: '/login', element: <LoginPage /> },
   { path: '/signup', element: <SignupPage /> },
+  { path: '/signup/verify', element: <EmailVerifyPage /> },
   { path: '/invite/:inviteCode', element: <InviteAcceptPage /> },
   { path: '/invite-waiting', element: <InviteWaitingPage /> },
 
