@@ -530,7 +530,7 @@ pnpm dev
 
 ### 배포
 
-`main`에 머지되면 GitHub Actions(`.github/workflows/deploy.yml`)가 검사 · 빌드 후 `dist/` 안의 파일을 운영 서버에 올립니다.
+`main`에 push되면(PR 머지 포함) GitHub Actions(`.github/workflows/deploy.yml`)가 검사 · 빌드 후 `dist/` 안의 파일을 운영 서버에 올립니다.
 
 | 항목      | 내용                                                                                                      |
 | --------- | --------------------------------------------------------------------------------------------------------- |
@@ -543,10 +543,15 @@ pnpm dev
 - 배포 전용 키는 서버에서 `rrsync`로 `~/plint/frontend`에만 쓸 수 있게 제한돼 있어 셸 접속 · 다른 폴더 접근이 안 됩니다
 - 비밀 키는 GitHub 시크릿에만 둡니다
 
-| 시크릿               | 내용                                            |
-| -------------------- | ----------------------------------------------- |
-| `DEPLOY_SSH_KEY`     | 배포 전용 비밀 키                               |
-| `DEPLOY_HOST`        | `plint.site`                                    |
-| `DEPLOY_KNOWN_HOSTS` | 서버 지문 (`ssh-keyscan -t ed25519 plint.site`) |
+| 시크릿               | 내용                                                            |
+| -------------------- | --------------------------------------------------------------- |
+| `DEPLOY_SSH_KEY`     | 배포 전용 비밀 키                                               |
+| `DEPLOY_HOST`        | `plint.site`                                                    |
+| `DEPLOY_KNOWN_HOSTS` | 서버 ED25519 호스트 키 줄 (`ssh-keyscan -t ed25519 plint.site`) |
+
+- `DEPLOY_KNOWN_HOSTS`는 배포 서버를 확인하는 기준이라, 등록 전에 **지문을 따로 대조**합니다. `ssh-keyscan`은 서버를 인증하지 않아 이 단계를 건너뛰면 가짜 서버의 키가 등록될 수 있습니다
+  1. 서버에 접속해서: `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`
+  2. 로컬에서: `ssh-keyscan -t ed25519 plint.site | ssh-keygen -lf -`
+  3. 두 `SHA256:` 지문이 같을 때만 2번의 `ssh-keyscan` 결과를 시크릿에 등록
 
 **되돌리기**: 이전 커밋으로 되돌리는 PR을 머지하거나, Actions에서 이전 실행을 `Re-run`하면 그 시점 빌드가 다시 올라갑니다.
