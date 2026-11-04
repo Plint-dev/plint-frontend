@@ -2,7 +2,7 @@
 
 > 기획서의 요구사항 충돌을 AI가 찾아 주고, 팀이 이슈로 논의·결정해 원문까지 고치는 기획 검토 서비스, `Plint`의 프론트엔드 레포지토리입니다.
 
-🔗 **배포 링크** · 추후 수정
+🔗 **배포 링크** · https://plint.site
 
 ## 📚 컨벤션
 
@@ -43,6 +43,7 @@
     - [설치 및 실행](#설치-및-실행)
     - [스크립트](#스크립트)
     - [환경 변수](#환경-변수)
+    - [배포](#배포)
 
 </details>
 
@@ -526,3 +527,26 @@ pnpm dev
 | `VITE_API_PROXY_TARGET` |      | 개발 서버 | `pnpm dev`에서 `/api` 요청을 넘길 백엔드 주소 (기본 `http://localhost:8080`)                  |
 
 - 백엔드에 CORS 설정이 없어 로컬에서는 `VITE_API_BASE_URL`을 비우고 Vite 프록시로 붙습니다 (Refresh 쿠키도 같은 주소로 받음)
+
+### 배포
+
+`main`에 머지되면 GitHub Actions(`.github/workflows/deploy.yml`)가 검사 · 빌드 후 `dist/` 안의 파일을 운영 서버에 올립니다.
+
+| 항목      | 내용                                                                                                      |
+| --------- | --------------------------------------------------------------------------------------------------------- |
+| 서버      | EC2 한 대 · Docker compose (Nginx · Spring · PostgreSQL · Redis), 프론트와 API가 같은 도메인 `plint.site` |
+| 올리는 곳 | 서버 `~/plint/frontend/` (Nginx가 바로 서빙, 재시작 불필요)                                               |
+| 수동 실행 | Actions → Deploy → Run workflow                                                                           |
+| 확인      | 배포 뒤 `https://plint.site/`가 새 JS 파일을 가리키는지, `/login`이 열리는지 자동 확인                    |
+
+- 배포에는 **배포 전용 SSH 키**만 씁니다. 서버 접속 키(`plint-key.pem`)는 GitHub에 올리지 않습니다
+- 배포 전용 키는 서버에서 `rrsync`로 `~/plint/frontend`에만 쓸 수 있게 제한돼 있어 셸 접속 · 다른 폴더 접근이 안 됩니다
+- 비밀 키는 GitHub 시크릿에만 둡니다
+
+| 시크릿               | 내용                                            |
+| -------------------- | ----------------------------------------------- |
+| `DEPLOY_SSH_KEY`     | 배포 전용 비밀 키                               |
+| `DEPLOY_HOST`        | `plint.site`                                    |
+| `DEPLOY_KNOWN_HOSTS` | 서버 지문 (`ssh-keyscan -t ed25519 plint.site`) |
+
+**되돌리기**: 이전 커밋으로 되돌리는 PR을 머지하거나, Actions에서 이전 실행을 `Re-run`하면 그 시점 빌드가 다시 올라갑니다.
