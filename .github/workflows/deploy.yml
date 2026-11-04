@@ -1,0 +1,83 @@
+name: Deploy
+
+# main에 머지되면 빌드 결과(dist/)를 운영 서버(plint.site)의 ~/plint/frontend/에 올림
+# Nginx가 이 폴더를 바로 서빙해서 재시작은 필요 없음
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 배포가 겹치지 않게 하나씩. 진행 중인 배포는 끊지 않고 끝까지
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://plint.site
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 의존성 설치
+        run: pnpm install --frozen-lockfile
+
+      - name: 포맷 검사
+        run: pnpm format:check
+
+      - name: 린트
+        run: pnpm lint
+
+      - name: 빌드
+        run: pnpm build
+
+      # 배포 전용 키 (서버에서 rrsync로 ~/plint/frontend에만 쓸 수 있게 제한됨)
+      - name: SSH 키 준비
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      # 새 파일을 다 받은 뒤 한 번에 바꾸고(--delay-updates), 옛 파일은 마지막에 지움(--delete-after)
+      # → 올리는 도중에 index.html이 없는 JS를 가리키는 순간을 줄임
+      - name: 서버에 올리기
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          rsync -rlpt --delete-after --delay-updates --chmod=D755,F644 \
+            -e "ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" \
+            dist/ "ubuntu@${DEPLOY_HOST}:"
+
+      - name: 배포 확인
+        run: |
+          js=$(grep -oE 'assets/index-[A-Za-z0-9_-]+\.js' dist/index.html | head -1)
+          curl -fsS --retry 3 --retry-delay 3 https://plint.site/ | grep -q "$js"
+          curl -fsS -o /dev/null https://plint.site/"$js"
+          curl -fsS -o /dev/null https://plint.site/login
+          echo "배포 확인: $js"
+
+      - name: SSH 키 지우기
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
