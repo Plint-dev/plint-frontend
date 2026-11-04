@@ -127,7 +127,10 @@ const EmailVerifyPage = () => {
           value={code}
           onChange={(event) => {
             setCode(event.target.value.replace(/\D/g, ''));
-            setError(undefined);
+            // 다시 받기 실패 문구는 다시 받을 때까지 남김
+            setError((prev) =>
+              prev === MAIL_SEND_FAILED_MESSAGE ? prev : undefined,
+            );
           }}
           hint={
             expiresAt === null
