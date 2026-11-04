@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 
-import { authApi } from '@/features/auth/api';
-import { refreshAccessToken } from '@/lib/axios';
+import { restoreSession } from '@/features/auth/restoreSession';
 import { useAuthStore } from '@/store/authStore';
 
 // 개발 모드(StrictMode)에서 effect가 두 번 돌아도 한 번만 부르도록 모듈에 둠
@@ -16,21 +15,12 @@ const AuthBootstrap = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (bootstrapped) return;
     bootstrapped = true;
-    const { accessToken, setUser, setReady } = useAuthStore.getState();
+    const { accessToken, setReady } = useAuthStore.getState();
     if (accessToken) {
       setReady();
       return;
     }
-    refreshAccessToken()
-      .then(() =>
-        authApi
-          .getMe()
-          .then(({ id, name, email }) => setUser({ id, name, email }))
-          // 내 정보를 못 받아도 로그인은 유지 (이메일 표시만 비어 있음)
-          .catch(() => undefined),
-      )
-      .catch(() => useAuthStore.getState().clearAccessToken())
-      .finally(setReady);
+    void restoreSession().finally(setReady);
   }, []);
 
   return isReady ? children : null;

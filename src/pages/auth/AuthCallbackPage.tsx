@@ -1,9 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
-import { authApi } from '@/features/auth/api';
+import { loadMe, restoreSession } from '@/features/auth/restoreSession';
 import { getPathAfterLogin, inviteTokenStorage } from '@/features/auth/session';
-import { refreshAccessToken } from '@/lib/axios';
 import { useAuthStore } from '@/store/authStore';
 import { NEXT_STEP } from '@/types/code';
 
@@ -28,19 +27,20 @@ const AuthCallbackPage = () => {
     if (inviteToken) inviteTokenStorage.set(inviteToken);
 
     const finish = async () => {
-      const { accessToken, user, setUser } = useAuthStore.getState();
-      if (!accessToken) await refreshAccessToken();
-      if (!user) {
-        const me = await authApi.getMe();
-        setUser({ id: me.id, name: me.name, email: me.email });
+      const { accessToken, user } = useAuthStore.getState();
+      if (!accessToken) {
+        if (!(await restoreSession())) {
+          navigate('/login?error=AUTH_401_OAUTH_FAILED', { replace: true });
+          return;
+        }
+      } else if (!user) {
+        await loadMe();
       }
       navigate(getPathAfterLogin(isNextStep(next) ? next : NEXT_STEP.HOME), {
         replace: true,
       });
     };
-    finish().catch(() =>
-      navigate('/login?error=AUTH_401_OAUTH_FAILED', { replace: true }),
-    );
+    void finish();
   }, [navigate, searchParams]);
 
   return null;
