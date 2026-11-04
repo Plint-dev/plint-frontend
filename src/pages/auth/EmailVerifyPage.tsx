@@ -51,9 +51,7 @@ const EmailVerifyPage = () => {
   const [code, setCode] = useState('');
   // 틀린 횟수 제한은 서버가 지킴 (5번 틀리면 코드 무효). 화면은 안내만
   const [failCount, setFailCount] = useState(0);
-  const [error, setError] = useState<string | undefined>(
-    state?.expiresAt === null ? MAIL_SEND_FAILED_MESSAGE : undefined,
-  );
+  const [error, setError] = useState<string>();
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -71,7 +69,13 @@ const EmailVerifyPage = () => {
   const isCodeExpired =
     expiresAt !== null &&
     (remainingSec <= 0 || failCount >= MOCK_EMAIL_VERIFY.maxAttempts);
-  const visibleError = isCodeExpired ? CODE_EXPIRED_MESSAGE : error;
+  // 발송 실패는 다시 받기에 성공할 때까지 계속 보여 줌 (입력해도 사라지지 않음)
+  const visibleError =
+    expiresAt === null
+      ? MAIL_SEND_FAILED_MESSAGE
+      : isCodeExpired
+        ? CODE_EXPIRED_MESSAGE
+        : error;
 
   // TODO: #34 AUTH-02 코드 확인 API 연결
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
