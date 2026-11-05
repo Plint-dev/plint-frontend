@@ -9,7 +9,6 @@ export const MOCK_LAYOUT = {
   jobs: [JOB.PLANNER] as Job[],
   isOwner: true,
   isAdmin: true,
-  notificationCount: 3,
   teams: [
     { id: 1, name: '그로서리랩' },
     { id: 2, name: '모먼트 스튜디오' },
