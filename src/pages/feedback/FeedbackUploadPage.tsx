@@ -65,7 +65,7 @@ const FeedbackUploadPage = () => {
     const overflowRow = findOverflowRow(table);
     if (overflowRow) {
       setFileError(
-        `${overflowRow}행의 칸 수가 첫 줄(열 이름)보다 많아요. 파일을 확인해 주세요.`,
+        `${overflowRow}번째 데이터 행(열 이름 줄 제외)의 칸 수가 열 이름보다 많아요. 파일을 확인해 주세요.`,
       );
       return;
     }
