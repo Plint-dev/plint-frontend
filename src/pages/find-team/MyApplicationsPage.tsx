@@ -31,8 +31,9 @@ const StepTrail = ({ application }: { application: MyApplication }) => {
   return (
     <p className="flex items-center gap-1.5 text-xs leading-normal">
       {STEPS.map((step, index) => {
+        // 불합격은 떨어진 단계 자리에 표시
         const label =
-          isRejected && step === 'ACCEPTED' ? '불합격' : STEP_LABEL[step];
+          isRejected && index === reached ? '불합격' : STEP_LABEL[step];
         const isDone = index < reached;
         const isCurrent = index === reached;
         return (

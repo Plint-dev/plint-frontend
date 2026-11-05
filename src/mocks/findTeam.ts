@@ -119,7 +119,8 @@ export const MOCK_TEAM_POSTS: TeamPost[] = [
       '이 프로젝트에서 맡고 싶은 일은 무엇인가요?',
       '테스트를 설계해 본 경험을 알려 주세요.',
     ],
-    isApplied: false,
+    // 서류를 통과한 지원 내역이 있음 (MOCK_MY_APPLICATIONS id 1)
+    isApplied: true,
   },
   {
     id: 2,
@@ -185,15 +186,19 @@ export const MOCK_TEAM_POSTS: TeamPost[] = [
     daysLeft: 22,
     matched: ['역할: QA', '근무 형태: 온라인'],
     portfolio: 'OPTIONAL',
-    github: 'OPTIONAL',
+    // GitHub 필수 · 질문이 있는 지원서 (취소한 뒤 다시 지원할 수 있는 공고)
+    github: 'REQUIRED',
     hasInterview: false,
-    questions: [],
+    questions: [
+      '이 프로젝트에서 맡고 싶은 일은 무엇인가요?',
+      '예약 흐름을 테스트한다면 무엇부터 확인할지 알려 주세요.',
+    ],
     isApplied: false,
   },
 ];
 
-// 조건을 거르기 전 전체 공고 수
-export const MOCK_TEAM_POST_TOTAL = 12;
+// 조건을 거르기 전 전체 공고 수 (목업은 더 불러오기가 없어서 목업 공고 수와 같음)
+export const MOCK_TEAM_POST_TOTAL = MOCK_TEAM_POSTS.length;
 
 export const MOCK_MY_APPLICATIONS: MyApplication[] = [
   {

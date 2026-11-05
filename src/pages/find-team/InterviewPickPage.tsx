@@ -23,7 +23,9 @@ const InterviewPickPage = () => {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  if (!application) return <Navigate to="/find-team/applications" replace />;
+  // 면접 시간을 골라야 하는 지원서만 (불합격 · 취소 · 아직 서류 검토 중이면 지원 현황으로)
+  if (!application?.needsAction)
+    return <Navigate to="/find-team/applications" replace />;
   const selected = MOCK_INTERVIEW_OPTIONS.find(
     (option) => option.id === selectedId,
   );

@@ -10,6 +10,24 @@ import useToast from '@/components/ui/useToast';
 import { MOCK_SEEKER_PROFILE, MOCK_TEAM_POSTS } from '@/mocks/findTeam';
 import { JOB_LABEL } from '@/types/code';
 
+// github.com/계정 형태인지 (주소 앞 https:// 는 없어도 됨)
+const isGithubProfileUrl = (value: string) => {
+  try {
+    const url = new URL(
+      /^https?:\/\//i.test(value.trim())
+        ? value.trim()
+        : `https://${value.trim()}`,
+    );
+    const host = url.hostname.toLowerCase();
+    return (
+      (host === 'github.com' || host === 'www.github.com') &&
+      url.pathname.split('/').filter(Boolean).length > 0
+    );
+  } catch {
+    return false;
+  }
+};
+
 const CONSENT_SUMMARY =
   '수집: 이름, 이메일, 프로필, 답변 · 목적: 팀원 선발 · 보관: 불합격하거나 공고가 마감되면 30일 뒤 삭제';
 
@@ -43,7 +61,7 @@ const ApplyPage = () => {
     const next: Record<string, string> = {};
     if (post.portfolio === 'REQUIRED' && !portfolio.trim())
       next.portfolio = '포트폴리오 링크는 꼭 필요해요.';
-    if (post.github === 'REQUIRED' && !/github\.com\/[^/\s]+/.test(github))
+    if (post.github === 'REQUIRED' && !isGithubProfileUrl(github))
       next.github = 'GitHub 링크는 꼭 필요해요. 주소를 끝까지 적어 주세요.';
     answers.forEach((answer, index) => {
       if (!answer.trim()) next[`q${index}`] = '답변을 적어 주세요.';
