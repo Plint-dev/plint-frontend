@@ -22,7 +22,9 @@ import TeamSettingPage from '@/pages/member/TeamSettingPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import OnboardingPage from '@/pages/onboarding/OnboardingPage';
 import WelcomePage from '@/pages/onboarding/WelcomePage';
+import InterviewSlotPage from '@/pages/recruit/InterviewSlotPage';
 import RecruitPage from '@/pages/recruit/RecruitPage';
+import RecruitPostPage from '@/pages/recruit/RecruitPostPage';
 import RequirementListPage from '@/pages/requirement/RequirementListPage';
 import SchedulePage from '@/pages/schedule/SchedulePage';
 import TaskDetailPage from '@/pages/task/TaskDetailPage';
@@ -81,6 +83,11 @@ const router = createBrowserRouter([
 
       // 17 팀원 모집
       { path: '/recruit', element: <RecruitPage /> },
+      { path: '/recruit/new', element: <RecruitPostPage /> },
+      {
+        path: '/recruit/interview/:applicantId',
+        element: <InterviewSlotPage />,
+      },
     ],
   },
 
