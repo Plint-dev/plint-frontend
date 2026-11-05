@@ -72,7 +72,8 @@ const TeamSettingPage = () => {
       groups: settings.groups.map((group) => ({
         ...group,
         items: group.items.map((item) =>
-          item.key === key ? { ...item, mode } : item,
+          // 고정 항목(내가 담당자인 이슈)은 바꾸지 않음
+          item.key === key && !item.isLocked ? { ...item, mode } : item,
         ),
       })),
     });
@@ -161,20 +162,14 @@ const TeamSettingPage = () => {
                       <LockIcon />
                     </span>
                   )}
-                  <span
-                    className={
-                      item.isLocked ? 'pointer-events-none opacity-50' : ''
-                    }
-                    aria-disabled={item.isLocked || undefined}
-                  >
-                    <SegmentedControl
-                      label={`${item.label} 알림`}
-                      options={MODE_OPTIONS}
-                      value={item.mode}
-                      onChange={(mode) => setMode(item.key, mode)}
-                      size="sm"
-                    />
-                  </span>
+                  <SegmentedControl
+                    label={`${item.label} 알림`}
+                    options={MODE_OPTIONS}
+                    value={item.mode}
+                    onChange={(mode) => setMode(item.key, mode)}
+                    size="sm"
+                    disabled={item.isLocked}
+                  />
                 </span>
               </div>
             ))}

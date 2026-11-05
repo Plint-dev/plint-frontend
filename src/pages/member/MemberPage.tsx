@@ -56,12 +56,17 @@ const PLAN_AND_DEV = [JOB.PLANNER, JOB.FRONTEND, JOB.BACKEND] as string[];
 // 15a 멤버·역할 · 15b 멤버 초대 · 15d 멤버 메뉴 (대표 관리자) · 15e 보기 전용
 const MemberPage = () => {
   const { showToast } = useToast();
-  // TODO: authStore 연결 후 로그인 사용자 값으로 교체
-  const canManage = canManageMembers(MOCK_LAYOUT);
   const meId = MOCK_MEMBER_ME_ID;
 
   // TODO: 멤버 · 초대 API 연결 (#37)
   const [members, setMembers] = useState(() => [...MOCK_MEMBERS]);
+  // TODO: authStore 연결 후 로그인 사용자 값으로 교체
+  // 그 전에는 화면의 멤버 목록에서 내 권한을 읽음 (대표 위임 직후 관리 버튼이 사라지게)
+  const canManage = canManageMembers({
+    isOwner:
+      MOCK_LAYOUT.isOwner &&
+      members.find((member) => member.id === meId)?.role === 'OWNER',
+  });
   const [invites, setInvites] = useState(() => [...MOCK_INVITES]);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<TeamMember | null>(null);
@@ -256,6 +261,18 @@ const MemberPage = () => {
           initialValues={editTarget}
           onClose={() => setEditTarget(null)}
           onSubmit={(values) => {
+            // 마지막 기획 · 개발 관리자의 직무를 그 밖의 직무로만 바꾸면 관리자가 0명이 됨
+            if (
+              isLastAdmin(editTarget) &&
+              !values.jobs.some((job) => PLAN_AND_DEV.includes(job))
+            ) {
+              showToast({
+                type: 'error',
+                message:
+                  '기획·개발 직무에는 최소 1명 이상의 관리자가 존재해야 합니다.',
+              });
+              return;
+            }
             setMembers(
               members.map((member) =>
                 member.id === editTarget.id
