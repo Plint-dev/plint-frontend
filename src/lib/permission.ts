@@ -46,6 +46,10 @@ export const canDecideIssue = (
 export const canChangeRequirementPriority = (viewer: RoleViewer) =>
   viewer.isAdmin && isPlanner(viewer);
 
+// 일정 화면의 태스크 막대 · 내 태스크만은 태스크 메뉴가 있는 개발 직무만 (기획만 있으면 안 보임)
+export const canSeeScheduleTasks = (viewer: { jobs: readonly Job[] }) =>
+  viewer.jobs.includes(JOB.FRONTEND) || viewer.jobs.includes(JOB.BACKEND);
+
 // 멤버 초대 · 승인 · 권한 변경 · 내보내기는 대표 관리자만
 export const canManageMembers = (viewer: { isOwner: boolean }) =>
   viewer.isOwner;

@@ -1,10 +1,13 @@
 import { useNavigate } from 'react-router';
 
+import NotificationMenu from '@/components/layout/NotificationMenu';
 import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Avatar from '@/components/ui/Avatar';
 import Dropdown from '@/components/ui/Dropdown';
 import DropdownDivider from '@/components/ui/DropdownDivider';
 import DropdownItem from '@/components/ui/DropdownItem';
+
+import type { AppNotification } from '@/mocks/notification';
 
 interface HeaderOption {
   id: number;
@@ -16,12 +19,14 @@ interface HeaderProps {
   currentTeamId: number;
   projects: HeaderOption[];
   currentProjectId?: number;
-  notificationCount: number;
+  notifications: AppNotification[];
+  notificationNow: string;
   userName: string;
   userJobLabel: string;
   onTeamSelect: (teamId: number) => void;
   onProjectSelect: (projectId: number) => void;
-  onNotificationClick?: () => void;
+  onNotificationRead: (id: number) => void;
+  onNotificationReadAll: () => void;
   onLogout?: () => void;
 }
 
@@ -35,12 +40,14 @@ const Header = ({
   currentTeamId,
   projects,
   currentProjectId,
-  notificationCount,
+  notifications,
+  notificationNow,
   userName,
   userJobLabel,
   onTeamSelect,
   onProjectSelect,
-  onNotificationClick,
+  onNotificationRead,
+  onNotificationReadAll,
   onLogout,
 }: HeaderProps) => {
   const navigate = useNavigate();
@@ -102,13 +109,15 @@ const Header = ({
           </Dropdown>
         </>
       )}
-      <button
-        type="button"
-        onClick={onNotificationClick}
-        className={`ml-auto cursor-pointer rounded-md text-[13px] leading-normal text-fg-sub ${FOCUS_CLASS}`}
-      >
-        알림{notificationCount > 0 && ` ${notificationCount}`}
-      </button>
+      <div className="ml-auto">
+        <NotificationMenu
+          notifications={notifications}
+          now={notificationNow}
+          onRead={onNotificationRead}
+          onReadAll={onNotificationReadAll}
+          triggerClassName={`cursor-pointer rounded-md text-[13px] leading-normal text-fg-sub ${FOCUS_CLASS}`}
+        />
+      </div>
       <Dropdown
         align="right"
         triggerLabel={`${userName} 메뉴`}
