@@ -96,11 +96,10 @@ const ScheduleCalendar = ({
   const [openDay, setOpenDay] = useState<string | null>(null);
 
   return (
-    <div role="grid" aria-label="일정 캘린더" className="flex flex-col">
-      <div role="row" className="grid grid-cols-7 border-b border-line">
+    <div className="flex flex-col">
+      <div aria-hidden="true" className="grid grid-cols-7 border-b border-line">
         {WEEKDAYS.map((name) => (
           <span
-            role="columnheader"
             key={name}
             className="px-2 pb-2 text-xs leading-normal text-fg-sub"
           >
@@ -123,7 +122,6 @@ const ScheduleCalendar = ({
 
         return (
           <div
-            role="row"
             key={week[0]}
             className="grid min-h-[128px] grid-cols-7 grid-rows-[36px_repeat(4,auto)_1fr] gap-y-[3px] border-b border-line pb-2 last:border-b-0"
           >
@@ -132,17 +130,23 @@ const ScheduleCalendar = ({
               const isOutside = day < rangeStart || day > rangeEnd;
               return (
                 <div
-                  role="gridcell"
                   key={day}
-                  aria-label={formatWithWeekday(day)}
                   style={{ gridColumn: column + 1, gridRow: '1 / -1' }}
                   className={cn(
                     'border-l border-line pt-3 pl-2 first:border-l-0',
                     isToday && 'bg-surface',
                   )}
                 >
+                  {/* 날짜 숫자만으로는 몇 월인지 몰라서 읽기 프로그램에는 전체 날짜를 읽어 줌 */}
+                  <span className="sr-only">
+                    {formatWithWeekday(day)}
+                    {isToday && ' 오늘'}
+                  </span>
                   {isToday ? (
-                    <span className="flex items-center gap-1.5 text-xs leading-normal font-semibold">
+                    <span
+                      aria-hidden="true"
+                      className="flex items-center gap-1.5 text-xs leading-normal font-semibold"
+                    >
                       <span className="flex size-6 items-center justify-center rounded-full bg-dark text-white">
                         {Number(day.slice(8))}
                       </span>
@@ -150,6 +154,7 @@ const ScheduleCalendar = ({
                     </span>
                   ) : (
                     <span
+                      aria-hidden="true"
                       className={cn(
                         'text-xs leading-normal',
                         isOutside ? 'text-fg-faint' : 'text-fg-sub',

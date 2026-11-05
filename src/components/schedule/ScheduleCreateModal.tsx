@@ -138,7 +138,9 @@ const ScheduleForm = ({
   onSubmit,
 }: ScheduleFormProps) => {
   const [title, setTitle] = useState('');
-  const [visibility, setVisibility] = useState(readVisibility);
+  // 처음 연 순간의 공개 범위. 바꿨는지 비교하려고 따로 둠
+  const [initialVisibility] = useState(readVisibility);
+  const [visibility, setVisibility] = useState(initialVisibility);
   const [startDate, setStartDate] = useState(defaultDate);
   const [endDate, setEndDate] = useState(defaultDate);
   const [hasTime, setHasTime] = useState(false);
@@ -149,7 +151,15 @@ const ScheduleForm = ({
   const [periodError, setPeriodError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const isDirty = Boolean(title.trim() || memo.trim());
+  // 처음 값에서 하나라도 바꿨으면 닫을 때 한 번 더 물음
+  const isDirty = Boolean(
+    title.trim() ||
+    memo.trim() ||
+    visibility !== initialVisibility ||
+    startDate !== defaultDate ||
+    endDate !== defaultDate ||
+    hasTime,
+  );
   useEffect(() => onDirtyChange(isDirty), [isDirty, onDirtyChange]);
 
   const handleSubmit = () => {
