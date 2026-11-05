@@ -3,7 +3,7 @@ import type { ChangeEvent, DragEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
 
 import {
-  MAX_CSV_ROWS,
+  MAX_CSV_BYTES,
   decodeCsv,
   findOverflowRow,
   guessColumn,
@@ -50,6 +50,11 @@ const FeedbackUploadPage = () => {
       setFileError('CSV 파일만 올릴 수 있어요.');
       return;
     }
+    // 아주 큰 파일은 읽기 전에 막음 (행 수는 읽으면서 10,000행을 넘는 순간 멈춤)
+    if (file.size > MAX_CSV_BYTES) {
+      setFileError('파일이 너무 커요. 20MB 이하 CSV만 올릴 수 있어요.');
+      return;
+    }
     const buffer = await file.arrayBuffer();
     if (readCount !== readCountRef.current) return;
     const text = decodeCsv(buffer);
@@ -58,6 +63,10 @@ const FeedbackUploadPage = () => {
       return;
     }
     const table = parseCsv(text);
+    if (table.isTooLong) {
+      setFileError('한 번에 최대 10,000행까지 업로드할 수 있습니다.');
+      return;
+    }
     if (table.hasUnclosedQuote) {
       setFileError(
         '따옴표(")가 닫히지 않은 칸이 있어요. 파일을 확인해 주세요.',
@@ -73,10 +82,6 @@ const FeedbackUploadPage = () => {
       setFileError(
         `${overflowRow}번째 데이터 행(열 이름 줄 제외)의 칸 수가 열 이름보다 많아요. 파일을 확인해 주세요.`,
       );
-      return;
-    }
-    if (table.rows.length > MAX_CSV_ROWS) {
-      setFileError('한 번에 최대 10,000행까지 업로드할 수 있습니다.');
       return;
     }
     setCsv({ ...table, name: file.name });

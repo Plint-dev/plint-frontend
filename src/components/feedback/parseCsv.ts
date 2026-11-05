@@ -1,18 +1,39 @@
 export const MAX_CSV_ROWS = 10_000;
+// 읽기 전에 막는 파일 크기. 한 행에 2KB씩 10,000행이어도 들어가는 크기
+export const MAX_CSV_BYTES = 20 * 1024 * 1024;
 
 export interface CsvTable {
   headers: string[];
   rows: string[][];
   // 여는 따옴표만 있고 닫는 따옴표가 없음 (뒤 줄이 한 칸으로 합쳐짐)
   hasUnclosedQuote: boolean;
+  // 데이터 행이 maxRows를 넘어서 읽기를 멈춤 (rows는 그 전까지만 있음)
+  isTooLong: boolean;
 }
 
 // 따옴표 안의 쉼표 · 줄바꿈 · "" 를 처리하는 작은 CSV 파서
-export const parseCsv = (text: string): CsvTable => {
+// 데이터 행이 maxRows를 넘으면 나머지는 읽지 않고 멈춤
+export const parseCsv = (text: string, maxRows = MAX_CSV_ROWS): CsvTable => {
+  // 빈 줄은 빼고 모음 (첫 줄이 헤더)
   const records: string[][] = [];
   let record: string[] = [];
   let field = '';
   let inQuotes = false;
+  const pushRecord = () => {
+    record.push(field);
+    if (record.some((cell) => cell.trim())) records.push(record);
+    record = [];
+    field = '';
+  };
+  const toTable = (isTooLong: boolean): CsvTable => {
+    const [headers = [], ...rows] = records;
+    return {
+      headers: headers.map((header) => header.trim()),
+      rows,
+      hasUnclosedQuote: inQuotes,
+      isTooLong,
+    };
+  };
 
   for (let index = 0; index < text.length; index += 1) {
     const char = text[index];
@@ -32,26 +53,14 @@ export const parseCsv = (text: string): CsvTable => {
       field = '';
     } else if (char === '\n' || char === '\r') {
       if (char === '\r' && text[index + 1] === '\n') index += 1;
-      record.push(field);
-      records.push(record);
-      record = [];
-      field = '';
+      pushRecord();
+      if (records.length - 1 > maxRows) return toTable(true);
     } else {
       field += char;
     }
   }
-  if (field !== '' || record.length > 0) {
-    record.push(field);
-    records.push(record);
-  }
-
-  const nonEmpty = records.filter((row) => row.some((cell) => cell.trim()));
-  const [headers = [], ...rows] = nonEmpty;
-  return {
-    headers: headers.map((header) => header.trim()),
-    rows,
-    hasUnclosedQuote: inQuotes,
-  };
+  if (field !== '' || record.length > 0) pushRecord();
+  return toTable(records.length - 1 > maxRows);
 };
 
 // 헤더보다 칸이 많은 행의 번호(헤더 다음이 1행). 없으면 null
