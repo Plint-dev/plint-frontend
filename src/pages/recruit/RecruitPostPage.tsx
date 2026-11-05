@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 
 import ChoiceChips from '@/components/recruit/ChoiceChips';
 import FormCard, { FIELD_LABEL_CLASS } from '@/components/recruit/FormCard';
@@ -21,6 +21,7 @@ import Switch from '@/components/ui/Switch';
 import Textarea from '@/components/ui/Textarea';
 import useToast from '@/components/ui/useToast';
 import { cn } from '@/lib/cn';
+import { MOCK_LAYOUT } from '@/mocks/layout';
 import { MOCK_RECRUIT_POSTING, MOCK_RECRUIT_TEAM } from '@/mocks/recruit';
 import { JOB_LABEL } from '@/types/code';
 
@@ -86,7 +87,7 @@ const RecruitPostPage = () => {
   const [hasInterview, setHasInterview] = useState(base?.hasInterview ?? true);
   const [questions, setQuestions] = useState<string[]>(base?.questions ?? []);
   const [deadline, setDeadline] = useState(base?.deadline ?? '');
-  const [isOpen, setIsOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(base?.isOpen ?? true);
   const [errors, setErrors] = useState<Errors>({});
   const [isLeaveOpen, setIsLeaveOpen] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
@@ -110,6 +111,9 @@ const RecruitPostPage = () => {
       setErrors({ deadline: '모집 마감일을 정해 주세요.' });
       return;
     }
+    // 비워 둔 질문은 빼고 올림
+    // TODO: 공고 작성 API에 questions.filter(...) 값으로 보냄
+    setQuestions(questions.filter((question) => question.trim()));
     setIsSubmitting(true);
     showToast({
       message: isOpen
@@ -129,6 +133,9 @@ const RecruitPostPage = () => {
       'flex size-4 items-center justify-center rounded-full text-[10px]',
       step === target ? 'bg-dark text-white' : 'bg-secondary text-fg-muted',
     );
+
+  // TODO: authStore 연결 후 로그인 사용자 값으로 교체. 대표 관리자만
+  if (!MOCK_LAYOUT.isOwner) return <Navigate to="/" replace />;
 
   return (
     <div className="flex w-[640px] max-w-full flex-col gap-5">

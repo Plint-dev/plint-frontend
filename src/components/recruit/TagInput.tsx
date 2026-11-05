@@ -65,7 +65,8 @@ const TagInput = ({
           onChange={(event) => setDraft(event.target.value)}
           onBlur={commit}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') {
+            // 한글 조합 중 Enter는 글자 확정이라 태그로 넣지 않음
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
               event.preventDefault();
               commit();
             }
