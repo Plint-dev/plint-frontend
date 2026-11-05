@@ -50,6 +50,10 @@ export const canChangeRequirementPriority = (viewer: RoleViewer) =>
 export const canSeeScheduleTasks = (viewer: { jobs: readonly Job[] }) =>
   viewer.jobs.includes(JOB.FRONTEND) || viewer.jobs.includes(JOB.BACKEND);
 
+// 팀 규칙 추가 · 수정 · 삭제 · 사용 켜고 끄기는 대표 관리자만
+export const canManageTeamRules = (viewer: { isOwner: boolean }) =>
+  viewer.isOwner;
+
 // 피드백 수집 설정(공개 폼 · 자동 수집) · CSV 올리기는 대표 관리자만
 export const canManageFeedback = (viewer: { isOwner: boolean }) =>
   viewer.isOwner;
