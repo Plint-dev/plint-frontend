@@ -45,3 +45,7 @@ export const canDecideIssue = (
 // 요구사항 우선순위 확정 · 변경은 관리자 + 기획 (REQ-03)
 export const canChangeRequirementPriority = (viewer: RoleViewer) =>
   viewer.isAdmin && isPlanner(viewer);
+
+// 일정 화면의 태스크 막대 · 내 태스크만은 태스크 메뉴가 있는 개발 직무만 (기획만 있으면 안 보임)
+export const canSeeScheduleTasks = (viewer: { jobs: readonly Job[] }) =>
+  viewer.jobs.includes(JOB.FRONTEND) || viewer.jobs.includes(JOB.BACKEND);
