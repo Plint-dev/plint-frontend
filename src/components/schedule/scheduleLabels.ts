@@ -38,6 +38,13 @@ export const SCHEDULE_KIND: Record<ScheduleKind, ScheduleKindStyle> = {
     className: 'bg-surface text-fg',
     swatchClassName: 'border border-line bg-surface',
   },
+  PERSONAL: {
+    label: '개인 일정',
+    group: 'TEAM',
+    className:
+      'border border-dashed border-border-strong bg-surface text-fg-sub',
+    swatchClassName: 'border border-dashed border-border-strong bg-surface',
+  },
   INTERVIEW: {
     label: '면접',
     group: 'TEAM',

@@ -2,7 +2,13 @@
 // 날짜는 Asia/Seoul 기준 'YYYY-MM-DD', 시간은 'HH:mm'
 
 export type ScheduleKind =
-  'VERSION' | 'DECISION_DONE' | 'DECISION_DUE' | 'TEAM' | 'INTERVIEW';
+  | 'VERSION'
+  | 'DECISION_DONE'
+  | 'DECISION_DUE'
+  | 'TEAM'
+  // 공개 범위가 개인인 일정. 나에게만 보임
+  | 'PERSONAL'
+  | 'INTERVIEW';
 
 export type ScheduleVisibility = 'TEAM' | 'PERSONAL';
 
@@ -111,6 +117,16 @@ export const MOCK_SCHEDULE_EVENTS: ScheduleEvent[] = [
     startDate: '2026-10-20',
     endDate: '2026-10-20',
     visibility: 'TEAM',
+  },
+  {
+    id: 11,
+    kind: 'PERSONAL',
+    title: '병원 예약',
+    startDate: '2026-10-22',
+    endDate: '2026-10-22',
+    startTime: '14:00',
+    endTime: '15:00',
+    visibility: 'PERSONAL',
   },
   {
     id: 10,

@@ -137,7 +137,7 @@ const SchedulePage = () => {
     // TODO: 일정 추가 API 연결. 실패하면 창을 닫지 않고 "일정 저장 중 오류가 발생했습니다. 다시 시도해 주세요." 토스트
     const created: ScheduleEvent = {
       id: Math.max(0, ...events.map((event) => event.id)) + 1,
-      kind: 'TEAM',
+      kind: draft.visibility === 'PERSONAL' ? 'PERSONAL' : 'TEAM',
       title: draft.title,
       startDate: draft.startDate,
       endDate: draft.endDate,
@@ -147,15 +147,16 @@ const SchedulePage = () => {
       memo: draft.memo,
     };
     setEvents([...events, created]);
-    // 추가한 일정이 안 보이면 그 달로 이동 · 팀 일정 표시를 켬
+    // 추가한 일정이 안 보이면 그 달로 이동
     if (draft.startDate < rangeStart || draft.startDate > rangeEnd) {
       setPeriod(null);
       setMonth(startOfMonth(draft.startDate));
     }
-    if (!kinds.includes('TEAM')) {
+    // 추가한 일정 종류(팀 · 개인)를 꺼 뒀으면 다시 켬
+    if (!kinds.includes(created.kind)) {
       setKinds(
         SCHEDULE_KINDS.filter(
-          (kind) => kind === 'TEAM' || kinds.includes(kind),
+          (kind) => kind === created.kind || kinds.includes(kind),
         ),
       );
     }

@@ -16,7 +16,8 @@ const DESCRIPTION: Record<string, string> = {
   VERSION: '기획서 새 버전이 생긴 날. 누르면 버전 비교로',
   DECISION_DONE: '이슈를 결정한 날. 누르면 이슈 상세로',
   DECISION_DUE: '이슈 결정 기한. 누르면 이슈 상세로',
-  TEAM: '회의 · 멘토링 · 제출 같은 팀 · 개인 일정',
+  TEAM: '회의 · 멘토링 · 제출처럼 팀 전체에 보이는 일정',
+  PERSONAL: '나에게만 보이는 일정',
   INTERVIEW: '지원자 면접이 확정된 시간',
 };
 
