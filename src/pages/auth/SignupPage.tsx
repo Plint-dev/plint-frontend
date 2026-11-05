@@ -6,9 +6,13 @@ import AuthCard from '@/components/auth/AuthCard';
 import AuthDivider from '@/components/auth/AuthDivider';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
-import { MOCK_INVITE, mockSendEmailCode } from '@/mocks/auth';
-
-import type { EmailVerifyState } from '@/pages/auth/EmailVerifyPage';
+import useToast from '@/components/ui/useToast';
+import { useInvite, useSendEmailCode, useSignup } from '@/features/auth/hooks';
+import { inviteTokenStorage } from '@/features/auth/session';
+import { useSignupStore } from '@/features/auth/signupStore';
+import useGoogleLogin from '@/features/auth/useGoogleLogin';
+import { createVerifyState } from '@/features/auth/verifyState';
+import { getErrorMessage, isApiError } from '@/lib/apiError';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
@@ -44,11 +48,16 @@ const SignupPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const inviteCode = searchParams.get('invite');
-  // TODO: 초대 코드로 초대 정보 조회
-  const invite = inviteCode ? MOCK_INVITE : null;
+  const { data: invite } = useInvite(inviteCode ?? '');
+  const { showToast } = useToast();
+  const signup = useSignup();
+  const sendEmailCode = useSendEmailCode();
+  const googleLogin = useGoogleLogin();
 
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  // 고치기 전까지는 초대받은 이메일을 미리 채워 둠
+  const [emailInput, setEmail] = useState<string | null>(null);
+  const email = emailInput ?? invite?.email ?? '';
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
   const [errors, setErrors] = useState<SignupErrors>({});
@@ -57,23 +66,45 @@ const SignupPage = () => {
   const clearError = (field: keyof SignupErrors) =>
     setErrors((prev) => ({ ...prev, [field]: undefined }));
 
-  // TODO: #34 AUTH-03 가입 → AUTH-01 코드 보내기 API 연결. 성공(next: VERIFY_EMAIL)하면 메일 인증으로
+  // 가입(AUTH-03) → 인증 코드 보내기(AUTH-01) → 메일 인증 화면
+  // 인증 전 이메일로 다시 가입하면 성공(이름 · 비밀번호 덮어씀), 인증까지 마친 이메일만 409
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextErrors = validate(name, email, password, passwordConfirm);
     setErrors(nextErrors);
     if (Object.values(nextErrors).some(Boolean)) return;
 
-    const verifyState: EmailVerifyState = {
-      email: email.trim(),
-      inviteCode,
-      ...mockSendEmailCode(),
-    };
-    navigate('/signup/verify', { state: verifyState });
+    const trimmedEmail = email.trim();
+    if (inviteCode) inviteTokenStorage.set(inviteCode);
+    signup.mutate(
+      { name: name.trim(), email: trimmedEmail, password },
+      {
+        onSuccess: async () => {
+          useSignupStore.getState().setCredentials(trimmedEmail, password);
+          const verifyState = await createVerifyState(
+            trimmedEmail,
+            inviteCode,
+            sendEmailCode.mutateAsync,
+          );
+          navigate('/signup/verify', { state: verifyState });
+        },
+        onError: (signupError) => {
+          if (isApiError(signupError, 'AUTH_409_EMAIL_ALREADY_USED')) {
+            setErrors({ email: getErrorMessage(signupError) });
+          } else if (isApiError(signupError, 'AUTH_400_PASSWORD_TOO_LONG')) {
+            setErrors({ password: getErrorMessage(signupError) });
+          } else {
+            showToast({ type: 'error', message: getErrorMessage(signupError) });
+          }
+        },
+      },
+    );
   };
 
-  // TODO: Google 가입 연결
-  const handleGoogleSignup = () => {};
+  const handleGoogleSignup = () => {
+    if (inviteCode) inviteTokenStorage.set(inviteCode);
+    googleLogin.start();
+  };
 
   const submitLabel = invite ? '가입하고 합류하기' : '가입하기';
 
@@ -94,7 +125,7 @@ const SignupPage = () => {
                 {invite.teamName}
               </p>
               <p className="truncate text-[13px] text-fg-sub">
-                {invite.inviterName} 님의 초대 · {invite.projectName}
+                {invite.invitedBy} 님의 초대
               </p>
             </div>
           </div>
@@ -158,7 +189,12 @@ const SignupPage = () => {
           }}
           error={errors.passwordConfirm}
         />
-        <Button type="submit" size="lg" className="w-full">
+        <Button
+          type="submit"
+          size="lg"
+          className="w-full"
+          isLoading={signup.isPending || sendEmailCode.isPending}
+        >
           {submitLabel}
         </Button>
       </form>
@@ -176,6 +212,7 @@ const SignupPage = () => {
         variant="secondary"
         size="lg"
         className="w-full"
+        isLoading={googleLogin.isPending}
         onClick={handleGoogleSignup}
       >
         Google로 {submitLabel}

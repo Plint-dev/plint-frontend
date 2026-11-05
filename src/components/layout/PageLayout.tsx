@@ -3,6 +3,7 @@ import { Outlet } from 'react-router';
 
 import Header from '@/components/layout/Header';
 import Sidebar from '@/components/layout/Sidebar';
+import { useLogout } from '@/features/auth/hooks';
 import { MOCK_LAYOUT } from '@/mocks/layout';
 import { JOB_LABEL } from '@/types/code';
 
@@ -10,6 +11,7 @@ import { JOB_LABEL } from '@/types/code';
 const PageLayout = () => {
   const { userName, jobs, isOwner, notificationCount, teams, projects } =
     MOCK_LAYOUT;
+  const logout = useLogout();
   const [currentTeamId, setCurrentTeamId] = useState(teams[0].id);
   const teamProjects = projects.filter(
     (project) => project.teamId === currentTeamId,
@@ -48,6 +50,7 @@ const PageLayout = () => {
           userJobLabel={jobs.map((job) => JOB_LABEL[job]).join(' · ')}
           onTeamSelect={handleTeamSelect}
           onProjectSelect={setCurrentProjectId}
+          onLogout={() => logout.mutate()}
         />
         <main className="flex-1 px-8 py-10">
           <Outlet />

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
-import { MOCK_AUTH } from '@/mocks/auth';
+import { useLogout } from '@/features/auth/hooks';
+import { useAuthStore } from '@/store/authStore';
 
 interface AuthInfoItem {
   label: string;
@@ -25,15 +26,19 @@ export const AuthInfoList = ({ items }: AuthInfoListProps) => {
   );
 };
 
-// '내 계정' 값: 이메일 + 계정 바꾸기
-// TODO: 계정 바꾸기 = 로그아웃 후 로그인 화면으로 (로그인 API 연결 후)
+// '내 계정' 값: 이메일 + 계정 바꾸기(로그아웃 후 로그인 화면으로)
 export const AccountValue = () => {
+  const email = useAuthStore((state) => state.user?.email);
+  const logout = useLogout({ keepInvite: true });
+
   return (
     <>
-      <span className="min-w-0 flex-1 truncate">{MOCK_AUTH.email}</span>
+      <span className="min-w-0 flex-1 truncate">{email}</span>
       <button
         type="button"
-        className="shrink-0 cursor-pointer font-medium text-primary"
+        onClick={() => logout.mutate()}
+        disabled={logout.isPending}
+        className="shrink-0 cursor-pointer font-medium text-primary disabled:cursor-not-allowed"
       >
         계정 바꾸기
       </button>

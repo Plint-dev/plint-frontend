@@ -1,0 +1,100 @@
+import type { Job, NextStep } from '@/types/code';
+
+// 백엔드 auth · invite DTO와 같은 필드 이름
+
+export type EmailCodePurpose = 'SIGNUP' | 'ADD_PASSWORD';
+
+export interface UserSummary {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export interface SignupRequest {
+  name: string;
+  email: string;
+  password: string;
+}
+
+export interface SignupResponse {
+  userId: number;
+  emailVerified: boolean;
+  next: NextStep;
+}
+
+export interface EmailCodeSendRequest {
+  email: string;
+  purpose: EmailCodePurpose;
+}
+
+export interface EmailCodeSendResponse {
+  expiresInSec: number;
+}
+
+export interface EmailVerifyRequest {
+  email: string;
+  code: string;
+  // SIGNUP: 가입할 때 입력한 비밀번호 · ADD_PASSWORD: 새로 쓸 비밀번호
+  password: string;
+  purpose: EmailCodePurpose;
+}
+
+export interface EmailVerifyResponse {
+  accessToken: string;
+  user: UserSummary;
+  next: NextStep;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  accessToken: string;
+  user: UserSummary;
+  next: NextStep;
+  teamId: number | null;
+  projectId: number | null;
+}
+
+export interface GoogleAuthorizeParams {
+  // 로그인이 끝나고 돌아올 프론트 경로 (`/`로 시작)
+  redirect: string;
+  inviteToken?: string;
+}
+
+export interface GoogleAuthorizeResponse {
+  authorizeUrl: string;
+}
+
+// AUTH-09 내 정보 중 이 화면들에서 쓰는 값 (팀 · 메뉴는 #39)
+export interface MeSummary {
+  id: number;
+  name: string;
+  email: string;
+}
+
+export interface InviteInfo {
+  teamName: string;
+  teamLogoUrl: string | null;
+  invitedBy: string;
+  // 링크만 만든 초대면 null
+  email: string | null;
+  jobs: Job[];
+  fields: string[];
+  expiresAt: string;
+  // 이 이메일로 가입한 계정이 있으면 로그인, 없으면 가입 화면으로
+  accountExists: boolean;
+}
+
+export type TeamMemberStatus = 'PENDING_APPROVAL' | 'ACTIVE' | 'REMOVED';
+
+export interface InviteAcceptResponse {
+  teamId: number;
+  memberStatus: TeamMemberStatus;
+}
+
+export interface InviteRemindResponse {
+  nextAvailableAt: string;
+}
