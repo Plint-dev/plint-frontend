@@ -26,6 +26,7 @@ export const loadMe = () =>
     .catch(() => undefined);
 
 // Refresh 쿠키로 로그인 상태를 되살림. 재발급이 끝내 실패하면 비로그인으로 정리하고 false
+// 내 정보를 받는 사이 세션이 끝나 토큰이 지워졌어도 false
 export const restoreSession = async () => {
   try {
     await refreshWithRetry();
@@ -34,5 +35,5 @@ export const restoreSession = async () => {
     return false;
   }
   await loadMe();
-  return true;
+  return Boolean(useAuthStore.getState().accessToken);
 };
