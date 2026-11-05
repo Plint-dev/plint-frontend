@@ -75,6 +75,7 @@ const FeedbackPage = () => {
       id: nextNo,
       label: `I-${String(nextNo).padStart(2, '0')}`,
       title: draft.title,
+      description: draft.description,
       issueType: draft.issueType,
       severity: 'LOW',
       status: 'DISCUSSION',

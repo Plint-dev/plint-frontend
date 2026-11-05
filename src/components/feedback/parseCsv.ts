@@ -3,6 +3,8 @@ export const MAX_CSV_ROWS = 10_000;
 export interface CsvTable {
   headers: string[];
   rows: string[][];
+  // 여는 따옴표만 있고 닫는 따옴표가 없음 (뒤 줄이 한 칸으로 합쳐짐)
+  hasUnclosedQuote: boolean;
 }
 
 // 따옴표 안의 쉼표 · 줄바꿈 · "" 를 처리하는 작은 CSV 파서
@@ -45,7 +47,11 @@ export const parseCsv = (text: string): CsvTable => {
 
   const nonEmpty = records.filter((row) => row.some((cell) => cell.trim()));
   const [headers = [], ...rows] = nonEmpty;
-  return { headers: headers.map((header) => header.trim()), rows };
+  return {
+    headers: headers.map((header) => header.trim()),
+    rows,
+    hasUnclosedQuote: inQuotes,
+  };
 };
 
 // 헤더보다 칸이 많은 행의 번호(헤더 다음이 1행). 없으면 null

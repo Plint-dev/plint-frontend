@@ -21,6 +21,8 @@ import type { IssueListItem, IssueType } from '@/mocks/issue';
 
 export interface IssueDraft {
   title: string;
+  // 설명 (선택). 비우면 빈 문자열
+  description: string;
   requirementLabels: string[];
   issueType: IssueType;
   assignee: string;
@@ -133,6 +135,7 @@ const IssueCreateModal = ({
   const handleSubmit = () => {
     onSubmit({
       title: title.trim(),
+      description: description.trim(),
       requirementLabels,
       issueType,
       assignee,

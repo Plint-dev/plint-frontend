@@ -58,6 +58,12 @@ const FeedbackUploadPage = () => {
       return;
     }
     const table = parseCsv(text);
+    if (table.hasUnclosedQuote) {
+      setFileError(
+        '따옴표(")가 닫히지 않은 칸이 있어요. 파일을 확인해 주세요.',
+      );
+      return;
+    }
     if (table.rows.length === 0) {
       setFileError('데이터가 비어 있는 CSV 파일입니다.');
       return;
