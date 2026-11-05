@@ -16,6 +16,21 @@ export const JOB_LABEL: Record<Job, string> = {
   QA: 'QA',
 };
 
+// 의견을 주는 분야 (백엔드 Field). 한 멤버가 여러 개 가질 수 있음
+export const FIELD = {
+  POLICY: 'POLICY',
+  UX: 'UX',
+  TECH: 'TECH',
+} as const;
+
+export type Field = (typeof FIELD)[keyof typeof FIELD];
+
+export const FIELD_LABEL: Record<Field, string> = {
+  POLICY: '정책',
+  UX: '화면·UX',
+  TECH: '기술',
+};
+
 // 가입 · 로그인 · 메일 인증 뒤 이동할 화면 (백엔드 NextStep)
 export const NEXT_STEP = {
   VERIFY_EMAIL: 'VERIFY_EMAIL',
