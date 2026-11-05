@@ -23,7 +23,9 @@ import TeamSettingPage from '@/pages/member/TeamSettingPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import OnboardingPage from '@/pages/onboarding/OnboardingPage';
 import WelcomePage from '@/pages/onboarding/WelcomePage';
+import InterviewSlotPage from '@/pages/recruit/InterviewSlotPage';
 import RecruitPage from '@/pages/recruit/RecruitPage';
+import RecruitPostPage from '@/pages/recruit/RecruitPostPage';
 import RequirementListPage from '@/pages/requirement/RequirementListPage';
 import SchedulePage from '@/pages/schedule/SchedulePage';
 import TaskDetailPage from '@/pages/task/TaskDetailPage';
@@ -42,16 +44,16 @@ const router = createBrowserRouter([
   { path: '/invite-pending', element: <InvitePendingPage /> },
   { path: '/auth/callback', element: <AuthCallbackPage /> },
 
-  // 16 가입 후 선택 · 19 합류 첫 화면
+  // 16 가입 후 선택
   { path: '/onboarding', element: <OnboardingPage /> },
-  { path: '/welcome', element: <WelcomePage /> },
 
   // 로그인 후 화면: 사이드바 + 상단 바
   {
     element: <PageLayout />,
     children: [
-      // 02 홈
+      // 02 홈 · 19 합류 첫 화면
       { path: '/', element: <HomePage /> },
+      { path: '/welcome', element: <WelcomePage /> },
 
       // 03 ~ 07 기획서
       { path: '/documents/upload', element: <DocumentUploadPage /> },
@@ -83,6 +85,11 @@ const router = createBrowserRouter([
 
       // 17 팀원 모집
       { path: '/recruit', element: <RecruitPage /> },
+      { path: '/recruit/new', element: <RecruitPostPage /> },
+      {
+        path: '/recruit/interview/:applicantId',
+        element: <InterviewSlotPage />,
+      },
     ],
   },
 
