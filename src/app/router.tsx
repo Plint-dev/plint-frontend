@@ -13,6 +13,7 @@ import DocumentNewVersionPage from '@/pages/document/DocumentNewVersionPage';
 import DocumentReviewPage from '@/pages/document/DocumentReviewPage';
 import DocumentUploadPage from '@/pages/document/DocumentUploadPage';
 import FeedbackPage from '@/pages/feedback/FeedbackPage';
+import FeedbackUploadPage from '@/pages/feedback/FeedbackUploadPage';
 import FindTeamPage from '@/pages/find-team/FindTeamPage';
 import HomePage from '@/pages/home/HomePage';
 import IssueDetailPage from '@/pages/issue/IssueDetailPage';
@@ -75,6 +76,7 @@ const router = createBrowserRouter([
       // 12 일정 · 13 사용자 피드백 · 14 팀 규칙
       { path: '/schedule', element: <SchedulePage /> },
       { path: '/feedback', element: <FeedbackPage /> },
+      { path: '/feedback/upload', element: <FeedbackUploadPage /> },
       { path: '/team-rules', element: <TeamRulePage /> },
 
       // 15 멤버 · 역할 · 팀 설정
