@@ -14,6 +14,8 @@ interface SegmentedControlProps<T extends string> {
   isFull?: boolean;
   // sm: 버전 비교 종류처럼 작은 묶음
   size?: 'md' | 'sm';
+  // 바꿀 수 없게 고정 (키보드로도 못 바꿈)
+  disabled?: boolean;
   className?: string;
 }
 
@@ -25,6 +27,7 @@ const SegmentedControl = <T extends string>({
   onChange,
   isFull = false,
   size = 'md',
+  disabled = false,
   className,
 }: SegmentedControlProps<T>) => {
   return (
@@ -35,6 +38,7 @@ const SegmentedControl = <T extends string>({
         'flex bg-line',
         size === 'md' ? 'rounded-[9px] p-[3px]' : 'rounded-lg p-0.5',
         isFull ? 'w-full' : 'w-fit',
+        disabled && 'opacity-50',
         className,
       )}
     >
@@ -46,9 +50,10 @@ const SegmentedControl = <T extends string>({
             key={option.value}
             type="button"
             aria-pressed={isSelected}
+            disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              'flex cursor-pointer items-center justify-center leading-normal whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
+              'flex cursor-pointer items-center disabled:cursor-not-allowed justify-center leading-normal whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
               size === 'md'
                 ? 'h-8 rounded-[7px] px-3.5 text-[13px]'
                 : 'h-7 rounded-md px-2.5 text-xs',
