@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import AuthCard from '@/components/auth/AuthCard';
 import Button from '@/components/ui/Button';
@@ -17,13 +17,14 @@ const NotFoundPage = () => {
         찾아 주세요.
       </p>
       <div className="flex flex-col gap-2">
-        <Button
-          size="lg"
-          className="w-full"
-          onClick={() => navigate('/', { replace: true })}
+        {/* 고정 주소라 새 탭 열기가 되도록 링크로 (모양은 큰 파란 버튼과 같게) */}
+        <Link
+          to="/"
+          replace
+          className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm leading-normal font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           홈으로
-        </Button>
+        </Link>
         {canGoBack && (
           <Button
             variant="secondary"
