@@ -34,11 +34,13 @@ const ChangeRow = ({
     <dl className="flex flex-col gap-0.5">
       <div className="flex gap-3">
         <dt className="shrink-0 text-xs text-fg-muted">전</dt>
-        <dd className="text-fg-muted line-through">{from || '(없음)'}</dd>
+        <dd className="whitespace-pre-wrap text-fg-muted line-through">
+          {from || '(없음)'}
+        </dd>
       </div>
       <div className="flex gap-3">
         <dt className="shrink-0 text-xs text-fg-muted">후</dt>
-        <dd>{to || '(없음)'}</dd>
+        <dd className="whitespace-pre-wrap">{to || '(없음)'}</dd>
       </div>
     </dl>
   </div>
