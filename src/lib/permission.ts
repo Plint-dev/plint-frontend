@@ -45,3 +45,7 @@ export const canDecideIssue = (
 // 요구사항 우선순위 확정 · 변경은 관리자 + 기획 (REQ-03)
 export const canChangeRequirementPriority = (viewer: RoleViewer) =>
   viewer.isAdmin && isPlanner(viewer);
+
+// 피드백 수집 설정(공개 폼 · 자동 수집) · CSV 올리기는 대표 관리자만
+export const canManageFeedback = (viewer: { isOwner: boolean }) =>
+  viewer.isOwner;
