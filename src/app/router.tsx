@@ -14,7 +14,13 @@ import DocumentReviewPage from '@/pages/document/DocumentReviewPage';
 import DocumentUploadPage from '@/pages/document/DocumentUploadPage';
 import FeedbackPage from '@/pages/feedback/FeedbackPage';
 import FeedbackUploadPage from '@/pages/feedback/FeedbackUploadPage';
+import FindTeamLayout from '@/components/find-team/FindTeamLayout';
+import ApplyPage from '@/pages/find-team/ApplyPage';
 import FindTeamPage from '@/pages/find-team/FindTeamPage';
+import FindTeamProfilePage from '@/pages/find-team/FindTeamProfilePage';
+import InterviewPickPage from '@/pages/find-team/InterviewPickPage';
+import MyApplicationsPage from '@/pages/find-team/MyApplicationsPage';
+import TeamPostPage from '@/pages/find-team/TeamPostPage';
 import HomePage from '@/pages/home/HomePage';
 import IssueDetailPage from '@/pages/issue/IssueDetailPage';
 import IssueListPage from '@/pages/issue/IssueListPage';
@@ -94,7 +100,20 @@ const router = createBrowserRouter([
   },
 
   // 18 팀 찾기 (팀 없이 들어오는 화면)
-  { path: '/find-team', element: <FindTeamPage /> },
+  {
+    element: <FindTeamLayout />,
+    children: [
+      { path: '/find-team', element: <FindTeamPage /> },
+      { path: '/find-team/profile', element: <FindTeamProfilePage /> },
+      { path: '/find-team/posts/:postId', element: <TeamPostPage /> },
+      { path: '/find-team/posts/:postId/apply', element: <ApplyPage /> },
+      { path: '/find-team/applications', element: <MyApplicationsPage /> },
+      {
+        path: '/find-team/applications/:applicationId/interview',
+        element: <InterviewPickPage />,
+      },
+    ],
+  },
 
   { path: '*', element: <NotFoundPage /> },
 ]);
