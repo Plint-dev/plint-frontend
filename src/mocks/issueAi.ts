@@ -17,6 +17,9 @@ export const AI_POLL_INTERVAL_MS = 2000;
 // 처음 만들 때 실패하는 이슈 (실패 화면 확인용). 다시 시도하면 성공
 export const MOCK_AI_FAIL_ONCE_IDS = new Set([7]);
 
+// 만들다 실패한 이슈 (다시 시도하기 전까지는 다시 들어와도 FAILED)
+export const mockAiFailed = new Set<number>();
+
 // 이미 만들어 둔 이슈 (두 번째부터는 바로 READY)
 export const mockAiGenerated = new Set([5]);
 

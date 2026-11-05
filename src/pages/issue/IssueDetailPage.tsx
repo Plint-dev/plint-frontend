@@ -31,8 +31,13 @@ import type { IssueDetail } from '@/mocks/issue';
 const SECTION_TITLE = 'text-[15px] leading-normal font-semibold';
 
 // 09b 이슈 상세 (관리자) · 09h · 09i (관리자 아닌 멤버: 의견 작성 · 수정)
+// 같은 화면에서 다른 이슈로 옮기면 상세 · AI 판단 상태를 그 이슈 기준으로 새로 시작
 const IssueDetailPage = () => {
   const { issueId } = useParams();
+  return <IssueDetailContent key={issueId} issueId={Number(issueId)} />;
+};
+
+const IssueDetailContent = ({ issueId }: { issueId: number }) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   // TODO: authStore 연결 후 로그인 사용자 값으로 교체
@@ -40,13 +45,13 @@ const IssueDetailPage = () => {
 
   // TODO: 이슈 상세 API(ISS-03) · AI 참고 선택지 API(ISS-05) 연결
   const [issue, setIssue] = useState<IssueDetail | undefined>(() =>
-    getMockIssueDetail(Number(issueId)),
+    getMockIssueDetail(issueId),
   );
   const [isRequestOpen, setIsRequestOpen] = useState(false);
   const [requestKey, setRequestKey] = useState(0);
   // 관리자가 아닌 멤버가 이번에 의견을 보낸 날
   const [answeredAt, setAnsweredAt] = useState<string | null>(null);
-  const aiJudge = useIssueAiJudge(Number(issueId));
+  const aiJudge = useIssueAiJudge(issueId);
 
   if (!issue) {
     return (

@@ -23,8 +23,25 @@ const FIELD_NAME: Record<PerspectiveField, string> = {
 
 const SECTION_TITLE = 'text-[15px] leading-normal font-semibold';
 
+// 스크린 리더에 알릴 진행 상황. 실패는 role="alert"로 따로 알림
+const STATUS_MESSAGE: Record<AiJudgeStatus, string> = {
+  GENERATING: 'AI가 판단 중이에요',
+  READY: 'AI 판단이 나왔어요',
+  FAILED: '',
+};
+
 // 09b AI 관점별 입장 · 참고 선택지. 이슈를 처음 열 때 만들기 시작해서 판단 중 · 실패 상태가 있음
-const AiJudgeSection = ({
+// 상태가 바뀌어도 role="status" 영역은 그대로 두고 문구만 바꿔야 결과 도착을 읽어 줌
+const AiJudgeSection = (props: AiJudgeSectionProps) => (
+  <>
+    <p role="status" className="sr-only">
+      {STATUS_MESSAGE[props.status]}
+    </p>
+    <AiJudgeContent {...props} />
+  </>
+);
+
+const AiJudgeContent = ({
   status,
   perspectives,
   options,
@@ -40,10 +57,7 @@ const AiJudgeSection = ({
         <h2 id="ai-judge-title" className={SECTION_TITLE}>
           AI 관점 · 참고 선택지
         </h2>
-        <div
-          role="status"
-          className="flex flex-col items-center gap-2 rounded-xl bg-subtle px-4 py-10 text-center leading-normal"
-        >
+        <div className="flex flex-col items-center gap-2 rounded-xl bg-subtle px-4 py-10 text-center leading-normal">
           <span
             aria-hidden="true"
             className="size-5 animate-spin rounded-full border-2 border-primary border-t-transparent"
