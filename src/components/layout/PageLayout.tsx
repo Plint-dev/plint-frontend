@@ -5,13 +5,20 @@ import Header from '@/components/layout/Header';
 import Sidebar from '@/components/layout/Sidebar';
 import { useLogout } from '@/features/auth/hooks';
 import { MOCK_LAYOUT } from '@/mocks/layout';
+import {
+  MOCK_NOTIFICATIONS,
+  MOCK_NOTIFICATION_NOW,
+} from '@/mocks/notification';
 import { JOB_LABEL } from '@/types/code';
 
 // 로그인 후 화면 공통 틀. 라우터에서 하위 화면을 Outlet으로 받음
 const PageLayout = () => {
-  const { userName, jobs, isOwner, notificationCount, teams, projects } =
-    MOCK_LAYOUT;
+  const { userName, jobs, isOwner, teams, projects } = MOCK_LAYOUT;
   const logout = useLogout();
+  // TODO: 알림 API 연결 (#55). 읽음 처리는 NOTI-02 (ids를 비우면 전부)
+  const [notifications, setNotifications] = useState(() => [
+    ...MOCK_NOTIFICATIONS,
+  ]);
   const [currentTeamId, setCurrentTeamId] = useState(teams[0].id);
   const teamProjects = projects.filter(
     (project) => project.teamId === currentTeamId,
@@ -45,7 +52,20 @@ const PageLayout = () => {
           currentTeamId={currentTeamId}
           projects={teamProjects}
           currentProjectId={currentProjectId}
-          notificationCount={notificationCount}
+          notifications={notifications}
+          notificationNow={MOCK_NOTIFICATION_NOW}
+          onNotificationRead={(id) =>
+            setNotifications((prev) =>
+              prev.map((item) =>
+                item.id === id ? { ...item, read: true } : item,
+              ),
+            )
+          }
+          onNotificationReadAll={() =>
+            setNotifications((prev) =>
+              prev.map((item) => ({ ...item, read: true })),
+            )
+          }
           userName={userName}
           userJobLabel={jobs.map((job) => JOB_LABEL[job]).join(' · ')}
           onTeamSelect={handleTeamSelect}
