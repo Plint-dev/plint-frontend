@@ -21,6 +21,8 @@ import type { IssueListItem, IssueType } from '@/mocks/issue';
 
 export interface IssueDraft {
   title: string;
+  // 설명 (선택). 비우면 빈 문자열
+  description: string;
   requirementLabels: string[];
   issueType: IssueType;
   assignee: string;
@@ -34,6 +36,8 @@ interface IssueCreateModalProps {
   issues: IssueListItem[];
   onClose: () => void;
   onSubmit: (draft: IssueDraft) => void;
+  // 사용자 피드백에서 올릴 때 피드백 내용을 설명에 미리 채움
+  initialDescription?: string;
 }
 
 const MAX_REQUIREMENTS = 5;
@@ -71,6 +75,7 @@ const IssueCreateModal = ({
   issues,
   onClose,
   onSubmit,
+  initialDescription = '',
 }: IssueCreateModalProps) => {
   const titleId = useId();
   const requirementLabelId = useId();
@@ -80,13 +85,13 @@ const IssueCreateModal = ({
   // 기본 담당자는 프로젝트 관리자 (서버가 타입에 따라 정함)
   const [assignee, setAssignee] = useState(MOCK_ME.name);
   const [deadline, setDeadline] = useState('');
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(initialDescription);
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
 
   const isDirty =
     title.trim() !== '' ||
     requirementLabels.length > 0 ||
-    description.trim() !== '';
+    description.trim() !== initialDescription.trim();
 
   // 고른 요구사항에 이미 진행 중인 이슈가 있으면 안내 (중복 방지)
   const duplicate = issues.find(
@@ -130,6 +135,7 @@ const IssueCreateModal = ({
   const handleSubmit = () => {
     onSubmit({
       title: title.trim(),
+      description: description.trim(),
       requirementLabels,
       issueType,
       assignee,

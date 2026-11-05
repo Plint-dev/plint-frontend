@@ -28,6 +28,8 @@ export interface IssueListItem {
   id: number;
   label: string;
   title: string;
+  // 올릴 때 쓴 설명. 상세의 쟁점에 보임
+  description?: string;
   issueType: IssueType;
   // 직접 올린 이슈는 유형이 없을 수 있음
   detectType?: ConflictType;
@@ -335,7 +337,7 @@ export const getMockIssueDetail = (id: number): IssueDetail | undefined => {
   return {
     ...item,
     ...(MOCK_ISSUE_DETAILS[id] ?? {
-      summary: item.title,
+      summary: item.description || item.title,
       // 이슈를 올릴 때 고른 요구사항은 요구사항 목업에서 문장을 찾아 채움
       requirements: item.requirementLabels.map((label) => ({
         label,
