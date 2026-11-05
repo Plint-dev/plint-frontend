@@ -24,7 +24,6 @@ export interface WelcomeIssue {
 
 export interface WelcomeData {
   teamName: string;
-  userName: string;
   project: {
     name: string;
     summary: string;
@@ -42,7 +41,6 @@ export interface WelcomeData {
 
 export const MOCK_WELCOME: WelcomeData = {
   teamName: '그로서리랩',
-  userName: '도윤',
   project: {
     name: '쇼핑몰 리뉴얼',
     summary: '동네 마트 온라인 주문을 더 빠르게 만드는 쇼핑몰 리뉴얼',
@@ -51,47 +49,49 @@ export const MOCK_WELCOME: WelcomeData = {
     admin: '한서윤 (기획)',
     team: '7명 · 기획 1, 개발 4, 디자인 1, QA 1',
   },
+  // 이슈 목업(mocks/issue.ts)의 결정된 이슈와 같은 번호 · 제목
   recentDecisions: [
     {
-      id: 4,
-      label: 'I-04',
-      title: '2단계 인증은 결제할 때만',
+      id: 23,
+      label: 'I-23',
+      title: '주문 취소 가능 시간이 애매해요',
       decidedBy: '한서윤',
       decidedAt: '10/15',
-      reason: '가입 이탈을 줄이는 것이 1차 오픈 목표라서',
+      reason: '결제 후 30분 안에만 취소하도록 정함',
     },
     {
-      id: 3,
-      label: 'I-03',
-      title: '찜 목록 공유는 링크로만',
+      id: 21,
+      label: 'I-21',
+      title: '배송지 최대 개수가 적혀 있지 않아요',
       decidedBy: '한서윤',
       decidedAt: '10/10',
-      reason: '친구 초대 기능은 다음 버전 범위라서',
+      reason: '배송지는 최대 5개까지로 정함',
     },
     {
-      id: 2,
-      label: 'I-02',
-      title: '상품 이미지는 최대 10장',
+      id: 20,
+      label: 'I-20',
+      title: '쿠폰 중복 사용 여부가 정해지지 않았어요',
       decidedBy: '한서윤',
       decidedAt: '10/9',
-      reason: '상품 상세 화면 1초 로딩 목표를 지키려고',
+      reason: '1차 오픈은 주문당 쿠폰 1장만',
     },
   ],
   myFields: [FIELD.TECH],
+  // 이슈 목업의 미해결 이슈와 같은 번호 · 제목 · 심각도
   myIssues: [
     {
-      id: 7,
-      sentenceNo: 3,
-      title: '상품 상세 1초 ↔ 고해상도 이미지 20장',
-      meta: '수치·제약 불일치 · 5. 상품',
-      severity: 'MEDIUM',
-    },
-    {
-      id: 5,
+      id: 6,
       sentenceNo: 5,
       title: '결제 실패 처리가 빠졌어요',
       meta: '누락 · 4. 결제',
       severity: 'HIGH',
+    },
+    {
+      id: 7,
+      sentenceNo: 3,
+      title: '"적절한 시점"이 언제인지 정해지지 않았어요',
+      meta: '모호함 · 3. 알림',
+      severity: 'LOW',
     },
   ],
 };

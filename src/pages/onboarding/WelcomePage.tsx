@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router';
 
 import Button from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
+import { MOCK_LAYOUT } from '@/mocks/layout';
 import { MOCK_WELCOME } from '@/mocks/welcome';
 import { FIELD_LABEL } from '@/types/code';
 
@@ -53,6 +54,8 @@ const WelcomePage = () => {
   // TODO: 합류 첫 화면 API 연결. 처음 본 뒤에는 서버에 표시해서 다시 안 보이게
   const data = MOCK_WELCOME;
   const { project } = data;
+  // TODO: authStore 연결 후 로그인 사용자 값으로. 헤더 · 사이드바와 같은 이름을 씀 (홈과 같이 성을 뺌)
+  const firstName = MOCK_LAYOUT.userName.slice(1);
   const fieldNames = data.myFields
     .map((field) => FIELD_LABEL[field])
     .join(', ');
@@ -60,7 +63,7 @@ const WelcomePage = () => {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-        {data.teamName}에 합류했어요, {data.userName} 님
+        {data.teamName}에 합류했어요, {firstName} 님
       </h1>
 
       <Card

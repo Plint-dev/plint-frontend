@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import Button from '@/components/ui/Button';
-import useToast from '@/components/ui/useToast';
 import { cn } from '@/lib/cn';
 
 type StartPath = 'REVIEW' | 'RECRUIT' | 'JOIN';
@@ -55,7 +54,6 @@ const OPTIONS: StartOption[] = [
 // 16a 가입 후 선택 (3갈래). 초대 링크로 가입한 사람은 이 화면 없이 19a로
 const OnboardingPage = () => {
   const navigate = useNavigate();
-  const { showToast } = useToast();
   const [selected, setSelected] = useState<StartPath>('REVIEW');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -63,14 +61,10 @@ const OnboardingPage = () => {
     if (isSubmitting) return;
     const option = OPTIONS.find((item) => item.value === selected);
     if (!option) return;
-    // TODO: 온보딩 API 연결. ①·②는 "[이름]의 팀" 팀 · 프로젝트를 자동으로 만들고 이동
+    // TODO: 온보딩 API 연결. ①·②는 "[이름]의 팀" 팀 · 프로젝트를 자동으로 만들고,
+    // 성공하면 "팀을 만들었어요. 팀 이름은 팀 설정에서 바꿀 수 있어요" 토스트 후 이동
     // 실패(500)면 "팀 생성 중 오류가 발생했습니다. 다시 시도해 주세요." 토스트 후 버튼을 다시 켬
     setIsSubmitting(true);
-    if (selected !== 'JOIN') {
-      showToast({
-        message: '팀을 만들었어요. 팀 이름은 팀 설정에서 바꿀 수 있어요',
-      });
-    }
     navigate(option.path, { replace: true });
   };
 
