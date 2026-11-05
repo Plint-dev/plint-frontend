@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import DecisionForm from '@/components/issue/DecisionForm';
+import AiJudgeSection from '@/components/issue/AiJudgeSection';
 import IssueInfoPanel from '@/components/issue/IssueInfoPanel';
 import {
   DECISION_LABEL,
@@ -15,7 +16,7 @@ import {
 import OpinionForm from '@/components/issue/OpinionForm';
 import OpinionList from '@/components/issue/OpinionList';
 import OpinionRequestModal from '@/components/issue/OpinionRequestModal';
-import OptionTable from '@/components/issue/OptionTable';
+import useIssueAiJudge from '@/components/issue/useIssueAiJudge';
 import Button from '@/components/ui/Button';
 import StatusDot from '@/components/ui/StatusDot';
 import useToast from '@/components/ui/useToast';
@@ -45,6 +46,7 @@ const IssueDetailPage = () => {
   const [requestKey, setRequestKey] = useState(0);
   // 관리자가 아닌 멤버가 이번에 의견을 보낸 날
   const [answeredAt, setAnsweredAt] = useState<string | null>(null);
+  const aiJudge = useIssueAiJudge(Number(issueId));
 
   if (!issue) {
     return (
@@ -176,12 +178,12 @@ const IssueDetailPage = () => {
             ))}
           </section>
 
-          {issue.options.length > 0 && (
-            <section className="flex flex-col gap-3">
-              <h2 className={SECTION_TITLE}>AI 참고 선택지</h2>
-              <OptionTable options={issue.options} />
-            </section>
-          )}
+          <AiJudgeSection
+            status={aiJudge.status}
+            perspectives={aiJudge.perspectives}
+            options={issue.options}
+            onRetry={aiJudge.retry}
+          />
 
           <section className="flex flex-col gap-4">
             <div className="flex items-center justify-between">

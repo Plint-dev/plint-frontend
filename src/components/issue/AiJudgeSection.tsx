@@ -1,0 +1,124 @@
+import OptionTable from '@/components/issue/OptionTable';
+import Button from '@/components/ui/Button';
+
+import type { IssueOption } from '@/mocks/issue';
+import type {
+  AiJudgeStatus,
+  IssuePerspective,
+  PerspectiveField,
+} from '@/mocks/issueAi';
+
+interface AiJudgeSectionProps {
+  status: AiJudgeStatus;
+  perspectives: IssuePerspective[];
+  options: IssueOption[];
+  onRetry: () => void;
+}
+
+const FIELD_NAME: Record<PerspectiveField, string> = {
+  POLICY: '정책',
+  UX: '화면·UX',
+  TECH: '기술',
+};
+
+const SECTION_TITLE = 'text-[15px] leading-normal font-semibold';
+
+// 09b AI 관점별 입장 · 참고 선택지. 이슈를 처음 열 때 만들기 시작해서 판단 중 · 실패 상태가 있음
+const AiJudgeSection = ({
+  status,
+  perspectives,
+  options,
+  onRetry,
+}: AiJudgeSectionProps) => {
+  if (status === 'GENERATING') {
+    return (
+      <section
+        aria-labelledby="ai-judge-title"
+        aria-busy="true"
+        className="flex flex-col gap-3"
+      >
+        <h2 id="ai-judge-title" className={SECTION_TITLE}>
+          AI 관점 · 참고 선택지
+        </h2>
+        <div
+          role="status"
+          className="flex flex-col items-center gap-2 rounded-xl bg-subtle px-4 py-10 text-center leading-normal"
+        >
+          <span
+            aria-hidden="true"
+            className="size-5 animate-spin rounded-full border-2 border-primary border-t-transparent"
+          />
+          <p className="text-sm font-semibold">AI가 판단 중이에요</p>
+          <p className="text-xs text-fg-sub">
+            이 이슈를 처음 열어서 관점별 입장과 참고 선택지를 만들고 있어요.
+            보통 몇 초 걸려요
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  if (status === 'FAILED') {
+    return (
+      <section aria-labelledby="ai-judge-title" className="flex flex-col gap-3">
+        <h2 id="ai-judge-title" className={SECTION_TITLE}>
+          AI 관점 · 참고 선택지
+        </h2>
+        <div
+          role="alert"
+          className="flex flex-col items-center gap-2 rounded-xl bg-subtle px-4 py-8 text-center leading-normal"
+        >
+          <p className="text-sm font-semibold">AI 판단을 만들지 못했어요</p>
+          <p className="text-xs text-fg-sub">
+            잠시 후 다시 시도해 주세요. 선택지 없이도 아래에서 의견을 받고
+            결정할 수 있어요
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-1"
+            onClick={onRetry}
+          >
+            다시 시도
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <>
+      {perspectives.length > 0 && (
+        <section
+          aria-labelledby="ai-perspective-title"
+          className="flex flex-col gap-3"
+        >
+          <h2 id="ai-perspective-title" className={SECTION_TITLE}>
+            AI 관점별 입장
+          </h2>
+          <ul className="flex flex-col overflow-hidden rounded-xl border border-line">
+            {perspectives.map((perspective) => (
+              <li
+                key={perspective.field}
+                className="flex gap-4 border-b border-line px-4 py-3 text-[13px] leading-normal last:border-b-0"
+              >
+                <span className="w-[72px] shrink-0 text-xs text-fg-sub">
+                  {FIELD_NAME[perspective.field]}
+                </span>
+                <span>{perspective.stance}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {options.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className={SECTION_TITLE}>AI 참고 선택지</h2>
+          <OptionTable options={options} />
+        </section>
+      )}
+    </>
+  );
+};
+
+export default AiJudgeSection;
