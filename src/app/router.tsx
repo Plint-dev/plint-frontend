@@ -49,16 +49,16 @@ const router = createBrowserRouter([
   { path: '/invite-pending', element: <InvitePendingPage /> },
   { path: '/auth/callback', element: <AuthCallbackPage /> },
 
-  // 16 가입 후 선택 · 19 합류 첫 화면
+  // 16 가입 후 선택
   { path: '/onboarding', element: <OnboardingPage /> },
-  { path: '/welcome', element: <WelcomePage /> },
 
   // 로그인 후 화면: 사이드바 + 상단 바
   {
     element: <PageLayout />,
     children: [
-      // 02 홈
+      // 02 홈 · 19 합류 첫 화면
       { path: '/', element: <HomePage /> },
+      { path: '/welcome', element: <WelcomePage /> },
 
       // 03 ~ 07 기획서
       { path: '/documents/upload', element: <DocumentUploadPage /> },

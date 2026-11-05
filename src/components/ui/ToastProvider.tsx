@@ -52,6 +52,8 @@ const ToastProvider = ({ children }: ToastProviderProps) => {
     const observer = new MutationObserver(() => setHost(getTopOpenDialog()));
     observer.observe(document.body, {
       subtree: true,
+      // 모달 요소가 통째로 사라지는 경우(조건부 렌더링)도 잡음
+      childList: true,
       attributeFilter: ['open'],
     });
     return () => observer.disconnect();
@@ -62,6 +64,11 @@ const ToastProvider = ({ children }: ToastProviderProps) => {
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+    // 토스트를 띄운 모달이 같이 사라졌으면 남은 맨 위 모달(없으면 body)로 옮긴 뒤 다시 엶
+    if (!container.isConnected) {
+      setHost(getTopOpenDialog());
+      return;
+    }
 
     if (container.matches(':popover-open')) container.hidePopover();
     container.showPopover();
