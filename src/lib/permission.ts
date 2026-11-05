@@ -45,3 +45,7 @@ export const canDecideIssue = (
 // 요구사항 우선순위 확정 · 변경은 관리자 + 기획 (REQ-03)
 export const canChangeRequirementPriority = (viewer: RoleViewer) =>
   viewer.isAdmin && isPlanner(viewer);
+
+// 팀 규칙 추가 · 수정 · 삭제 · 사용 켜고 끄기는 대표 관리자만
+export const canManageTeamRules = (viewer: { isOwner: boolean }) =>
+  viewer.isOwner;
