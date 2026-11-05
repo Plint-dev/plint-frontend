@@ -8,6 +8,7 @@ import Input from '@/components/ui/Input';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import Select from '@/components/ui/Select';
 import useToast from '@/components/ui/useToast';
+import { MOCK_LAYOUT } from '@/mocks/layout';
 import { MOCK_APPLICANTS, MOCK_RECRUIT_TEAM } from '@/mocks/recruit';
 import { JOB_LABEL } from '@/types/code';
 
@@ -74,6 +75,8 @@ const InterviewSlotPage = () => {
   const [error, setError] = useState<string>();
   const [isSending, setIsSending] = useState(false);
 
+  // TODO: authStore 연결 후 로그인 사용자 값으로 교체. 대표 관리자만
+  if (!MOCK_LAYOUT.isOwner) return <Navigate to="/" replace />;
   if (!applicant) return <Navigate to="/recruit" replace />;
 
   const minutes = Number(duration);
