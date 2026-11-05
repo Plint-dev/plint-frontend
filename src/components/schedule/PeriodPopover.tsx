@@ -85,7 +85,14 @@ const PeriodForm = ({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        handleApply();
+      }}
+      className="flex flex-col gap-3"
+    >
       <p className="text-[13px] leading-normal font-semibold">기간 설정</p>
       <div className="flex items-end gap-2">
         <Input
@@ -135,14 +142,14 @@ const PeriodForm = ({
           취소
         </Button>
         <Button
+          type="submit"
           size="md"
           disabled={!startInput.trim() || !endInput.trim()}
-          onClick={handleApply}
         >
           적용
         </Button>
       </div>
-    </div>
+    </form>
   );
 };
 

@@ -359,7 +359,8 @@ const ScheduleCreateModal = ({
         className="w-[428px]"
       >
         <ScheduleForm
-          key={formKey}
+          // 창을 닫거나 기본 날짜(보고 있는 달 · 기간)가 바뀌면 입력을 새로 시작
+          key={`${formKey}-${defaultDate}`}
           titleId={titleId}
           defaultDate={defaultDate}
           onDirtyChange={setIsDirty}
