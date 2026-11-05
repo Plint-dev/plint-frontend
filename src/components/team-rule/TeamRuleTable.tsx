@@ -111,7 +111,10 @@ const TeamRuleTable = ({
                 {rule.violationCount}건 ›
               </Link>
             ) : (
-              <span aria-label="없음">–</span>
+              <>
+                <span aria-hidden="true">–</span>
+                <span className="sr-only">없음</span>
+              </>
             )}
           </td>
           <td className="py-3.5">

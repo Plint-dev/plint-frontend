@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import TeamRuleFormModal from '@/components/team-rule/TeamRuleFormModal';
 import TeamRuleTable from '@/components/team-rule/TeamRuleTable';
+import { TEAM_RULE_CATEGORY_LABEL } from '@/components/team-rule/teamRuleLabels';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useToast from '@/components/ui/useToast';
@@ -18,6 +19,53 @@ interface PendingEdit {
   rule: TeamRule;
   draft: TeamRuleDraft;
 }
+
+const ChangeRow = ({
+  label,
+  from,
+  to,
+}: {
+  label: string;
+  from: string;
+  to: string;
+}) => (
+  <div className="flex flex-col gap-1">
+    <span className="text-xs text-fg-muted">{label}</span>
+    <dl className="flex flex-col gap-0.5">
+      <div className="flex gap-3">
+        <dt className="shrink-0 text-xs text-fg-muted">전</dt>
+        <dd className="text-fg-muted line-through">{from || '(없음)'}</dd>
+      </div>
+      <div className="flex gap-3">
+        <dt className="shrink-0 text-xs text-fg-muted">후</dt>
+        <dd>{to || '(없음)'}</dd>
+      </div>
+    </dl>
+  </div>
+);
+
+// 14d 수정 확인: 바뀐 항목(문장 · 분류 · 설명)만 전 / 후로 보여 줌
+const RuleChanges = ({ rule, draft }: PendingEdit) => (
+  <div className="flex flex-col gap-3 text-[13px]">
+    {rule.text !== draft.text && (
+      <ChangeRow label="규칙 문장" from={rule.text} to={draft.text} />
+    )}
+    {rule.category !== draft.category && (
+      <ChangeRow
+        label="분류"
+        from={TEAM_RULE_CATEGORY_LABEL[rule.category]}
+        to={TEAM_RULE_CATEGORY_LABEL[draft.category]}
+      />
+    )}
+    {(rule.description ?? '') !== draft.description && (
+      <ChangeRow
+        label="설명"
+        from={rule.description ?? ''}
+        to={draft.description}
+      />
+    )}
+  </div>
+);
 
 // 14a 팀 규칙 · 14b 관리 열림 · 14c 추가 · 14d 수정 확인 · 14e 삭제 확인 · 14f 보기 전용
 const TeamRulePage = () => {
@@ -172,26 +220,13 @@ const TeamRulePage = () => {
         isOpen={Boolean(pendingEdit)}
         title="규칙을 바꿀까요?"
         description={
-          pendingEdit && pendingEdit.rule.violationCount > 0
+          pendingEdit &&
+          pendingEdit.rule.violationCount > 0 &&
+          pendingEdit.rule.text !== pendingEdit.draft.text
             ? '문장 변경 시 기존 기획서 재검사를 통해 위반 여부가 다시 계산됩니다.'
             : undefined
         }
-        target={
-          pendingEdit && (
-            <dl className="flex flex-col gap-1.5 text-[13px]">
-              <div className="flex gap-3">
-                <dt className="shrink-0 text-xs text-fg-muted">전</dt>
-                <dd className="text-fg-muted line-through">
-                  {pendingEdit.rule.text}
-                </dd>
-              </div>
-              <div className="flex gap-3">
-                <dt className="shrink-0 text-xs text-fg-muted">후</dt>
-                <dd>{pendingEdit.draft.text}</dd>
-              </div>
-            </dl>
-          )
-        }
+        target={pendingEdit && <RuleChanges {...pendingEdit} />}
         confirmLabel="바꾸기"
         onConfirm={applyEdit}
         onCancel={() => setPendingEdit(null)}
