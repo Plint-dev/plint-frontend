@@ -40,7 +40,6 @@ export const useInvite = (token: string) =>
     queryKey: authKeys.invite(token),
     queryFn: () => authApi.getInvite(token),
     enabled: Boolean(token),
-    retry: false,
   });
 
 export const useAcceptInvite = () =>

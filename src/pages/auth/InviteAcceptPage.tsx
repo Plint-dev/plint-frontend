@@ -31,11 +31,19 @@ const InviteAcceptPage = () => {
   const { data: invite, error, isPending } = useInvite(inviteCode);
   const acceptInvite = useAcceptInvite();
 
-  // 열 수 있는 초대만 남겨 두고(로그인 · 가입 뒤 돌아와 수락), 잘못된 · 만료된 초대는 지움
+  // 초대 토큰을 먼저 남겨 두고(로그인 · 가입 뒤 돌아와 수락), 잘못된 · 만료된 초대일 때만 지움
+  // 네트워크 · 서버 오류는 링크 문제가 아니라서 토큰을 남김
   useEffect(() => {
-    if (invite) inviteTokenStorage.set(inviteCode);
-    else if (error) inviteTokenStorage.clear();
-  }, [invite, error, inviteCode]);
+    if (inviteCode) inviteTokenStorage.set(inviteCode);
+  }, [inviteCode]);
+  useEffect(() => {
+    if (
+      isApiError(error, 'INVITE_404_NOT_FOUND') ||
+      isApiError(error, 'INVITE_410_EXPIRED')
+    ) {
+      inviteTokenStorage.clear();
+    }
+  }, [error]);
 
   if (isPending) return null;
 
