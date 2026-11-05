@@ -48,14 +48,28 @@ export const parseCsv = (text: string): CsvTable => {
   return { headers: headers.map((header) => header.trim()), rows };
 };
 
-// UTF-8로 읽다가 글자가 깨지면 EUC-KR로 다시 읽음. 둘 다 깨지면 null
-export const decodeCsv = (buffer: ArrayBuffer) => {
-  const utf8 = new TextDecoder('utf-8').decode(buffer).replace(/^\uFEFF/, '');
-  if (!utf8.includes('�')) return utf8;
-  const eucKr = new TextDecoder('euc-kr').decode(buffer);
-  return eucKr.includes('�') ? null : eucKr;
+// 헤더보다 칸이 많은 행의 번호(헤더 다음이 1행). 없으면 null
+export const findOverflowRow = ({ headers, rows }: CsvTable) => {
+  const index = rows.findIndex((row) => row.length > headers.length);
+  return index === -1 ? null : index + 1;
 };
 
-// 헤더 이름으로 날짜 · 출처 열을 미리 골라 둠
-export const guessColumn = (headers: string[], pattern: RegExp) =>
-  headers.find((header) => pattern.test(header.toLowerCase())) ?? '';
+const decode = (buffer: ArrayBuffer, encoding: string) => {
+  try {
+    return new TextDecoder(encoding, { fatal: true }).decode(buffer);
+  } catch {
+    return null;
+  }
+};
+
+// UTF-8로 읽다가 실제로 디코딩 오류가 나면 EUC-KR로 다시 읽음. 둘 다 실패하면 null
+export const decodeCsv = (buffer: ArrayBuffer) =>
+  decode(buffer, 'utf-8')?.replace(/^\uFEFF/, '') ?? decode(buffer, 'euc-kr');
+
+// 헤더 이름으로 날짜 · 출처 열을 미리 골라 둠. 값은 열 번호(이름이 겹쳐도 구분되게)
+export const guessColumn = (headers: string[], pattern: RegExp) => {
+  const index = headers.findIndex((header) =>
+    pattern.test(header.toLowerCase()),
+  );
+  return index === -1 ? '' : String(index);
+};

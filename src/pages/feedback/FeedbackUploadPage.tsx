@@ -5,6 +5,7 @@ import { Link, Navigate, useNavigate } from 'react-router';
 import {
   MAX_CSV_ROWS,
   decodeCsv,
+  findOverflowRow,
   guessColumn,
   parseCsv,
 } from '@/components/feedback/parseCsv';
@@ -30,6 +31,8 @@ const FeedbackUploadPage = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // 읽는 중에 다른 파일을 고르면 앞 파일 결과는 버림
+  const readCountRef = useRef(0);
 
   const [csv, setCsv] = useState<CsvFile | null>(null);
   const [fileError, setFileError] = useState<string>();
@@ -41,12 +44,15 @@ const FeedbackUploadPage = () => {
   const [isImporting, setIsImporting] = useState(false);
 
   const readFile = async (file: File) => {
+    const readCount = ++readCountRef.current;
     setFileError(undefined);
     if (!isCsvFile(file)) {
       setFileError('CSV 파일만 올릴 수 있어요.');
       return;
     }
-    const text = decodeCsv(await file.arrayBuffer());
+    const buffer = await file.arrayBuffer();
+    if (readCount !== readCountRef.current) return;
+    const text = decodeCsv(buffer);
     if (text === null) {
       setFileError('파일 인코딩(UTF-8)을 확인해 주세요.');
       return;
@@ -54,6 +60,13 @@ const FeedbackUploadPage = () => {
     const table = parseCsv(text);
     if (table.rows.length === 0) {
       setFileError('데이터가 비어 있는 CSV 파일입니다.');
+      return;
+    }
+    const overflowRow = findOverflowRow(table);
+    if (overflowRow) {
+      setFileError(
+        `${overflowRow}행의 칸 수가 첫 줄(열 이름)보다 많아요. 파일을 확인해 주세요.`,
+      );
       return;
     }
     if (table.rows.length > MAX_CSV_ROWS) {
@@ -103,7 +116,11 @@ const FeedbackUploadPage = () => {
 
   const columnOptions = (placeholder: string) => [
     { value: '', label: placeholder },
-    ...(csv?.headers ?? []).map((header) => ({ value: header, label: header })),
+    // 열 이름이 겹쳐도 고를 수 있게 값은 열 번호
+    ...(csv?.headers ?? []).map((header, index) => ({
+      value: String(index),
+      label: header,
+    })),
   ];
 
   return (
@@ -244,14 +261,15 @@ const FeedbackUploadPage = () => {
               <table className="w-full text-[13px] leading-normal">
                 <thead>
                   <tr className="bg-subtle text-left">
-                    {csv.headers.map((header) => (
+                    {csv.headers.map((header, index) => (
                       <th
-                        key={header}
+                        // 열 이름이 겹칠 수 있어서 열 번호로 구분
+                        key={index}
                         scope="col"
                         className={cn(
                           'px-4 py-2.5 font-mono text-xs font-normal whitespace-nowrap',
                           [contentColumn, dateColumn, sourceColumn].includes(
-                            header,
+                            String(index),
                           )
                             ? 'text-fg'
                             : 'text-fg-sub',
@@ -265,9 +283,9 @@ const FeedbackUploadPage = () => {
                 <tbody>
                   {csv.rows.slice(0, PREVIEW_ROWS).map((row, rowIndex) => (
                     <tr key={rowIndex} className="border-b border-line">
-                      {csv.headers.map((header, cellIndex) => (
+                      {csv.headers.map((_, cellIndex) => (
                         <td
-                          key={header}
+                          key={cellIndex}
                           className="max-w-[420px] truncate px-4 py-3"
                         >
                           {row[cellIndex] ?? ''}
