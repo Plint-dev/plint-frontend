@@ -1,5 +1,11 @@
-import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  hashKey,
+} from '@tanstack/react-query';
 
+import { authKeys } from '@/features/auth/hooks';
 import { isApiError } from '@/lib/apiError';
 
 const MAX_RETRY = 2;
@@ -15,8 +21,15 @@ const handleError = (error: unknown) => {
   if (isApiError(error, 'COMMON_403_FORBIDDEN')) onForbidden();
 };
 
+// 403이면 내 정보를 다시 불러오므로, 내 정보 요청 자체의 403은 빼서 반복되지 않게 함
+const ME_QUERY_HASH = hashKey(authKeys.me());
+
 export const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: handleError }),
+  queryCache: new QueryCache({
+    onError: (error, query) => {
+      if (query.queryHash !== ME_QUERY_HASH) handleError(error);
+    },
+  }),
   mutationCache: new MutationCache({ onError: handleError }),
   defaultOptions: {
     queries: {
