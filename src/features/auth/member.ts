@@ -21,3 +21,7 @@ export const useMember = () => {
   if (!member) throw new Error('useMember는 RequireMember 안에서만 씁니다.');
   return member;
 };
+
+// 인사말에 쓰는 이름. 한글 이름(2~4자)이면 성을 뺌 (한서윤 → 서윤), 그 외는 그대로
+export const getGreetingName = (name: string) =>
+  /^[가-힣]{2,4}$/.test(name) ? name.slice(1) : name;
