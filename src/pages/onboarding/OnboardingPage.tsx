@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import Button from '@/components/ui/Button';
+import useToast from '@/components/ui/useToast';
+import { useCreateTeam } from '@/features/team/hooks';
 import { cn } from '@/lib/cn';
+
+import type { TeamCreateNext } from '@/features/team/types';
 
 type StartPath = 'REVIEW' | 'RECRUIT' | 'JOIN';
 
@@ -13,6 +17,8 @@ interface StartOption {
   points: string[];
   // 계속하기를 누르면 갈 곳
   path: string;
+  // 팀을 만들고 갈 곳 (TEAM-01 next). 없으면 팀 없이 이동
+  teamNext?: TeamCreateNext;
 }
 
 const OPTIONS: StartOption[] = [
@@ -26,6 +32,7 @@ const OPTIONS: StartOption[] = [
       '팀원은 나중에 초대해도 돼요',
     ],
     path: '/documents/upload',
+    teamNext: 'UPLOAD_DOCUMENT',
   },
   {
     value: 'RECRUIT',
@@ -37,6 +44,7 @@ const OPTIONS: StartOption[] = [
       '기획서는 나중에 올려도 돼요',
     ],
     path: '/recruit',
+    teamNext: 'WRITE_JOB_POST',
   },
   {
     value: 'JOIN',
@@ -55,17 +63,34 @@ const OPTIONS: StartOption[] = [
 const OnboardingPage = () => {
   const navigate = useNavigate();
   const [selected, setSelected] = useState<StartPath>('REVIEW');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { showToast } = useToast();
+  const createTeam = useCreateTeam();
 
+  // ①·②는 "[이름]의 팀"을 만들고 이동 (프로젝트는 기획서를 올릴 때 생김)
   const handleContinue = () => {
-    if (isSubmitting) return;
+    if (createTeam.isPending) return;
     const option = OPTIONS.find((item) => item.value === selected);
     if (!option) return;
-    // TODO: 온보딩 API 연결. ①·②는 "[이름]의 팀" 팀 · 프로젝트를 자동으로 만들고,
-    // 성공하면 "팀을 만들었어요. 팀 이름은 팀 설정에서 바꿀 수 있어요" 토스트 후 이동
-    // 실패(500)면 "팀 생성 중 오류가 발생했습니다. 다시 시도해 주세요." 토스트 후 버튼을 다시 켬
-    setIsSubmitting(true);
-    navigate(option.path, { replace: true });
+    if (!option.teamNext) {
+      navigate(option.path, { replace: true });
+      return;
+    }
+    createTeam.mutate(
+      { next: option.teamNext },
+      {
+        onSuccess: () => {
+          showToast({
+            message: '팀을 만들었어요. 팀 이름은 팀 설정에서 바꿀 수 있어요',
+          });
+          navigate(option.path, { replace: true });
+        },
+        onError: () =>
+          showToast({
+            type: 'error',
+            message: '팀 생성 중 오류가 발생했습니다. 다시 시도해 주세요.',
+          }),
+      },
+    );
   };
 
   return (
@@ -132,7 +157,7 @@ const OnboardingPage = () => {
         <Button
           size="lg"
           className="self-start"
-          isLoading={isSubmitting}
+          isLoading={createTeam.isPending}
           onClick={handleContinue}
         >
           계속하기
