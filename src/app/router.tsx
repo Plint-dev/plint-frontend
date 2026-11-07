@@ -40,6 +40,7 @@ import TaskDetailPage from '@/pages/task/TaskDetailPage';
 import TaskListPage from '@/pages/task/TaskListPage';
 import TaskUpdatePage from '@/pages/task/TaskUpdatePage';
 import TeamRulePage from '@/pages/team-rule/TeamRulePage';
+import { canUploadDocument } from '@/lib/permission';
 import { MENU } from '@/types/code';
 
 // 화면 번호는 Figma '와이어프레임_세부 화면' 기준
@@ -72,12 +73,21 @@ const router = createBrowserRouter([
           {
             element: <RequireMenu menu={MENU.DOCUMENT} />,
             children: [
-              { path: '/documents/upload', element: <DocumentUploadPage /> },
               { path: '/documents/review', element: <DocumentReviewPage /> },
               { path: '/documents/compare', element: <DocumentComparePage /> },
+              // 기획서 올리기 · 새 버전 올리기는 관리자 + 기획
               {
-                path: '/documents/new-version',
-                element: <DocumentNewVersionPage />,
+                element: <RequireMenu allow={canUploadDocument} />,
+                children: [
+                  {
+                    path: '/documents/upload',
+                    element: <DocumentUploadPage />,
+                  },
+                  {
+                    path: '/documents/new-version',
+                    element: <DocumentNewVersionPage />,
+                  },
+                ],
               },
             ],
           },
