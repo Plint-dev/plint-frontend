@@ -1,21 +1,22 @@
 import { JOB } from '@/types/code';
 
-import type { Job } from '@/types/code';
+import type { Job, Menu } from '@/types/code';
 
 interface MenuAccess {
-  jobs: readonly Job[];
+  menu?: Menu;
   isOwnerOnly?: boolean;
 }
 
 interface Viewer {
-  jobs: readonly Job[];
+  menus: readonly Menu[];
   isOwner: boolean;
 }
 
-// 메뉴는 직무 기준. 직무가 여러 개면 하나라도 맞으면 노출 (관리자여도 직무 규칙은 같음)
-export const canSeeMenu = (menu: MenuAccess, viewer: Viewer) =>
-  (!menu.isOwnerOnly || viewer.isOwner) &&
-  menu.jobs.some((job) => viewer.jobs.includes(job));
+// 메뉴는 서버가 직무로 계산한 menus 기준 (GET /me). 팀원 모집 · 팀 설정은 서버 메뉴에 없어서 대표 관리자 여부로만
+export const canSeeMenu = (item: MenuAccess, viewer: Viewer) =>
+  item.isOwnerOnly
+    ? viewer.isOwner
+    : item.menu !== undefined && viewer.menus.includes(item.menu);
 
 // 홈은 관리자 여부로 나뉨 (02a~02c 관리자 · 02d 그 외). 직무는 사이드바 메뉴에만 영향
 export const canSeeAdminHome = (viewer: { isAdmin: boolean }) => viewer.isAdmin;

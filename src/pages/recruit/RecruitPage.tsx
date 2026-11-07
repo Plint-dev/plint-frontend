@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 
 import ApplicantPanel from '@/components/recruit/ApplicantPanel';
 import {
@@ -17,7 +17,6 @@ import Select from '@/components/ui/Select';
 import Tabs from '@/components/ui/Tabs';
 import useToast from '@/components/ui/useToast';
 import { cn } from '@/lib/cn';
-import { MOCK_LAYOUT } from '@/mocks/layout';
 import { MOCK_APPLICANTS, MOCK_RECRUIT_POSTING } from '@/mocks/recruit';
 import { JOB_LABEL } from '@/types/code';
 
@@ -41,9 +40,6 @@ const RecruitPage = () => {
   const [postingAction, setPostingAction] = useState<PostingAction | null>(
     null,
   );
-
-  // TODO: authStore 연결 후 로그인 사용자 값으로 교체. 사이드바에서도 대표 관리자만 보임
-  if (!MOCK_LAYOUT.isOwner) return <Navigate to="/" replace />;
 
   const title = (
     <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">

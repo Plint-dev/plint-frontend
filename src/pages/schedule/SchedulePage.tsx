@@ -19,8 +19,8 @@ import {
 } from '@/components/schedule/scheduleLabels';
 import Button from '@/components/ui/Button';
 import useToast from '@/components/ui/useToast';
+import { useMember } from '@/features/auth/member';
 import { canSeeScheduleTasks } from '@/lib/permission';
-import { MOCK_LAYOUT } from '@/mocks/layout';
 import {
   MOCK_SCHEDULE_EVENTS,
   MOCK_SCHEDULE_TASKS,
@@ -61,8 +61,7 @@ const eventLabel = (event: ScheduleEvent) => {
 // 12a 일정 · 캘린더 (관리자 · 기획) · 12f 내 태스크만 (개발 직무)
 const SchedulePage = () => {
   const { showToast } = useToast();
-  // TODO: authStore 연결 후 로그인 사용자 값으로 교체
-  const hasTasks = canSeeScheduleTasks(MOCK_LAYOUT);
+  const hasTasks = canSeeScheduleTasks(useMember().team);
   // TODO: 오늘은 실제 날짜(Asia/Seoul)로 교체. 지금은 목업 데이터가 있는 날
   const today = MOCK_SCHEDULE_TODAY;
 

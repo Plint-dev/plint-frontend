@@ -6,8 +6,8 @@ import MemberTable from '@/components/member/MemberTable';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useToast from '@/components/ui/useToast';
+import { useMember } from '@/features/auth/member';
 import { canManageMembers } from '@/lib/permission';
-import { MOCK_LAYOUT } from '@/mocks/layout';
 import {
   INVITE_VALID_DAYS,
   MOCK_INVITES,
@@ -55,6 +55,7 @@ const PLAN_AND_DEV = [JOB.PLANNER, JOB.FRONTEND, JOB.BACKEND] as string[];
 
 // 15a 멤버·역할 · 15b 멤버 초대 · 15d 멤버 메뉴 (대표 관리자) · 15e 보기 전용
 const MemberPage = () => {
+  const { team } = useMember();
   const { showToast } = useToast();
   const meId = MOCK_MEMBER_ME_ID;
 
@@ -64,7 +65,7 @@ const MemberPage = () => {
   // 그 전에는 화면의 멤버 목록에서 내 권한을 읽음 (대표 위임 직후 관리 버튼이 사라지게)
   const canManage = canManageMembers({
     isOwner:
-      MOCK_LAYOUT.isOwner &&
+      team.isOwner &&
       members.find((member) => member.id === meId)?.role === 'OWNER',
   });
   const [invites, setInvites] = useState(() => [...MOCK_INVITES]);

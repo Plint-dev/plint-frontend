@@ -12,9 +12,9 @@ import {
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
 import useToast from '@/components/ui/useToast';
+import { useMember } from '@/features/auth/member';
 import { cn } from '@/lib/cn';
 import { canManageFeedback } from '@/lib/permission';
-import { MOCK_LAYOUT } from '@/mocks/layout';
 
 import type { CsvTable } from '@/components/feedback/parseCsv';
 
@@ -28,6 +28,7 @@ const isCsvFile = (file: File) => file.name.toLowerCase().endsWith('.csv');
 
 // 13d 사용자 피드백 · CSV 업로드 (대표 관리자)
 const FeedbackUploadPage = () => {
+  const { team } = useMember();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -120,8 +121,7 @@ const FeedbackUploadPage = () => {
   };
 
   // 대표 관리자가 아니면 주소로 들어와도 목록으로
-  // TODO: authStore 연결 후 로그인 사용자 값으로 교체
-  if (!canManageFeedback(MOCK_LAYOUT)) {
+  if (!canManageFeedback(team)) {
     return <Navigate to="/feedback" replace />;
   }
 

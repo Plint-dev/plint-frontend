@@ -20,9 +20,9 @@ import useIssueAiJudge from '@/components/issue/useIssueAiJudge';
 import Button from '@/components/ui/Button';
 import StatusDot from '@/components/ui/StatusDot';
 import useToast from '@/components/ui/useToast';
+import { useMember } from '@/features/auth/member';
 import { canDecideIssue } from '@/lib/permission';
 import { MOCK_ME, MOCK_TODAY, getMockIssueDetail } from '@/mocks/issue';
-import { MOCK_LAYOUT } from '@/mocks/layout';
 
 import type { DecisionDraft } from '@/components/issue/DecisionForm';
 import type { OpinionRequestDraft } from '@/components/issue/OpinionRequestModal';
@@ -40,8 +40,7 @@ const IssueDetailPage = () => {
 const IssueDetailContent = ({ issueId }: { issueId: number }) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  // TODO: authStore 연결 후 로그인 사용자 값으로 교체
-  const { jobs, isAdmin } = MOCK_LAYOUT;
+  const { jobs, isAdmin } = useMember().team;
 
   // TODO: 이슈 상세 API(ISS-03) · AI 참고 선택지 API(ISS-05) 연결
   const [issue, setIssue] = useState<IssueDetail | undefined>(() =>
