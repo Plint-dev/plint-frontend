@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
 import useToast from '@/components/ui/useToast';
@@ -7,10 +12,25 @@ import { inviteTokenStorage } from '@/features/auth/session';
 import { toApiError } from '@/lib/apiError';
 import { refreshAccessToken } from '@/lib/axios';
 import { useAuthStore } from '@/store/authStore';
+import { useTeamStore } from '@/store/teamStore';
 
 export const authKeys = {
   all: ['auth'] as const,
   invite: (token: string) => [...authKeys.all, 'invite', token] as const,
+  me: () => [...authKeys.all, 'me'] as const,
+};
+
+// AUTH-09 내 정보. 직무 · 관리자 · 대표가 바뀌면 이 키를 invalidate해서 메뉴를 다시 계산 (#37 멤버 관리)
+// 다른 사람이 내 역할을 바꾼 경우도 있어서 창으로 돌아오면 다시 불러옴
+export const meQuery = queryOptions({
+  queryKey: authKeys.me(),
+  queryFn: authApi.getMe,
+  refetchOnWindowFocus: true,
+});
+
+export const useMe = () => {
+  const isLoggedIn = useAuthStore((state) => Boolean(state.accessToken));
+  return useQuery({ ...meQuery, enabled: isLoggedIn });
 };
 
 export const useSignup = () => useMutation({ mutationFn: authApi.signup });
@@ -25,11 +45,14 @@ export const useVerifyEmail = () =>
       useAuthStore.getState().setSession(accessToken, user),
   });
 
+// 로그인 응답의 teamId(서버가 고른 팀)로 상단 바 팀을 맞춤
 export const useLogin = () =>
   useMutation({
     mutationFn: authApi.login,
-    onSuccess: ({ accessToken, user }) =>
-      useAuthStore.getState().setSession(accessToken, user),
+    onSuccess: ({ accessToken, user, teamId }) => {
+      useAuthStore.getState().setSession(accessToken, user);
+      if (teamId !== null) useTeamStore.getState().setCurrentTeamId(teamId);
+    },
   });
 
 export const useGoogleAuthorize = () =>

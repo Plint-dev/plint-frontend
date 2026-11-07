@@ -12,7 +12,7 @@ import type {
   InviteRemindResponse,
   LoginRequest,
   LoginResponse,
-  MeSummary,
+  Me,
   SignupRequest,
   SignupResponse,
 } from '@/features/auth/types';
@@ -39,7 +39,7 @@ export const authApi = {
   // AUTH-08 로그아웃
   logout: () => http.post<null>('/auth/logout'),
   // AUTH-09 내 정보 조회
-  getMe: () => http.get<MeSummary>('/me'),
+  getMe: () => http.get<Me>('/me'),
   // AUTH-10 초대 링크 정보 조회 (로그인 없이)
   getInvite: (token: string) => http.get<InviteInfo>(invitePath(token)),
   // AUTH-11 초대 수락

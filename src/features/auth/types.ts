@@ -1,4 +1,4 @@
-import type { Job, NextStep } from '@/types/code';
+import type { Field, Job, Menu, NextStep } from '@/types/code';
 
 // 백엔드 auth · invite DTO와 같은 필드 이름
 
@@ -68,13 +68,6 @@ export interface GoogleAuthorizeResponse {
   authorizeUrl: string;
 }
 
-// AUTH-09 내 정보 중 이 화면들에서 쓰는 값 (팀 · 메뉴는 #39)
-export interface MeSummary {
-  id: number;
-  name: string;
-  email: string;
-}
-
 export interface InviteInfo {
   teamName: string;
   teamLogoUrl: string | null;
@@ -89,6 +82,32 @@ export interface InviteInfo {
 }
 
 export type TeamMemberStatus = 'PENDING_APPROVAL' | 'ACTIVE' | 'REMOVED';
+
+// AUTH-09 내 정보의 팀 하나 (승인 대기 팀도 들어옴)
+export interface MeTeam {
+  teamId: number;
+  teamName: string;
+  memberId: number;
+  status: TeamMemberStatus;
+  isAdmin: boolean;
+  isOwner: boolean;
+  jobs: Job[];
+  fields: Field[];
+  // 직무로 계산한 보이는 메뉴
+  menus: Menu[];
+}
+
+export type LoginMethod = 'PASSWORD' | 'GOOGLE';
+
+// AUTH-09 내 정보
+export interface Me {
+  id: number;
+  name: string;
+  email: string;
+  loginMethods: LoginMethod[];
+  teams: MeTeam[];
+  unreadNotifications: number;
+}
 
 export interface InviteAcceptResponse {
   teamId: number;
