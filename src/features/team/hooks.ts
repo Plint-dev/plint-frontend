@@ -1,0 +1,52 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { meQuery } from '@/features/auth/hooks';
+import { useMember } from '@/features/auth/member';
+import { teamApi } from '@/features/team/api';
+import { useTeamStore } from '@/store/teamStore';
+
+export const teamKeys = {
+  all: ['team'] as const,
+  projects: (teamId: number) => [...teamKeys.all, 'projects', teamId] as const,
+  home: (projectId: number) => [...teamKeys.all, 'home', projectId] as const,
+};
+
+export const useProjects = (teamId: number) =>
+  useQuery({
+    queryKey: teamKeys.projects(teamId),
+    queryFn: () => teamApi.getProjects(teamId),
+  });
+
+// 지금 고른 팀의 프로젝트 목록과 고른 프로젝트 (고른 게 없거나 목록에 없으면 첫 프로젝트)
+export const useCurrentProject = () => {
+  const { team } = useMember();
+  const currentProjectId = useTeamStore((state) => state.currentProjectId);
+  const projectsQuery = useProjects(team.teamId);
+  const projects = projectsQuery.data ?? [];
+  const project =
+    projects.find((item) => item.projectId === currentProjectId) ??
+    projects[0] ??
+    null;
+
+  return { projectsQuery, projects, project };
+};
+
+export const useHome = (projectId: number | undefined) =>
+  useQuery({
+    queryKey: teamKeys.home(projectId ?? 0),
+    queryFn: () => teamApi.getHome(projectId ?? 0),
+    enabled: projectId !== undefined,
+  });
+
+// 만든 팀을 고르고, 내 정보(팀 · 메뉴)를 새로 받은 뒤에 끝남 (바로 그 팀 화면으로 갈 수 있게)
+export const useCreateTeam = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: teamApi.createTeam,
+    onSuccess: async ({ teamId }) => {
+      useTeamStore.getState().setCurrentTeamId(teamId);
+      await queryClient.fetchQuery({ ...meQuery, staleTime: 0 });
+    },
+  });
+};
