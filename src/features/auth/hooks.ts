@@ -14,6 +14,8 @@ import { refreshAccessToken } from '@/lib/axios';
 import { useAuthStore } from '@/store/authStore';
 import { useTeamStore } from '@/store/teamStore';
 
+import type { QueryClient } from '@tanstack/react-query';
+
 export const authKeys = {
   all: ['auth'] as const,
   invite: (token: string) => [...authKeys.all, 'invite', token] as const,
@@ -38,15 +40,20 @@ export const useSignup = () => useMutation({ mutationFn: authApi.signup });
 export const useSendEmailCode = () =>
   useMutation({ mutationFn: authApi.sendEmailCode });
 
-// 로그인 · 메일 인증으로 세션을 바꿀 때 이전 계정의 서버 데이터(내 정보 · 메뉴 등)를 지움
+// 로그인 · 메일 인증으로 세션을 바꿀 때 이전 계정의 서버 데이터(내 정보 · 메뉴 등)와 고른 팀을 지움
 // 로그아웃 없이 다른 계정으로 로그인해도 새 계정의 /me로 판단하게
+const resetAccountState = (queryClient: QueryClient) => {
+  queryClient.removeQueries();
+  useTeamStore.getState().clearCurrentTeam();
+};
+
 export const useVerifyEmail = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: authApi.verifyEmail,
     onSuccess: ({ accessToken, user }) => {
-      queryClient.removeQueries();
+      resetAccountState(queryClient);
       useAuthStore.getState().setSession(accessToken, user);
     },
   });
@@ -59,7 +66,7 @@ export const useLogin = () => {
   return useMutation({
     mutationFn: authApi.login,
     onSuccess: ({ accessToken, user, teamId }) => {
-      queryClient.removeQueries();
+      resetAccountState(queryClient);
       useAuthStore.getState().setSession(accessToken, user);
       if (teamId !== null) useTeamStore.getState().setCurrentTeamId(teamId);
     },
