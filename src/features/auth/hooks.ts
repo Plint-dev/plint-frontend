@@ -38,22 +38,33 @@ export const useSignup = () => useMutation({ mutationFn: authApi.signup });
 export const useSendEmailCode = () =>
   useMutation({ mutationFn: authApi.sendEmailCode });
 
-export const useVerifyEmail = () =>
-  useMutation({
+// 로그인 · 메일 인증으로 세션을 바꿀 때 이전 계정의 서버 데이터(내 정보 · 메뉴 등)를 지움
+// 로그아웃 없이 다른 계정으로 로그인해도 새 계정의 /me로 판단하게
+export const useVerifyEmail = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
     mutationFn: authApi.verifyEmail,
-    onSuccess: ({ accessToken, user }) =>
-      useAuthStore.getState().setSession(accessToken, user),
+    onSuccess: ({ accessToken, user }) => {
+      queryClient.removeQueries();
+      useAuthStore.getState().setSession(accessToken, user);
+    },
   });
+};
 
 // 로그인 응답의 teamId(서버가 고른 팀)로 상단 바 팀을 맞춤
-export const useLogin = () =>
-  useMutation({
+export const useLogin = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
     mutationFn: authApi.login,
     onSuccess: ({ accessToken, user, teamId }) => {
+      queryClient.removeQueries();
       useAuthStore.getState().setSession(accessToken, user);
       if (teamId !== null) useTeamStore.getState().setCurrentTeamId(teamId);
     },
   });
+};
 
 export const useGoogleAuthorize = () =>
   useMutation({ mutationFn: authApi.googleAuthorize });
