@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { documentApi } from '@/features/document/api';
 import { toVersionEdit } from '@/features/document/extraction';
@@ -7,7 +12,7 @@ import { useAnalysisStore } from '@/store/analysisStore';
 import { useTeamStore } from '@/store/teamStore';
 
 import type { ExtractResult } from '@/components/document/ExtractReview';
-import type { VersionDetail } from '@/features/document/types';
+import type { ReviewParams, VersionDetail } from '@/features/document/types';
 
 // AI 작업 상태를 다시 부르는 간격 (서버 안내: 2~3초)
 const AI_JOB_POLL_MS = 2500;
@@ -16,8 +21,33 @@ export const documentKeys = {
   all: ['document'] as const,
   version: (versionId: number) =>
     [...documentKeys.all, 'version', versionId] as const,
+  versions: (projectId: number) =>
+    [...documentKeys.all, 'versions', projectId] as const,
+  review: (versionId: number, params: ReviewParams) =>
+    [...documentKeys.all, 'review', versionId, params] as const,
   aiJob: (jobId: number) => [...documentKeys.all, 'aiJob', jobId] as const,
 };
+
+// DOC-03
+export const useVersions = (projectId: number | undefined) =>
+  useQuery({
+    queryKey: documentKeys.versions(projectId ?? 0),
+    queryFn: () => documentApi.getVersions(projectId ?? 0),
+    enabled: projectId !== undefined,
+  });
+
+// DOC-10. 분석이 끝난(READY) 버전만 부름. 필터를 바꾸는 동안 이전 결과를 보여 줌
+export const useReview = (
+  versionId: number | null,
+  params: ReviewParams,
+  isReady: boolean,
+) =>
+  useQuery({
+    queryKey: documentKeys.review(versionId ?? 0, params),
+    queryFn: () => documentApi.getReview(versionId ?? 0, params),
+    enabled: versionId !== null && isReady,
+    placeholderData: keepPreviousData,
+  });
 
 // 만든 프로젝트를 상단 바에서 고르고, 프로젝트 목록 · 홈을 새로 불러옴
 export const useCreateProject = () => {

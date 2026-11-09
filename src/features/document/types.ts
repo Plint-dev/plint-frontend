@@ -131,3 +131,90 @@ export interface AiJob extends AnalyzeResponse {
   errorMessage: string | null;
   finishedAt: string | null;
 }
+
+// DOC-03 버전 목록
+export type DocumentSource = 'UPLOAD' | 'PASTE' | 'DECISION' | 'MANUAL_ADD';
+
+export interface VersionSummary {
+  versionId: number;
+  version: string;
+  source: DocumentSource;
+  createdAt: string;
+  latest: boolean;
+  // 새 버전 확인이 남은 버전은 false
+  selectable: boolean;
+}
+
+// DOC-10 원문 검토. 위치(start · end)는 원문 블록을 줄바꿈으로 이은 글 기준
+export type ReviewFieldFilter = 'ALL' | 'POLICY' | 'UX' | 'TECH';
+export type ReviewStatusFilter = 'OPEN' | 'RESOLVED' | 'ALL';
+export type IssueSeverity = 'HIGH' | 'MEDIUM' | 'LOW';
+// 서버 탐지 유형 (화면 ConflictType과 이름이 다른 것: NUMERIC · PRIORITY)
+export type DetectType =
+  | 'CONTRADICTION'
+  | 'NUMERIC'
+  | 'PRIORITY'
+  | 'AMBIGUOUS'
+  | 'MISSING'
+  | 'INFEASIBLE'
+  | 'TEAM_RULE'
+  | 'LEGAL';
+
+export interface ReviewParams {
+  field: ReviewFieldFilter;
+  status: ReviewStatusFilter;
+}
+
+// 요구사항 밑줄
+export interface ReviewMark {
+  requirementId: number;
+  label: string;
+  start: number;
+  end: number;
+  // 이 요구사항이 걸린 패널 이슈 번호(no)
+  issueNos: number[];
+  // 이전 버전과 문장이 다름
+  recentlyChanged: boolean;
+  // 분야 필터에서 벗어나 흐리게
+  dimmed: boolean;
+}
+
+// 문장을 골라 올린 이슈의 원문 위치
+export interface ReviewQuoteMark {
+  issueId: number;
+  label: string;
+  start: number;
+  end: number;
+  status: string;
+}
+
+export interface ReviewMissingNote {
+  // 섹션 제목 (모르면 null)
+  section: string | null;
+  issueId: number;
+  text: string;
+}
+
+export interface ReviewIssueSummary {
+  issueId: number;
+  // 이 패널 안 번호 (밑줄 번호와 같음)
+  no: number;
+  label: string;
+  title: string;
+  reason: string;
+  detectType: DetectType;
+  severity: IssueSeverity | null;
+  // 섹션 제목
+  location: string | null;
+  requestedToMe: boolean;
+}
+
+export interface ReviewResponse {
+  marks: ReviewMark[];
+  quoteMarks: ReviewQuoteMark[];
+  missingNotes: ReviewMissingNote[];
+  issues: ReviewIssueSummary[];
+  progress: { open: number; resolved: number; total: number };
+  // 분야 필터로 숨긴 이슈 수
+  hiddenOtherField: number;
+}
