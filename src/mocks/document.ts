@@ -1,14 +1,4 @@
-// TODO: 기획서 올리기 · 추출 API 연결 후 서버 결과로 교체
-
-// PDF만, 50MB 이하
-export const MAX_FILE_SIZE = 50 * 1024 * 1024;
-
-// 파일 이름에 '스캔' · '암호'가 들어가면 그 실패로 처리 (API 연결 전 03c 확인용)
-export const MOCK_FAIL_KEYWORDS = { scanned: '스캔', encrypted: '암호' };
-
-// 글자 읽기에 걸리는 시간 · 읽은 쪽수
-export const MOCK_READ_DELAY_MS = 1200;
-export const MOCK_PAGE_COUNT = 14;
+// TODO: #42 AI 분석(DOC-07) · 추출 확인(DOC-04 · 05) API 연결 후 서버 결과로 교체
 
 // AI 분석 요청에 걸리는 시간
 export const MOCK_ANALYZE_DELAY_MS = 1200;

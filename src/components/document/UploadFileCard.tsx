@@ -1,10 +1,10 @@
 import Button from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 
-// CHECKING: PDF인지 확인 중 · READING: 글자 읽는 중 (화면에선 둘 다 '읽는 중')
+// CHECKING: PDF인지 확인 중. 글자는 올릴 때 서버가 읽음 (DOC-01)
+// SCANNED · ENCRYPTED는 올린 뒤 서버 에러로 정해짐
 export type UploadFileStatus =
   | 'CHECKING'
-  | 'READING'
   | 'READY'
   | 'SCANNED'
   | 'ENCRYPTED'
@@ -16,6 +16,8 @@ export interface UploadFile {
   name: string;
   size: number;
   status: UploadFileStatus;
+  // 올릴 파일 (서버로 보냄)
+  raw?: File;
   pageCount?: number;
 }
 
@@ -55,9 +57,9 @@ const UploadFileCard = ({
   const isError = Boolean(errorMessage);
 
   const detail =
-    file.status === 'CHECKING' || file.status === 'READING'
-      ? `${formatSize(file.size)} · 글자 읽는 중…`
-      : `${file.pageCount}쪽 · ${formatSize(file.size)} · 글자 읽기 완료`;
+    file.status === 'CHECKING'
+      ? `${formatSize(file.size)} · 확인 중…`
+      : `${formatSize(file.size)} · PDF`;
 
   return (
     <div
