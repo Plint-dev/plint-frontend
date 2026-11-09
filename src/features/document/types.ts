@@ -27,3 +27,107 @@ export interface ProjectCreateResponse {
   extractionChecks: number;
   next: ProjectCreateNext;
 }
+
+// 원문 (편집기 JSON). 지금은 문단만 옴 (PDF에서 옮긴 글 · 붙여넣은 글 한 줄씩)
+export interface EditorText {
+  type: 'text';
+  text: string;
+}
+
+export interface EditorParagraph {
+  type: 'paragraph';
+  // 추출 확인 항목이 걸린 문단이면 그 항목 번호
+  attrs?: { extractionCheck?: number };
+  content?: EditorText[];
+}
+
+export interface EditorDoc {
+  type: 'doc';
+  attrs?: Record<string, unknown>;
+  content: EditorParagraph[];
+}
+
+export type ExtractionCheckKind = 'TABLE' | 'TWO_COLUMN';
+export type ExtractionCheckStatus = 'PENDING' | 'CONFIRMED' | 'EDITED';
+
+export interface ExtractionCheck {
+  index: number;
+  kind: ExtractionCheckKind;
+  originalPage: number | null;
+  // 원문 글자 위치 (확인할 문단이 지워졌으면 null)
+  textStart: number | null;
+  textEnd: number | null;
+  status: ExtractionCheckStatus;
+}
+
+// DOC-04 버전 원문
+export interface VersionDetail {
+  versionId: number;
+  version: string;
+  latest: boolean;
+  // 이전 버전이면 true
+  readOnly: boolean;
+  status: DocumentVersionStatus;
+  // 최상위 섹션 제목 (원문 순서)
+  sections: string[];
+  extractionChecks: ExtractionCheck[];
+  content: EditorDoc;
+  // 원본 PDF 10분 임시 링크 (붙여넣은 글이면 null)
+  originalFileUrl: string | null;
+}
+
+// DOC-05 추출 확인 · 원문 수정. content와 checks 중 하나 이상
+export type ExtractionCheckAction = 'CONFIRM' | 'EDIT' | 'REOPEN';
+
+export interface VersionEditRequest {
+  content?: EditorDoc;
+  checks?: { index: number; action: ExtractionCheckAction }[];
+}
+
+export interface VersionEditResponse {
+  versionId: number;
+  // 남은 항목이 있으면 CHECKING, 없으면 EXTRACTED
+  status: DocumentVersionStatus;
+  remainingChecks: number;
+}
+
+// DOC-06 추출 확인 중 파일 다시 올리기. file(PDF) 또는 text 중 하나
+export interface VersionFileRequest {
+  versionId: number;
+  file?: File;
+  text?: string;
+}
+
+export interface VersionFileResponse {
+  versionId: number;
+  version: string;
+  status: DocumentVersionStatus;
+  extractionChecks: number;
+  next: ProjectCreateNext;
+}
+
+// AI 작업 (DOC-07 ~ 09)
+export type AiJobKind =
+  | 'DOC_ANALYZE'
+  | 'REVERIFY'
+  | 'VERSION_MATCH'
+  | 'ISSUE_OPTIONS'
+  | 'PRECHECK'
+  | 'TASK_GENERATE'
+  | 'TASK_UPDATE'
+  | 'FEEDBACK_CLASSIFY'
+  | 'RULE_RECHECK';
+export type AiJobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
+
+export interface AnalyzeResponse {
+  jobId: number;
+  kind: AiJobKind;
+  status: AiJobStatus;
+}
+
+export interface AiJob extends AnalyzeResponse {
+  // 분석이면 버전 ID
+  targetId: number;
+  errorMessage: string | null;
+  finishedAt: string | null;
+}

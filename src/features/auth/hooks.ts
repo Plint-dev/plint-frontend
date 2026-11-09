@@ -11,6 +11,7 @@ import { authApi } from '@/features/auth/api';
 import { inviteTokenStorage } from '@/features/auth/session';
 import { isApiError, toApiError } from '@/lib/apiError';
 import { refreshAccessToken } from '@/lib/axios';
+import { useAnalysisStore } from '@/store/analysisStore';
 import { useAuthStore } from '@/store/authStore';
 import { useTeamStore } from '@/store/teamStore';
 
@@ -45,6 +46,7 @@ export const useSendEmailCode = () =>
 const resetAccountState = (queryClient: QueryClient) => {
   queryClient.removeQueries();
   useTeamStore.getState().clearCurrentTeam();
+  useAnalysisStore.getState().clearAll();
 };
 
 export const useVerifyEmail = () => {
@@ -140,6 +142,7 @@ export const useLogout = ({ keepInvite = false } = {}) => {
       queryClient.clear();
       // Google 로그인은 로그인 훅을 거치지 않아서, 다음 계정이 이전 팀으로 열리지 않게 여기서 비움
       useTeamStore.getState().clearCurrentTeam();
+      useAnalysisStore.getState().clearAll();
       navigate('/login', { replace: true });
     },
     onError: () =>

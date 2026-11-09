@@ -1,17 +1,50 @@
 import { http } from '@/lib/axios';
 
 import type {
+  AiJob,
+  AnalyzeResponse,
   ProjectCreateRequest,
   ProjectCreateResponse,
+  VersionDetail,
+  VersionEditRequest,
+  VersionEditResponse,
+  VersionFileRequest,
+  VersionFileResponse,
 } from '@/features/document/types';
+
+// file(PDF) 또는 붙여넣은 글 중 하나를 form-data로
+const toUploadForm = ({ file, text }: { file?: File; text?: string }) => {
+  const form = new FormData();
+  if (file) form.append('file', file);
+  if (text !== undefined) form.append('text', text);
+  return form;
+};
 
 export const documentApi = {
   // DOC-01 프로젝트 만들기 · 첫 기획서 올리기 (글자 추출까지 끝나고 응답)
   createProject: ({ teamId, name, file, text }: ProjectCreateRequest) => {
-    const form = new FormData();
+    const form = toUploadForm({ file, text });
     form.append('name', name);
-    if (file) form.append('file', file);
-    if (text !== undefined) form.append('text', text);
     return http.post<ProjectCreateResponse>(`/teams/${teamId}/projects`, form);
   },
+  // DOC-04 버전 원문 · 추출 확인 항목
+  getVersion: (versionId: number) =>
+    http.get<VersionDetail>(`/versions/${versionId}`),
+  // DOC-05 추출 확인 · 원문 수정
+  editVersion: (versionId: number, request: VersionEditRequest) =>
+    http.patch<VersionEditResponse>(`/versions/${versionId}`, request),
+  // DOC-06 추출 확인 중 파일 다시 올리기 (분석 시작 전만)
+  replaceFile: ({ versionId, ...upload }: VersionFileRequest) =>
+    http.put<VersionFileResponse>(
+      `/versions/${versionId}/file`,
+      toUploadForm(upload),
+    ),
+  // DOC-07 AI 분석 시작. force: 추출 확인 항목이 남아도 시작
+  analyze: (versionId: number, force: boolean) =>
+    http.post<AnalyzeResponse>(`/versions/${versionId}/analyze`, { force }),
+  // DOC-08 AI 작업 상태
+  getAiJob: (jobId: number) => http.get<AiJob>(`/ai-jobs/${jobId}`),
+  // DOC-09 실패한 AI 작업 다시 시도 (새 jobId)
+  retryAiJob: (jobId: number) =>
+    http.post<AnalyzeResponse>(`/ai-jobs/${jobId}/retry`),
 };
