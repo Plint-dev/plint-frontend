@@ -21,6 +21,20 @@ export const ISSUE_TYPE_LABEL: Record<IssueType, string> = {
 };
 
 // 09 시안 표기 (04 원문 검토의 문제 유형 표기와 다름)
+// 서버 탐지 유형 → 화면 유형. 서버 이름이 다른 것(NUMERIC · PRIORITY)만 바꿈 (#46에서 이름을 맞출 때 정리)
+const SERVER_DETECT_TYPE: Partial<Record<string, ConflictType>> = {
+  NUMERIC: 'NUMBER_MISMATCH',
+  PRIORITY: 'PRIORITY_CONFLICT',
+};
+
+export const toConflictType = (
+  detectType: string | null,
+): ConflictType | undefined =>
+  detectType === null
+    ? undefined
+    : (SERVER_DETECT_TYPE[detectType] ??
+      (detectType in DETECT_TYPE ? (detectType as ConflictType) : undefined));
+
 export const DETECT_TYPE: Record<
   ConflictType,
   { label: string; color: DotColor }
