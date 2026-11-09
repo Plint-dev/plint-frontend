@@ -33,6 +33,7 @@ import {
   MOCK_REVIEW_DOCUMENT,
   REVIEW_FIELD_LABEL,
 } from '@/mocks/review';
+import { useTeamStore } from '@/store/teamStore';
 import { JOB } from '@/types/code';
 
 import type { IssueStatusTab } from '@/components/review/IssueList';
@@ -142,7 +143,13 @@ const DocumentReviewPage = () => {
   const location = useLocation();
   const { showToast } = useToast();
   const { jobs, isAdmin } = useMember().team;
-  const { project } = useCurrentProject();
+  const { projectsQuery, projects, project } = useCurrentProject();
+  // 방금 만든 프로젝트를 골랐는데 목록이 아직 예전 것이면 새 목록을 기다림 (빈 화면 · 다른 프로젝트가 잠깐 보이지 않게)
+  const currentProjectId = useTeamStore((state) => state.currentProjectId);
+  const isProjectSyncing =
+    projectsQuery.isFetching &&
+    currentProjectId !== null &&
+    !projects.some((item) => item.projectId === currentProjectId);
   const viewer = { jobs, isAdmin };
   const myField = JOB_FIELD[jobs[0]];
   const canAdd = canAddRequirement(viewer);
@@ -359,14 +366,26 @@ const DocumentReviewPage = () => {
     });
   };
 
-  if (versionsQuery.isPending && project) return null;
-  if (versionsQuery.isError) {
+  if (
+    projectsQuery.isPending ||
+    isProjectSyncing ||
+    (versionsQuery.isPending && project)
+  ) {
+    return null;
+  }
+  const listError = projectsQuery.error ?? versionsQuery.error;
+  if (listError) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
-        <p className="text-sm text-fg-sub">
-          {getErrorMessage(versionsQuery.error)}
-        </p>
-        <Button variant="outline" onClick={() => void versionsQuery.refetch()}>
+        <p className="text-sm text-fg-sub">{getErrorMessage(listError)}</p>
+        <Button
+          variant="outline"
+          onClick={() =>
+            void (projectsQuery.isError
+              ? projectsQuery.refetch()
+              : versionsQuery.refetch())
+          }
+        >
           다시 시도
         </Button>
       </div>
@@ -431,7 +450,7 @@ const DocumentReviewPage = () => {
             {versions.map((item) => (
               <DropdownItem
                 key={item.id}
-                isSelected={item.id === versionId}
+                isSelected={item.id === version.id}
                 onClick={() => {
                   setVersionId(item.id);
                   // 이전 버전으로 바꾸면 쓰던 요구사항 패널은 닫음

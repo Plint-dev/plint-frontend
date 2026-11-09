@@ -1,9 +1,4 @@
-import {
-  keepPreviousData,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { documentApi } from '@/features/document/api';
 import { toVersionEdit } from '@/features/document/extraction';
@@ -36,7 +31,8 @@ export const useVersions = (projectId: number | undefined) =>
     enabled: projectId !== undefined,
   });
 
-// DOC-10. 분석이 끝난(READY) 버전만 부름. 필터를 바꾸는 동안 이전 결과를 보여 줌
+// DOC-10. 분석이 끝난(READY) 버전만 부름. 같은 버전에서 필터를 바꾸는 동안만 이전 결과를 보여 줌
+// (다른 버전의 글자 위치를 새 버전 글에 그리지 않게)
 export const useReview = (
   versionId: number | null,
   params: ReviewParams,
@@ -46,7 +42,8 @@ export const useReview = (
     queryKey: documentKeys.review(versionId ?? 0, params),
     queryFn: () => documentApi.getReview(versionId ?? 0, params),
     enabled: versionId !== null && isReady,
-    placeholderData: keepPreviousData,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[2] === versionId ? previous : undefined,
   });
 
 // 만든 프로젝트를 상단 바에서 고르고, 프로젝트 목록 · 홈을 새로 불러옴

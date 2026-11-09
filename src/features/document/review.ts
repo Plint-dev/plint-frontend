@@ -1,12 +1,13 @@
+import { toConflictType } from '@/components/issue/issueLabels';
+
 import type { IssueListItem } from '@/components/review/IssueList';
 import type {
-  DetectType,
   EditorDoc,
   EditorParagraph,
   ReviewIssueSummary,
   ReviewResponse,
 } from '@/features/document/types';
-import type { ConflictType, ReviewBlock, ReviewSentence } from '@/mocks/review';
+import type { ReviewBlock, ReviewSentence } from '@/mocks/review';
 
 // 서버 원문 나누기(DocumentSegmenter)와 같은 규칙. 밑줄 위치가 이 규칙으로 만든 글 기준이라 똑같이 맞춰야 함
 const HEADING_MAX_LENGTH = 40;
@@ -174,18 +175,6 @@ export const toReviewBlocks = (
   return blocks;
 };
 
-// 서버 탐지 유형 → 화면 유형 (#46에서 이름을 맞출 때 정리)
-const CONFLICT_TYPE: Record<DetectType, ConflictType> = {
-  CONTRADICTION: 'CONTRADICTION',
-  NUMERIC: 'NUMBER_MISMATCH',
-  PRIORITY: 'PRIORITY_CONFLICT',
-  AMBIGUOUS: 'AMBIGUOUS',
-  MISSING: 'MISSING',
-  INFEASIBLE: 'INFEASIBLE',
-  TEAM_RULE: 'TEAM_RULE',
-  LEGAL: 'LEGAL',
-};
-
 // 패널 목록. 서버가 상태 탭으로 걸러 주므로 해결 여부는 탭으로 판단 (전체 탭은 표시 안 함)
 export const toIssueListItems = (
   issues: ReviewIssueSummary[],
@@ -194,7 +183,7 @@ export const toIssueListItems = (
   issues.map((issue) => ({
     no: issue.no,
     issueId: issue.issueId,
-    type: CONFLICT_TYPE[issue.detectType] ?? 'AMBIGUOUS',
+    type: toConflictType(issue.detectType) ?? 'AMBIGUOUS',
     title: issue.title,
     summary: issue.reason,
     section: issue.location ?? '',
