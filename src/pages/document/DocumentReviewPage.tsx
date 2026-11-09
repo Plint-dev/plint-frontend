@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
+import AnalysisBanner from '@/components/document/AnalysisBanner';
 import IssueDetail from '@/components/review/IssueDetail';
 import IssueList from '@/components/review/IssueList';
 import NewVersionBanner from '@/components/review/NewVersionBanner';
@@ -20,6 +21,7 @@ import SegmentedControl from '@/components/ui/SegmentedControl';
 import StatusDot from '@/components/ui/StatusDot';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
+import { useCurrentProject } from '@/features/team/hooks';
 import {
   canAddRequirement,
   canDecideIssue,
@@ -139,6 +141,7 @@ const DocumentReviewPage = () => {
   const location = useLocation();
   const { showToast } = useToast();
   const { jobs, isAdmin } = useMember().team;
+  const { project } = useCurrentProject();
   const viewer = { jobs, isAdmin };
   const myField = JOB_FIELD[jobs[0]];
   const canAdd = canAddRequirement(viewer);
@@ -465,6 +468,13 @@ const DocumentReviewPage = () => {
               </Button>
             )}
         </div>
+
+        {project && (
+          <AnalysisBanner
+            projectId={project.projectId}
+            canRetry={canUploadDocument(viewer)}
+          />
+        )}
 
         <div className="flex items-center gap-3">
           <p className="text-xs leading-normal text-fg-sub">
