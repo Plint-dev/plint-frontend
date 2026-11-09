@@ -2,27 +2,48 @@ import { useNavigate } from 'react-router';
 
 import Button from '@/components/ui/Button';
 import StatusDot from '@/components/ui/StatusDot';
+import {
+  DETECT_TYPE,
+  SEVERITY,
+  toConflictType,
+} from '@/components/issue/issueLabels';
 import { cn } from '@/lib/cn';
-import type { HomeDecision } from '@/mocks/home';
+import { daysUntil } from '@/lib/date';
+
+import type { IssueSeverity } from '@/mocks/issue';
+import type { HomeIssueToDecide } from '@/features/team/types';
 
 interface DecisionListProps {
-  decisions: HomeDecision[];
-  // setup: 02b (유형 · 심각도) · dashboard: 02c (의견 · 막힌 태스크 · 마감)
+  decisions: HomeIssueToDecide[];
+  // setup: 02b (유형 · 심각도) · dashboard: 02c (선택지 · 의견 · 막힌 태스크 · 마감)
   variant: 'setup' | 'dashboard';
   emptyMessage: string;
 }
 
-const getMeta = (decision: HomeDecision, variant: 'setup' | 'dashboard') => {
+const getMeta = (
+  decision: HomeIssueToDecide,
+  variant: 'setup' | 'dashboard',
+) => {
   if (variant === 'setup') {
-    return [decision.type, decision.severity, decision.section].join(' · ');
+    const conflictType = toConflictType(decision.detectType);
+    const detectType = conflictType && DETECT_TYPE[conflictType];
+    const severity = SEVERITY[decision.severity as IssueSeverity];
+    return [
+      decision.label,
+      detectType?.label,
+      severity && `심각도 ${severity.label}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   }
-  const opinion = decision.waitingFor
-    ? `${decision.waitingFor} 님 의견 기다리는 중`
-    : `의견 ${decision.arrivedOpinionCount}개 도착`;
+  const opinion =
+    decision.requestedOpinions > 0
+      ? `의견 ${decision.answeredOpinions}/${decision.requestedOpinions}개 도착`
+      : '의견 요청 전';
   return [
-    `선택지 ${decision.choiceCount}개`,
+    `선택지 ${decision.options}개`,
     opinion,
-    `막힌 태스크 ${decision.blockedTaskCount}개`,
+    `막힌 태스크 ${decision.blockedTasks}개`,
   ].join(' · ');
 };
 
@@ -45,12 +66,15 @@ const DecisionList = ({
   return (
     <ul className="flex flex-col overflow-hidden rounded-xl bg-subtle">
       {decisions.map((decision) => {
-        // 오늘 마감 · 기한 초과는 02c에서 빨강으로 강조
-        const isUrgent = variant === 'dashboard' && decision.dueInDays <= 0;
+        // 오늘 마감 · 기한 초과는 02c에서 빨강으로 강조 (기한 없는 이슈는 표시 없음)
+        const dueInDays =
+          decision.deadline === null ? null : daysUntil(decision.deadline);
+        const isUrgent =
+          variant === 'dashboard' && dueInDays !== null && dueInDays <= 0;
 
         return (
           <li
-            key={decision.id}
+            key={decision.issueId}
             className={cn(
               'flex items-center gap-3 border-line px-4 py-3.5 [&:not(:first-child)]:border-t',
               isUrgent ? 'bg-conflict-soft' : 'bg-surface',
@@ -61,26 +85,27 @@ const DecisionList = ({
               <p className="text-xs text-fg-sub">
                 {getMeta(decision, variant)}
               </p>
-              {isUrgent && decision.blockedTaskCount > 0 && (
+              {isUrgent && decision.blockedTasks > 0 && (
                 <p className="text-xs font-medium text-conflict">
-                  결정이 늦어지면 태스크 {decision.blockedTaskCount}개가
-                  시작하지 못해요
+                  결정이 늦어지면 태스크 {decision.blockedTasks}개가 시작하지
+                  못해요
                 </p>
               )}
             </div>
             {variant === 'dashboard' &&
+              dueInDays !== null &&
               (isUrgent ? (
                 <span className="shrink-0 rounded bg-conflict px-2 py-0.5 text-xs leading-normal font-medium text-white">
-                  {decision.dueInDays === 0 ? '오늘 마감' : '기한 초과'}
+                  {dueInDays === 0 ? '오늘 마감' : '기한 초과'}
                 </span>
               ) : (
-                <StatusDot color="gray" label={`D-${decision.dueInDays}`} />
+                <StatusDot color="gray" label={`D-${dueInDays}`} />
               ))}
             <Button
               variant="text"
               size="lg"
               className="px-2"
-              onClick={() => navigate(`/issues/${decision.id}`)}
+              onClick={() => navigate(`/issues/${decision.issueId}`)}
             >
               결정하기
             </Button>

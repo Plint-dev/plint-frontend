@@ -1,0 +1,17 @@
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// 서버 날짜(LocalDate, YYYY-MM-DD)는 서울 기준
+const todayInSeoul = () =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(
+    new Date(),
+  );
+
+// 오늘부터 그 날까지 남은 날. 0이면 오늘, 음수면 지남
+export const daysUntil = (date: string) =>
+  Math.round((Date.parse(date) - Date.parse(todayInSeoul())) / DAY_MS);
+
+// 2026-11-07 → 11/7
+export const formatMonthDay = (date: string) => {
+  const [, month, day] = date.split('-').map(Number);
+  return `${month}/${day}`;
+};
