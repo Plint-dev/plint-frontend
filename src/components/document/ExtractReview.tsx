@@ -4,7 +4,28 @@ import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { cn } from '@/lib/cn';
 
-import type { ExtractCheck, ExtractCheckKind } from '@/mocks/document';
+import type { ExtractionCheckKind } from '@/features/document/types';
+
+// PDF에서 옮긴 내용 중 확인이 필요한 곳 (표 · 2단). 앞뒤 문단과 같이 보여 줌
+export interface ExtractCheck {
+  // 추출 확인 항목 번호
+  id: number;
+  kind: ExtractionCheckKind;
+  // 원본 PDF 쪽 (모르면 null)
+  page: number | null;
+  before: string;
+  after: string;
+  extractedText: string;
+}
+
+// AI 분석을 시작할 때 넘기는 확인 결과
+export interface ExtractResult {
+  confirmedIds: number[];
+  // 직접 고친 글 (항목 번호 → 고친 글)
+  editedTexts: Record<number, string>;
+  // 확인하지 않은 항목이 남았는데 시작
+  force: boolean;
+}
 
 // 붙여넣은 글에서 표가 줄글로 풀린 것 같은 줄
 export interface TextCheck {
@@ -16,18 +37,19 @@ export interface TextCheck {
 type ExtractReviewProps = {
   isAnalyzing: boolean;
   onReupload: () => void;
-  onAnalyze: () => void;
+  onAnalyze: (result: ExtractResult) => void;
 } & (
   | {
       mode: 'pdf';
       fileName: string;
-      pageCount: number;
+      // 원본 PDF 임시 링크 (붙여넣은 글 · 목업이면 null)
+      originalFileUrl: string | null;
       checks: ExtractCheck[];
     }
   | { mode: 'text'; text: string; checks: TextCheck[] }
 );
 
-const KIND_LABEL: Record<ExtractCheckKind, string> = {
+const KIND_LABEL: Record<ExtractionCheckKind, string> = {
   TABLE: '표',
   TWO_COLUMN: '2단',
 };
@@ -80,7 +102,13 @@ const CheckBox = ({
         <textarea
           aria-label={`${label} 옮긴 내용`}
           value={value}
-          rows={Math.max(1, Math.ceil(value.length / 60))}
+          // 줄마다 60자 넘으면 한 줄 더 (표는 행마다 한 줄)
+          rows={value
+            .split('\n')
+            .reduce(
+              (count, line) => count + Math.max(1, Math.ceil(line.length / 60)),
+              0,
+            )}
           onChange={(event) => onChange(event.target.value)}
           onFocus={() => onEditingChange(true)}
           onBlur={() => onEditingChange(false)}
@@ -200,12 +228,24 @@ const ExtractReview = (props: ExtractReviewProps) => {
     onReupload();
   };
 
+  // 고친 글은 원래 글과 다를 때만 넘김
+  const analyze = () =>
+    onAnalyze({
+      confirmedIds,
+      editedTexts: Object.fromEntries(
+        Object.entries(editedTexts).filter(
+          ([id, value]) => value !== getOriginalText(Number(id)),
+        ),
+      ),
+      force: uncheckedCount > 0,
+    });
+
   const handleAnalyze = () => {
     if (uncheckedCount > 0) {
       setIsUncheckedOpen(true);
       return;
     }
-    onAnalyze();
+    analyze();
   };
 
   const kindText =
@@ -252,52 +292,27 @@ const ExtractReview = (props: ExtractReviewProps) => {
                 원본 PDF
               </p>
               <p className="min-w-0 flex-1 truncate">{props.fileName}</p>
-              <p className="leading-normal">
-                {currentCheck.page} / {props.pageCount}쪽
-              </p>
+              {currentCheck.page !== null && (
+                <p className="leading-normal">{currentCheck.page}쪽</p>
+              )}
             </div>
-            <div className="flex flex-1 rounded-xl bg-subtle p-5">
-              <div className="flex flex-1 flex-col gap-3 rounded border border-line bg-surface p-7 text-[13px] leading-normal">
-                <p className="text-[15px] font-semibold">
-                  {currentCheck.heading}
-                </p>
-                <p>{currentCheck.before}</p>
-                <div className="flex flex-col gap-1.5 rounded-lg border border-warning-line bg-warning-soft px-3 py-2.5">
-                  <p className="text-xs font-medium text-warning">
-                    {circled(currentIndex)} {KIND_LABEL[currentCheck.kind]}
-                  </p>
-                  {currentCheck.table && (
-                    <table className="border-collapse text-xs">
-                      <tbody>
-                        {currentCheck.table.map((row, rowIndex) => (
-                          <tr key={row.join()}>
-                            {row.map((cell, cellIndex) => (
-                              <td
-                                key={`${rowIndex}-${cellIndex}`}
-                                className={cn(
-                                  'h-[30px] w-24 border border-border-strong bg-surface px-2',
-                                  (rowIndex === 0 || cellIndex === 0) &&
-                                    'font-medium',
-                                )}
-                              >
-                                {cell}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                  {currentCheck.columns && (
-                    <div className="grid grid-cols-2 gap-4 text-xs">
-                      {currentCheck.columns.map((column) => (
-                        <p key={column}>{column}</p>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <p>{currentCheck.after}</p>
-              </div>
+            {/* TODO: 백엔드 파일 링크가 iframe을 막아서(X-Frame-Options: DENY) 지금은 새 창으로 엶. 풀리면 이 자리에 해당 쪽을 띄움 */}
+            <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl bg-subtle p-5 text-center">
+              <p className="text-[13px] leading-normal text-fg-sub">
+                원본 PDF{' '}
+                {currentCheck.page !== null && `${currentCheck.page}쪽의 `}
+                {KIND_LABEL[currentCheck.kind]} 부분과 옮긴 내용을 비교해 주세요
+              </p>
+              {props.originalFileUrl && (
+                <a
+                  href={`${props.originalFileUrl}#page=${currentCheck.page ?? 1}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg border border-line bg-surface px-3.5 py-2 text-[13px] font-medium hover:border-border-strong"
+                >
+                  원본 PDF 열기
+                </a>
+              )}
             </div>
           </section>
 
@@ -319,17 +334,14 @@ const ExtractReview = (props: ExtractReviewProps) => {
               </p>
             </div>
             <div className="flex flex-1 flex-col gap-3 rounded-xl bg-subtle p-7 text-sm leading-normal">
-              <p className="text-[15px] font-semibold">
-                {currentCheck.heading}
-              </p>
-              <p>{currentCheck.before}</p>
+              {currentCheck.before && <p>{currentCheck.before}</p>}
               {renderCheckBox(
                 currentCheck.id,
                 currentIndex,
                 KIND_LABEL[currentCheck.kind],
                 '순서 확인 필요',
               )}
-              <p>{currentCheck.after}</p>
+              {currentCheck.after && <p>{currentCheck.after}</p>}
             </div>
           </section>
         </div>
@@ -456,7 +468,7 @@ const ExtractReview = (props: ExtractReviewProps) => {
         confirmLabel="AI 분석 시작"
         onConfirm={() => {
           setIsUncheckedOpen(false);
-          onAnalyze();
+          analyze();
         }}
         onCancel={() => setIsUncheckedOpen(false)}
       />
