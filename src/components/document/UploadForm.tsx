@@ -6,12 +6,7 @@ import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Input from '@/components/ui/Input';
 import { cn } from '@/lib/cn';
-import {
-  MAX_FILE_SIZE,
-  MOCK_FAIL_KEYWORDS,
-  MOCK_PAGE_COUNT,
-  MOCK_READ_DELAY_MS,
-} from '@/mocks/document';
+import { MAX_FILE_SIZE } from '@/features/document/types';
 
 import type { UploadFile } from '@/components/document/UploadFileCard';
 
@@ -24,7 +19,7 @@ interface UploadFormProps {
   text: string;
   // 추출 확인에서 '파일 다시 올리기'로 돌아오면 파일 선택 창을 바로 엶
   shouldPickFile: boolean;
-  // 붙여넣은 글을 확인 없이 바로 분석하는 중
+  // 올리는 중 (글자 추출까지) · 바로 분석하는 중
   isSubmitting: boolean;
   onModeChange: (mode: UploadMode) => void;
   onProjectNameChange: (name: string) => void;
@@ -52,9 +47,7 @@ const getFileStatus = async (file: File): Promise<UploadFile['status']> => {
   }
   if (head !== PDF_SIGNATURE) return 'NOT_PDF';
   if (file.size > MAX_FILE_SIZE) return 'TOO_LARGE';
-  if (file.name.includes(MOCK_FAIL_KEYWORDS.scanned)) return 'SCANNED';
-  if (file.name.includes(MOCK_FAIL_KEYWORDS.encrypted)) return 'ENCRYPTED';
-  return 'READING';
+  return 'READY';
 };
 
 // 03a 기획서 올리기 · 03b 파일 고른 뒤 · 03c 실패 · 03d 텍스트 붙여넣기
@@ -82,15 +75,6 @@ const UploadForm = ({
   const [isDragging, setIsDragging] = useState(false);
   const [isClearTextOpen, setIsClearTextOpen] = useState(false);
 
-  // TODO: 글자 읽기 API 연결. 지금은 일정 시간 뒤 읽기 완료로 바꿈
-  useEffect(() => {
-    if (file?.status !== 'READING') return;
-    const timer = window.setTimeout(() => {
-      onFileChange({ ...file, status: 'READY', pageCount: MOCK_PAGE_COUNT });
-    }, MOCK_READ_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [file, onFileChange]);
-
   useEffect(() => {
     if (!shouldPickFile) return;
     fileInputRef.current?.click();
@@ -111,9 +95,14 @@ const UploadForm = ({
     });
     const status = await getFileStatus(selected);
     if (selectionId !== selectionRef.current) return;
-    onFileChange({ name: selected.name, size: selected.size, status });
+    onFileChange({
+      name: selected.name,
+      size: selected.size,
+      status,
+      raw: selected,
+    });
     // 프로젝트 이름이 비어 있으면 확장자를 뺀 파일 이름으로 채움
-    if (status === 'READING' && !projectName.trim()) {
+    if (status === 'READY' && !projectName.trim()) {
       onProjectNameChange(selected.name.replace(/\.pdf$/i, ''));
     }
   };
