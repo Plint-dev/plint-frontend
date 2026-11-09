@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router';
 import useToast from '@/components/ui/useToast';
 import { authApi } from '@/features/auth/api';
 import { inviteTokenStorage } from '@/features/auth/session';
-import { toApiError } from '@/lib/apiError';
+import { isApiError, toApiError } from '@/lib/apiError';
 import { refreshAccessToken } from '@/lib/axios';
 import { useAnalysisStore } from '@/store/analysisStore';
 import { useAuthStore } from '@/store/authStore';
@@ -85,8 +85,27 @@ export const useInvite = (token: string) =>
     enabled: Boolean(token),
   });
 
-export const useAcceptInvite = () =>
-  useMutation({ mutationFn: authApi.acceptInvite });
+// 수락한 팀을 고르고, 수락 전 내 정보(/me)는 버림 (예전 정보로 가입 후 선택 · 승인 대기로 보내지 않게)
+// 다음 화면이 /me를 새로 받고, 실패하면 그 화면의 다시 시도로 /me만 다시 부름 (초대 수락은 다시 보내지 않음)
+export const useAcceptInvite = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: authApi.acceptInvite,
+    onSuccess: ({ teamId, memberStatus }) => {
+      if (memberStatus === 'ACTIVE') {
+        useTeamStore.getState().setCurrentTeamId(teamId);
+      }
+      void queryClient.resetQueries({ queryKey: authKeys.me() });
+    },
+    // 이미 멤버여도 홈으로 가므로 내 정보를 새로 받음
+    onError: (error) => {
+      if (isApiError(error, 'TEAM_409_ALREADY_MEMBER')) {
+        void queryClient.resetQueries({ queryKey: authKeys.me() });
+      }
+    },
+  });
+};
 
 export const useRemindInvite = () =>
   useMutation({ mutationFn: authApi.remindInvite });
