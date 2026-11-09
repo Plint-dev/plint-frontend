@@ -2,11 +2,14 @@ import { useNavigate } from 'react-router';
 
 import Button from '@/components/ui/Button';
 import StatusDot from '@/components/ui/StatusDot';
-import { DETECT_TYPE, SEVERITY } from '@/components/issue/issueLabels';
+import {
+  DETECT_TYPE,
+  SEVERITY,
+  toConflictType,
+} from '@/components/issue/issueLabels';
 import { cn } from '@/lib/cn';
 import { daysUntil } from '@/lib/date';
 
-import type { ConflictType } from '@/mocks/review';
 import type { IssueSeverity } from '@/mocks/issue';
 import type { HomeIssueToDecide } from '@/features/team/types';
 
@@ -22,7 +25,8 @@ const getMeta = (
   variant: 'setup' | 'dashboard',
 ) => {
   if (variant === 'setup') {
-    const detectType = DETECT_TYPE[decision.detectType as ConflictType];
+    const conflictType = toConflictType(decision.detectType);
+    const detectType = conflictType && DETECT_TYPE[conflictType];
     const severity = SEVERITY[decision.severity as IssueSeverity];
     return [
       decision.label,

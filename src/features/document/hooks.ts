@@ -101,8 +101,16 @@ export const useStartAnalysis = () => {
         documentKeys.version(versionId),
       );
       const edit =
-        detail && extractResult && toVersionEdit(detail.content, extractResult);
-      if (edit) await documentApi.editVersion(versionId, edit);
+        detail && extractResult && toVersionEdit(detail, extractResult);
+      if (edit) {
+        await documentApi.editVersion(versionId, edit);
+        // 분석 시작이 실패해 다시 누르면 저장된 원문 · 확인 상태 기준으로 다시 계산
+        await queryClient.fetchQuery({
+          queryKey: documentKeys.version(versionId),
+          queryFn: () => documentApi.getVersion(versionId),
+          staleTime: 0,
+        });
+      }
       return documentApi.analyze(versionId, Boolean(extractResult?.force));
     },
     onSuccess: ({ jobId }, { projectId, versionId }) => {
@@ -120,8 +128,10 @@ export const useAiJob = (jobId: number | undefined) =>
     queryKey: documentKeys.aiJob(jobId ?? 0),
     queryFn: () => documentApi.getAiJob(jobId ?? 0),
     enabled: jobId !== undefined,
+    // 끝났거나 불러오기에 실패하면 멈춤 (403 등이 2.5초마다 반복되지 않게)
     refetchInterval: (query) => {
       const status = query.state.data?.status;
+      if (query.state.status === 'error') return false;
       return status === 'DONE' || status === 'FAILED' ? false : AI_JOB_POLL_MS;
     },
   });

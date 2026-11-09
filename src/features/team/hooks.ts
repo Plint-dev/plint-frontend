@@ -39,6 +39,7 @@ export const useHome = (projectId: number | undefined) =>
   });
 
 // 만든 팀을 고르고, 내 정보(팀 · 메뉴)를 새로 받은 뒤에 끝남 (바로 그 팀 화면으로 갈 수 있게)
+// 팀은 이미 만들어졌으니 내 정보를 못 받아도 실패로 보지 않음 (다시 눌러 팀이 두 개 생기지 않게)
 export const useCreateTeam = () => {
   const queryClient = useQueryClient();
 
@@ -46,7 +47,11 @@ export const useCreateTeam = () => {
     mutationFn: teamApi.createTeam,
     onSuccess: async ({ teamId }) => {
       useTeamStore.getState().setCurrentTeamId(teamId);
-      await queryClient.fetchQuery({ ...meQuery, staleTime: 0 });
+      try {
+        await queryClient.fetchQuery({ ...meQuery, staleTime: 0, retry: 2 });
+      } catch {
+        void queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
+      }
     },
   });
 };
