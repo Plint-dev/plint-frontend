@@ -119,6 +119,8 @@ export const useLogout = ({ keepInvite = false } = {}) => {
       useAuthStore.getState().clearAccessToken();
       if (!keepInvite) inviteTokenStorage.clear();
       queryClient.clear();
+      // Google 로그인은 로그인 훅을 거치지 않아서, 다음 계정이 이전 팀으로 열리지 않게 여기서 비움
+      useTeamStore.getState().clearCurrentTeam();
       navigate('/login', { replace: true });
     },
     onError: () =>

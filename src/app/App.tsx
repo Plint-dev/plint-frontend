@@ -7,9 +7,12 @@ import router from '@/app/router';
 import ToastProvider from '@/components/ui/ToastProvider';
 import { setSessionExpiredHandler } from '@/lib/axios';
 import { queryClient } from '@/lib/queryClient';
+import { useTeamStore } from '@/store/teamStore';
 
+// 세션이 끝나면 다음에 다른 계정(Google 포함)으로 로그인할 수 있어 고른 팀도 비움
 setSessionExpiredHandler(() => {
   queryClient.clear();
+  useTeamStore.getState().clearCurrentTeam();
   void router.navigate('/login', { replace: true });
 });
 
