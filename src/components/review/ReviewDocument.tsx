@@ -151,13 +151,19 @@ const ReviewDocument = ({
     });
   };
 
-  const renderSentence = (sentence: ReviewSentence, index: number) => {
+  const renderSentence = (
+    sentence: ReviewSentence,
+    index: number,
+    isContinuous = false,
+  ) => {
     const override = overrides[sentence.id];
     const proposalCount = proposalCounts[sentence.id] ?? 0;
     const isSevere =
       sentence.issueNo !== undefined && severeIssueNos.has(sentence.issueNo);
     const isDimmed =
-      focusField !== null && !sentence.fields.includes(focusField) && !isSevere;
+      !isSevere &&
+      (sentence.isDimmed ??
+        (focusField !== null && !sentence.fields.includes(focusField)));
     const isActive =
       sentence.issueNo !== undefined && sentence.issueNo === activeIssueNo;
     const issueNo = sentence.issueNo;
@@ -165,7 +171,7 @@ const ReviewDocument = ({
 
     return (
       <span key={sentence.id}>
-        {index > 0 && '  '}
+        {index > 0 && !isContinuous && '  '}
         <span className={cn(isDimmed && 'opacity-40')}>
           {issueNo !== undefined && !override && (
             <button
@@ -272,9 +278,9 @@ const ReviewDocument = ({
         }
         if (block.type === 'missing') {
           const isDimmed =
-            focusField !== null &&
-            !block.fields.includes(focusField) &&
-            !severeIssueNos.has(block.issueNo);
+            !severeIssueNos.has(block.issueNo) &&
+            (block.isDimmed ??
+              (focusField !== null && !block.fields.includes(focusField)));
           return (
             <button
               key={key}
@@ -300,7 +306,9 @@ const ReviewDocument = ({
         }
         return (
           <p key={key} className={cn(PARAGRAPH_CLASS, checkClass(blockIndex))}>
-            {block.sentences.map(renderSentence)}
+            {block.sentences.map((sentence, index) =>
+              renderSentence(sentence, index, block.isContinuous),
+            )}
           </p>
         );
       })}

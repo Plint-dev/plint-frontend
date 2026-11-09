@@ -5,11 +5,14 @@ import type {
   AnalyzeResponse,
   ProjectCreateRequest,
   ProjectCreateResponse,
+  ReviewParams,
+  ReviewResponse,
   VersionDetail,
   VersionEditRequest,
   VersionEditResponse,
   VersionFileRequest,
   VersionFileResponse,
+  VersionSummary,
 } from '@/features/document/types';
 
 // file(PDF) 또는 붙여넣은 글 중 하나를 form-data로
@@ -27,9 +30,15 @@ export const documentApi = {
     form.append('name', name);
     return http.post<ProjectCreateResponse>(`/teams/${teamId}/projects`, form);
   },
+  // DOC-03 버전 목록
+  getVersions: (projectId: number) =>
+    http.get<VersionSummary[]>(`/projects/${projectId}/versions`),
   // DOC-04 버전 원문 · 추출 확인 항목
   getVersion: (versionId: number) =>
     http.get<VersionDetail>(`/versions/${versionId}`),
+  // DOC-10 원문 검토 (분석이 끝난 버전만)
+  getReview: (versionId: number, params: ReviewParams) =>
+    http.get<ReviewResponse>(`/versions/${versionId}/review`, { params }),
   // DOC-05 추출 확인 · 원문 수정
   editVersion: (versionId: number, request: VersionEditRequest) =>
     http.patch<VersionEditResponse>(`/versions/${versionId}`, request),

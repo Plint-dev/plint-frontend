@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import AnalysisBanner from '@/components/document/AnalysisBanner';
-import IssueDetail from '@/components/review/IssueDetail';
 import IssueList from '@/components/review/IssueList';
 import NewVersionBanner from '@/components/review/NewVersionBanner';
 import NewVersionMatchForm from '@/components/review/NewVersionMatchForm';
@@ -21,23 +20,20 @@ import SegmentedControl from '@/components/ui/SegmentedControl';
 import StatusDot from '@/components/ui/StatusDot';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
+import { useReview, useVersion, useVersions } from '@/features/document/hooks';
+import { toIssueListItems, toReviewBlocks } from '@/features/document/review';
 import { useCurrentProject } from '@/features/team/hooks';
+import { getErrorMessage } from '@/lib/apiError';
+import { canAddRequirement, canUploadDocument } from '@/lib/permission';
 import {
-  canAddRequirement,
-  canDecideIssue,
-  canUploadDocument,
-} from '@/lib/permission';
-import {
-  MOCK_HAS_DOCUMENT,
   MOCK_NEW_VERSION,
   MOCK_NEW_VERSION_CHECKS,
   MOCK_NEXT_ISSUE_LABEL,
   MOCK_NEXT_REQUIREMENT_LABEL,
   MOCK_REVIEW_DOCUMENT,
-  MOCK_REVIEW_ISSUES,
-  MOCK_REVIEW_VERSIONS,
   REVIEW_FIELD_LABEL,
 } from '@/mocks/review';
+import { useTeamStore } from '@/store/teamStore';
 import { JOB } from '@/types/code';
 
 import type { IssueStatusTab } from '@/components/review/IssueList';
@@ -55,9 +51,9 @@ import type { Job } from '@/types/code';
 
 type FieldFilter = 'ALL' | ReviewField;
 
+// 문제를 고르면 이슈 화면으로 이동하므로 패널은 목록 · 요구사항 추가만
 type PanelView =
   | { kind: 'list' }
-  | { kind: 'detail'; issueNo: number }
   | { kind: 'form'; sentence: ReviewSentence; draft?: RequirementDraft };
 
 // 내 직무의 담당 분야 (관리자가 아니면 '담당' 탭 기본값)
@@ -70,11 +66,17 @@ const JOB_FIELD: Record<Job, ReviewField> = {
 };
 
 // 06a 새 버전 올리기에서 넘어온 경우 · 요구사항(08) · 버전 비교(05)에서 R-번호로 넘어온 경우
+// versionId: 버전 ID 또는 버전 이름(v1.1)
 interface ReviewLocationState {
   isNewVersion?: boolean;
   requirement?: string;
   versionId?: string;
 }
+
+const findSentenceId = (blocks: ReviewBlock[], label: string) =>
+  blocks
+    .flatMap((block) => (block.type === 'paragraph' ? block.sentences : []))
+    .find((sentence) => sentence.requirementLabel === label)?.id ?? null;
 
 // 새 버전 원문: 확인할 문장은 새 문장으로, 확인을 마친 문장은 고른 결과대로 바꿈
 const toNewVersionBlocks = (
@@ -133,7 +135,7 @@ const DocumentIcon = () => (
   </svg>
 );
 
-// 04 원문 검토: 목록 · 상세 (04b·04c·04h·04i), 이전 버전 (04g·04j),
+// 04 원문 검토: 목록 (04b·04c·04h·04i, 문제를 고르면 이슈 화면으로), 이전 버전 (04g·04j),
 // 처음 안내 창 (04a), 문장 골라 요구사항 추가 · 제안 (04d~04f), 기획서 없음 (04k),
 // 새 버전 확인 (06b~06e)
 const DocumentReviewPage = () => {
@@ -141,7 +143,13 @@ const DocumentReviewPage = () => {
   const location = useLocation();
   const { showToast } = useToast();
   const { jobs, isAdmin } = useMember().team;
-  const { project } = useCurrentProject();
+  const { projectsQuery, projects, project } = useCurrentProject();
+  // 방금 만든 프로젝트를 골랐는데 목록이 아직 예전 것이면 새 목록을 기다림 (빈 화면 · 다른 프로젝트가 잠깐 보이지 않게)
+  const currentProjectId = useTeamStore((state) => state.currentProjectId);
+  const isProjectSyncing =
+    projectsQuery.isFetching &&
+    currentProjectId !== null &&
+    !projects.some((item) => item.projectId === currentProjectId);
   const viewer = { jobs, isAdmin };
   const myField = JOB_FIELD[jobs[0]];
   const canAdd = canAddRequirement(viewer);
@@ -151,17 +159,23 @@ const DocumentReviewPage = () => {
   const locationState = location.state as ReviewLocationState | null;
   // TODO: 새 버전 확인 목록(DOC-12) API 연결. 지금은 06a에서 넘어오면 확인을 시작함
   const [isNewVersion] = useState(() => Boolean(locationState?.isNewVersion));
-  // TODO: 원문 API 연결 후 서버가 주는 문장 위치로 교체. 지금은 목업 원문에서 R-번호로 찾음
-  const [focusedSentenceId, setFocusedSentenceId] = useState(() => {
-    const label = locationState?.requirement;
-    if (!label) return null;
-    const sentence = MOCK_REVIEW_DOCUMENT.flatMap((block) =>
-      block.type === 'paragraph' ? block.sentences : [],
-    ).find((item) => item.requirementLabel === label);
-    return sentence?.id ?? null;
-  });
+  // R-번호로 넘어오면 그 요구사항 문장을 강조 (문장을 고르면 강조를 풂)
+  const [focusLabel, setFocusLabel] = useState(
+    () => locationState?.requirement ?? null,
+  );
+  const scrolledLabelRef = useRef<string | null>(null);
   const [matches, setMatches] = useState<Record<string, NewVersionMatch>>({});
   const [activeCheckId, setActiveCheckId] = useState<string | null>(null);
+  const versionsQuery = useVersions(project?.projectId);
+  // 새 버전 확인이 남은 버전은 고를 수 없음
+  const serverVersions: ReviewVersion[] = (versionsQuery.data ?? [])
+    .filter((item) => item.selectable)
+    .map((item) => ({
+      id: String(item.versionId),
+      label: item.version,
+      isLatest: item.latest,
+    }));
+  // TODO: #49 새 버전 확인(DOC-12 · 13) 연결 전까지 06a에서 넘어오면 목업 새 버전을 맨 앞에 둠
   const versions: ReviewVersion[] = isNewVersion
     ? [
         {
@@ -169,28 +183,36 @@ const DocumentReviewPage = () => {
           label: MOCK_NEW_VERSION.toLabel,
           isLatest: true,
         },
-        ...MOCK_REVIEW_VERSIONS.map((item) => ({ ...item, isLatest: false })),
+        ...serverVersions.map((item) => ({ ...item, isLatest: false })),
       ]
-    : MOCK_REVIEW_VERSIONS;
-  // 삭제된 요구사항처럼 앞 버전에서 봐야 하면 그 버전으로 시작
-  const [versionId, setVersionId] = useState(
-    () =>
-      versions.find((item) => item.id === locationState?.versionId)?.id ??
-      versions[0].id,
-  );
-
-  // R-번호로 넘어오면 그 문장으로 스크롤해서 강조 (문제나 문장을 고르면 강조를 풂)
-  useEffect(() => {
-    if (focusedSentenceId) scrollToSentence(focusedSentenceId);
-    // 처음 들어올 때만
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    : serverVersions;
+  // 삭제된 요구사항처럼 앞 버전에서 봐야 하면 그 버전으로 시작 (없으면 최신)
+  const [versionId, setVersionId] = useState<string | null>(null);
+  const version =
+    versions.find((item) => item.id === versionId) ??
+    versions.find(
+      (item) =>
+        item.id === locationState?.versionId ||
+        item.label === locationState?.versionId,
+    ) ??
+    versions[0];
+  const isMockVersion =
+    isNewVersion && version?.id === MOCK_NEW_VERSION.toLabel;
+  const serverVersionId = version && !isMockVersion ? Number(version.id) : null;
+  const detailQuery = useVersion(serverVersionId);
+  const isAnalyzed = detailQuery.data?.status === 'READY';
   // 관리자는 전체로, 그 외는 내 담당 분야로 시작
   const [fieldFilter, setFieldFilter] = useState<FieldFilter>(
     isAdmin ? 'ALL' : myField,
   );
   const [typeFilter, setTypeFilter] = useState<ConflictType | 'ALL'>('ALL');
   const [statusTab, setStatusTab] = useState<IssueStatusTab>('OPEN');
+  const reviewQuery = useReview(
+    serverVersionId,
+    { field: fieldFilter, status: statusTab },
+    isAnalyzed,
+  );
+  const review = isAnalyzed ? reviewQuery.data : undefined;
   const [panelView, setPanelView] = useState<PanelView>({ kind: 'list' });
   const [hoveredIssueNo, setHoveredIssueNo] = useState<number | null>(null);
   const [panelWidth, setPanelWidth] = useState(PANEL_MIN_WIDTH + 40);
@@ -199,22 +221,13 @@ const DocumentReviewPage = () => {
   const [overrides, setOverrides] = useState<Record<string, SentenceOverride>>(
     {},
   );
+  // TODO: 제안 수는 DOC-10에 없음. 이슈 올리기(ISS-02) 연결 때 서버 값으로
   const [proposalCounts, setProposalCounts] = useState<Record<string, number>>(
-    () =>
-      Object.fromEntries(
-        MOCK_REVIEW_DOCUMENT.flatMap((block) =>
-          block.type === 'paragraph'
-            ? block.sentences
-                .filter((sentence) => sentence.proposalCount)
-                .map((sentence) => [sentence.id, sentence.proposalCount ?? 0])
-            : [],
-        ),
-      ),
+    {},
   );
 
-  const version = versions.find((item) => item.id === versionId) ?? versions[0];
-  const isReadOnly = !version.isLatest;
-  const isNewVersionShown = isNewVersion && version.isLatest;
+  const isReadOnly = !version?.isLatest;
+  const isNewVersionShown = isMockVersion;
   const confirmedCheckIds = new Set(Object.keys(matches));
   const pendingChecks = MOCK_NEW_VERSION_CHECKS.filter(
     (check) => !confirmedCheckIds.has(check.sentenceId),
@@ -225,57 +238,40 @@ const DocumentReviewPage = () => {
         (check) => check.sentenceId === activeCheckId,
       )
     : undefined;
+  const projectName = project?.name ?? '';
+  const detail = detailQuery.data;
+  const serverBlocks = useMemo(
+    () => (detail ? toReviewBlocks(projectName, detail.content, review) : []),
+    [projectName, detail, review],
+  );
   const documentBlocks = isNewVersionShown
     ? toNewVersionBlocks(matches)
-    : MOCK_REVIEW_DOCUMENT;
+    : serverBlocks;
 
-  // 문서에 처음 나온 순서 (같은 심각도면 이 순서로 정렬)
-  const documentOrder = useMemo(() => {
-    const order: number[] = [];
-    MOCK_REVIEW_DOCUMENT.forEach((block) => {
-      const nos =
-        block.type === 'paragraph'
-          ? block.sentences.map((sentence) => sentence.issueNo)
-          : block.type === 'missing'
-            ? [block.issueNo]
-            : [];
-      nos.forEach((no) => {
-        if (no !== undefined && !order.includes(no)) order.push(no);
-      });
-    });
-    return order;
-  }, []);
+  // 밑줄(요구사항 번호)은 분석 결과가 와야 생기므로 그때 문장을 찾음
+  const focusedSentenceId =
+    focusLabel && review ? findSentenceId(serverBlocks, focusLabel) : null;
 
+  // 강조할 문장을 처음 찾으면 한 번만 스크롤
+  useEffect(() => {
+    if (!focusedSentenceId || scrolledLabelRef.current === focusLabel) return;
+    scrolledLabelRef.current = focusLabel;
+    scrollToSentence(focusedSentenceId);
+  }, [focusedSentenceId, focusLabel]);
+
+  // 서버가 심각도 높은 순 → 문서 순으로 정렬해 줌. 이슈 유형은 화면에서 거름
+  const issues = toIssueListItems(
+    review?.issues ?? [],
+    statusTab === 'RESOLVED',
+  );
   const severeIssueNos = new Set(
-    MOCK_REVIEW_ISSUES.filter((issue) => issue.isSevere).map(
-      (issue) => issue.no,
-    ),
+    issues.filter((issue) => issue.isSevere).map((issue) => issue.no),
   );
-  const fieldIssues = MOCK_REVIEW_ISSUES.filter(
-    (issue) => fieldFilter === 'ALL' || issue.fields.includes(fieldFilter),
+  const visibleIssues = issues.filter(
+    (issue) => typeFilter === 'ALL' || issue.type === typeFilter,
   );
-  const sortedIssues = [...fieldIssues]
-    .filter((issue) => typeFilter === 'ALL' || issue.type === typeFilter)
-    .sort((a, b) => {
-      if (a.isSevere !== b.isSevere) return a.isSevere ? -1 : 1;
-      const rank = (no: number) =>
-        documentOrder.includes(no) ? documentOrder.indexOf(no) : 99 + no;
-      return rank(a.no) - rank(b.no);
-    });
-  const visibleIssues = sortedIssues.filter((issue) =>
-    statusTab === 'ALL'
-      ? true
-      : statusTab === 'OPEN'
-        ? !issue.isResolved
-        : issue.isResolved,
-  );
-  const openIssues = sortedIssues.filter((issue) => !issue.isResolved);
-  const hiddenCount =
-    fieldFilter === 'ALL'
-      ? 0
-      : MOCK_REVIEW_ISSUES.filter(
-          (issue) => !issue.isResolved && !issue.fields.includes(fieldFilter),
-        ).length;
+  const progress = review?.progress ?? { open: 0, resolved: 0, total: 0 };
+  const hiddenCount = review?.hiddenOtherField ?? 0;
 
   const closeGuide = () => setIsGuideOpen(false);
   const hideGuide = () => {
@@ -287,10 +283,10 @@ const DocumentReviewPage = () => {
     setIsGuideOpen(false);
   };
 
+  // 문제(밑줄 번호 · 목록)를 고르면 이슈 화면으로
   const selectIssue = (issueNo: number) => {
-    setFocusedSentenceId(null);
-    setPanelView({ kind: 'detail', issueNo });
-    setIsPanelCollapsed(false);
+    const issue = issues.find((item) => item.no === issueNo);
+    if (issue) navigate(`/issues/${issue.issueId}`);
   };
 
   // TODO: 요구사항 추가(REQ-04) · 되돌리기(REQ-06) · 이슈 올리기(ISS-02) API 연결
@@ -370,7 +366,33 @@ const DocumentReviewPage = () => {
     });
   };
 
-  if (!MOCK_HAS_DOCUMENT) {
+  if (
+    projectsQuery.isPending ||
+    isProjectSyncing ||
+    (versionsQuery.isPending && project)
+  ) {
+    return null;
+  }
+  const listError = projectsQuery.error ?? versionsQuery.error;
+  if (listError) {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
+        <p className="text-sm text-fg-sub">{getErrorMessage(listError)}</p>
+        <Button
+          variant="outline"
+          onClick={() =>
+            void (projectsQuery.isError
+              ? projectsQuery.refetch()
+              : versionsQuery.refetch())
+          }
+        >
+          다시 시도
+        </Button>
+      </div>
+    );
+  }
+  // 04k 기획서 없음 (프로젝트가 없거나 버전이 없음)
+  if (!version) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-2 text-center leading-normal">
         <DocumentIcon />
@@ -391,15 +413,7 @@ const DocumentReviewPage = () => {
     );
   }
 
-  const activeIssueNo =
-    panelView.kind === 'detail' ? panelView.issueNo : hoveredIssueNo;
-  const detailIssue =
-    panelView.kind === 'detail'
-      ? MOCK_REVIEW_ISSUES.find((issue) => issue.no === panelView.issueNo)
-      : undefined;
-  const detailIndex = detailIssue
-    ? openIssues.findIndex((issue) => issue.no === detailIssue.no) + 1
-    : 0;
+  const activeIssueNo = hoveredIssueNo;
   const fieldOptions: { value: FieldFilter; label: string }[] = isAdmin
     ? [
         { value: 'ALL', label: '전체' },
@@ -436,7 +450,7 @@ const DocumentReviewPage = () => {
             {versions.map((item) => (
               <DropdownItem
                 key={item.id}
-                isSelected={item.id === versionId}
+                isSelected={item.id === version.id}
                 onClick={() => {
                   setVersionId(item.id);
                   // 이전 버전으로 바꾸면 쓰던 요구사항 패널은 닫음
@@ -519,6 +533,30 @@ const DocumentReviewPage = () => {
           </Dropdown>
         </div>
 
+        {serverVersionId !== null && detailQuery.isPending && (
+          <p role="status" className="py-20 text-center text-sm text-fg-sub">
+            원문을 불러오는 중이에요…
+          </p>
+        )}
+        {serverVersionId !== null && detailQuery.isError && (
+          <div className="flex flex-col items-center gap-3 py-20 text-center">
+            <p className="text-sm text-fg-sub">
+              {getErrorMessage(detailQuery.error)}
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => void detailQuery.refetch()}
+            >
+              다시 시도
+            </Button>
+          </div>
+        )}
+        {reviewQuery.isError && (
+          <p role="alert" className="text-[13px] text-danger">
+            확인할 문제를 불러오지 못했어요.{' '}
+            {getErrorMessage(reviewQuery.error)}
+          </p>
+        )}
         <ReviewDocument
           blocks={documentBlocks}
           focusField={fieldFilter === 'ALL' ? null : fieldFilter}
@@ -540,7 +578,7 @@ const DocumentReviewPage = () => {
           onIssueHover={setHoveredIssueNo}
           onIssueSelect={selectIssue}
           onSentenceSelect={(sentence) => {
-            setFocusedSentenceId(null);
+            setFocusLabel(null);
             setPanelView({ kind: 'form', sentence });
             setIsPanelCollapsed(false);
           }}
@@ -580,7 +618,7 @@ const DocumentReviewPage = () => {
         collapsedLabel={
           isCheckingNewVersion
             ? `새 버전 확인 ${pendingChecks.length}개`
-            : `확인할 문제 ${openIssues.length}개`
+            : `확인할 문제 ${progress.open}개`
         }
         onWidthChange={setPanelWidth}
         onCollapsedChange={setIsPanelCollapsed}
@@ -639,63 +677,53 @@ const DocumentReviewPage = () => {
           />
         ) : (
           <div className="flex flex-col gap-3.5">
-            {/* 상세에서는 '← 목록'이 맨 위라 분야 줄을 빼 */}
-            {!detailIssue && (
-              <>
-                <div className="flex items-center leading-snug">
-                  <p className="flex-1 text-xs text-fg-muted">
-                    {isAdmin ? '분야' : '담당'} ·{' '}
-                    <span className="font-medium text-fg">{fieldLabel}</span>
-                  </p>
-                  <button
-                    type="button"
-                    aria-label={`${pageTitle} 화면 보는 법`}
-                    onClick={() => setIsGuideOpen(true)}
-                    className="flex size-[22px] cursor-pointer items-center justify-center rounded-full border-[1.2px] border-border-strong text-xs font-semibold text-fg-sub"
-                  >
-                    i
-                  </button>
-                </div>
-              </>
-            )}
-            {detailIssue ? (
-              <IssueDetail
-                issue={detailIssue}
-                position={{ index: detailIndex, total: openIssues.length }}
-                isAdminView={isAdmin}
-                canDecide={canDecideIssue(viewer, {
-                  hasRequirement: detailIssue.requirements.length > 0,
-                })}
-                isReadOnly={isReadOnly}
-                onBack={() => setPanelView({ kind: 'list' })}
-                onQuoteSelect={scrollToSentence}
+            <div className="flex items-center leading-snug">
+              <p className="flex-1 text-xs text-fg-muted">
+                {isAdmin ? '분야' : '담당'} ·{' '}
+                <span className="font-medium text-fg">{fieldLabel}</span>
+              </p>
+              <button
+                type="button"
+                aria-label={`${pageTitle} 화면 보는 법`}
+                onClick={() => setIsGuideOpen(true)}
+                className="flex size-[22px] cursor-pointer items-center justify-center rounded-full border-[1.2px] border-border-strong text-xs font-semibold text-fg-sub"
+              >
+                i
+              </button>
+            </div>
+            <div className="flex items-center leading-normal">
+              <h2 className="flex-1 text-[15px] font-semibold">
+                확인할 문제 {progress.open}개
+              </h2>
+              <button
+                type="button"
+                onClick={() => setIsPanelCollapsed(true)}
+                className="flex h-11 cursor-pointer items-center px-2 text-[13px] font-medium text-fg-sub"
+              >
+                접기 <span className="ml-0.5 text-lg">›</span>
+              </button>
+            </div>
+            {isAnalyzed ? (
+              <IssueList
+                progress={progress}
+                visibleIssues={visibleIssues}
+                statusTab={statusTab}
+                activeIssueNo={activeIssueNo}
+                hiddenCount={hiddenCount}
+                onStatusTabChange={setStatusTab}
+                onIssueHover={setHoveredIssueNo}
+                onIssueSelect={selectIssue}
+                onShowAll={() => setFieldFilter('ALL')}
               />
             ) : (
-              <>
-                <div className="flex items-center leading-normal">
-                  <h2 className="flex-1 text-[15px] font-semibold">
-                    확인할 문제 {openIssues.length}개
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => setIsPanelCollapsed(true)}
-                    className="flex h-11 cursor-pointer items-center px-2 text-[13px] font-medium text-fg-sub"
-                  >
-                    접기 <span className="ml-0.5 text-lg">›</span>
-                  </button>
-                </div>
-                <IssueList
-                  issues={fieldIssues}
-                  visibleIssues={visibleIssues}
-                  statusTab={statusTab}
-                  activeIssueNo={activeIssueNo}
-                  hiddenCount={hiddenCount}
-                  onStatusTabChange={setStatusTab}
-                  onIssueHover={setHoveredIssueNo}
-                  onIssueSelect={selectIssue}
-                  onShowAll={() => setFieldFilter('ALL')}
-                />
-              </>
+              <div className="flex flex-col items-center gap-1.5 rounded-xl bg-subtle px-5 py-8 text-center leading-normal">
+                <p className="text-sm font-medium">
+                  AI 분석이 끝나면 확인할 문제를 보여 드려요
+                </p>
+                <p className="text-xs text-fg-sub">
+                  분석 중에도 원문은 읽을 수 있어요.
+                </p>
+              </div>
             )}
           </div>
         )}
