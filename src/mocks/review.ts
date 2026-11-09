@@ -34,14 +34,23 @@ export interface ReviewSentence {
   isChanged?: boolean;
   proposalCount?: number;
   fields: ReviewField[];
+  // 서버가 정한 흐림 (분야 필터). 없으면 fields로 판단
+  isDimmed?: boolean;
 }
 
 export type ReviewBlock =
   | { type: 'title'; text: string }
   | { type: 'heading'; text: string }
-  | { type: 'paragraph'; sentences: ReviewSentence[] }
+  // isContinuous: 한 문단을 밑줄 조각으로 나눈 것이라 조각 사이를 띄우지 않음 (서버 원문)
+  | { type: 'paragraph'; sentences: ReviewSentence[]; isContinuous?: boolean }
   // 빠진 내용: 원문에 없는 문장을 문제 번호와 함께 상자로 표시
-  | { type: 'missing'; issueNo: number; text: string; fields: ReviewField[] };
+  | {
+      type: 'missing';
+      issueNo: number;
+      text: string;
+      fields: ReviewField[];
+      isDimmed?: boolean;
+    };
 
 export interface ReviewOpinion {
   name: string;

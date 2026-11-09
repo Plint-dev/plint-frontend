@@ -7,11 +7,23 @@ import type { ReviewIssue } from '@/mocks/review';
 
 export type IssueStatusTab = 'OPEN' | 'RESOLVED' | 'ALL';
 
+export type IssueListItem = Pick<
+  ReviewIssue,
+  | 'no'
+  | 'issueId'
+  | 'type'
+  | 'title'
+  | 'summary'
+  | 'section'
+  | 'isSevere'
+  | 'isResolved'
+>;
+
 interface IssueListProps {
-  // 고른 분야 기준 전체 문제 (진행 바 · 탭 숫자)
-  issues: ReviewIssue[];
+  // 고른 분야 기준 문제 수 (진행 바 · 탭 숫자)
+  progress: { open: number; resolved: number; total: number };
   // 탭 · 이슈 유형까지 거른 목록
-  visibleIssues: ReviewIssue[];
+  visibleIssues: IssueListItem[];
   statusTab: IssueStatusTab;
   activeIssueNo: number | null;
   hiddenCount: number;
@@ -23,7 +35,7 @@ interface IssueListProps {
 
 // 04b 오른쪽 패널: 확인할 문제 목록 (심각도 높은 순 → 문서 순)
 const IssueList = ({
-  issues,
+  progress,
   visibleIssues,
   statusTab,
   activeIssueNo,
@@ -33,10 +45,8 @@ const IssueList = ({
   onIssueSelect,
   onShowAll,
 }: IssueListProps) => {
-  const resolvedCount = issues.filter((issue) => issue.isResolved).length;
-  const openCount = issues.length - resolvedCount;
-  const percent =
-    issues.length === 0 ? 0 : Math.round((resolvedCount / issues.length) * 100);
+  const { open: openCount, resolved: resolvedCount, total } = progress;
+  const percent = total === 0 ? 0 : Math.round((resolvedCount / total) * 100);
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -55,7 +65,7 @@ const IssueList = ({
           />
         </div>
         <p className="text-xs leading-normal text-fg-sub">
-          {issues.length}개 중 {resolvedCount}개 해결
+          {total}개 중 {resolvedCount}개 해결
         </p>
       </div>
 
@@ -67,7 +77,7 @@ const IssueList = ({
         options={[
           { value: 'OPEN', label: `미해결 ${openCount}` },
           { value: 'RESOLVED', label: `해결 ${resolvedCount}` },
-          { value: 'ALL', label: `전체 ${issues.length}` },
+          { value: 'ALL', label: `전체 ${total}` },
         ]}
       />
 
