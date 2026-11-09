@@ -1,16 +1,38 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
 import useToast from '@/components/ui/useToast';
 import { authApi } from '@/features/auth/api';
 import { inviteTokenStorage } from '@/features/auth/session';
-import { toApiError } from '@/lib/apiError';
+import { isApiError, toApiError } from '@/lib/apiError';
 import { refreshAccessToken } from '@/lib/axios';
 import { useAuthStore } from '@/store/authStore';
+import { useTeamStore } from '@/store/teamStore';
+
+import type { QueryClient } from '@tanstack/react-query';
 
 export const authKeys = {
   all: ['auth'] as const,
   invite: (token: string) => [...authKeys.all, 'invite', token] as const,
+  me: () => [...authKeys.all, 'me'] as const,
+};
+
+// AUTH-09 내 정보. 직무 · 관리자 · 대표가 바뀌면 이 키를 invalidate해서 메뉴를 다시 계산 (#37 멤버 관리)
+// 다른 사람이 내 역할을 바꾼 경우도 있어서 창으로 돌아오면 다시 불러옴
+export const meQuery = queryOptions({
+  queryKey: authKeys.me(),
+  queryFn: authApi.getMe,
+  refetchOnWindowFocus: true,
+});
+
+export const useMe = () => {
+  const isLoggedIn = useAuthStore((state) => Boolean(state.accessToken));
+  return useQuery({ ...meQuery, enabled: isLoggedIn });
 };
 
 export const useSignup = () => useMutation({ mutationFn: authApi.signup });
@@ -18,19 +40,38 @@ export const useSignup = () => useMutation({ mutationFn: authApi.signup });
 export const useSendEmailCode = () =>
   useMutation({ mutationFn: authApi.sendEmailCode });
 
-export const useVerifyEmail = () =>
-  useMutation({
-    mutationFn: authApi.verifyEmail,
-    onSuccess: ({ accessToken, user }) =>
-      useAuthStore.getState().setSession(accessToken, user),
-  });
+// 로그인 · 메일 인증으로 세션을 바꿀 때 이전 계정의 서버 데이터(내 정보 · 메뉴 등)와 고른 팀을 지움
+// 로그아웃 없이 다른 계정으로 로그인해도 새 계정의 /me로 판단하게
+const resetAccountState = (queryClient: QueryClient) => {
+  queryClient.removeQueries();
+  useTeamStore.getState().clearCurrentTeam();
+};
 
-export const useLogin = () =>
-  useMutation({
-    mutationFn: authApi.login,
-    onSuccess: ({ accessToken, user }) =>
-      useAuthStore.getState().setSession(accessToken, user),
+export const useVerifyEmail = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: authApi.verifyEmail,
+    onSuccess: ({ accessToken, user }) => {
+      resetAccountState(queryClient);
+      useAuthStore.getState().setSession(accessToken, user);
+    },
   });
+};
+
+// 로그인 응답의 teamId(서버가 고른 팀)로 상단 바 팀을 맞춤
+export const useLogin = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: authApi.login,
+    onSuccess: ({ accessToken, user, teamId }) => {
+      resetAccountState(queryClient);
+      useAuthStore.getState().setSession(accessToken, user);
+      if (teamId !== null) useTeamStore.getState().setCurrentTeamId(teamId);
+    },
+  });
+};
 
 export const useGoogleAuthorize = () =>
   useMutation({ mutationFn: authApi.googleAuthorize });
@@ -42,8 +83,27 @@ export const useInvite = (token: string) =>
     enabled: Boolean(token),
   });
 
-export const useAcceptInvite = () =>
-  useMutation({ mutationFn: authApi.acceptInvite });
+// 수락한 팀을 고르고, 수락 전 내 정보(/me)는 버림 (예전 정보로 가입 후 선택 · 승인 대기로 보내지 않게)
+// 다음 화면이 /me를 새로 받고, 실패하면 그 화면의 다시 시도로 /me만 다시 부름 (초대 수락은 다시 보내지 않음)
+export const useAcceptInvite = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: authApi.acceptInvite,
+    onSuccess: ({ teamId, memberStatus }) => {
+      if (memberStatus === 'ACTIVE') {
+        useTeamStore.getState().setCurrentTeamId(teamId);
+      }
+      void queryClient.resetQueries({ queryKey: authKeys.me() });
+    },
+    // 이미 멤버여도 홈으로 가므로 내 정보를 새로 받음
+    onError: (error) => {
+      if (isApiError(error, 'TEAM_409_ALREADY_MEMBER')) {
+        void queryClient.resetQueries({ queryKey: authKeys.me() });
+      }
+    },
+  });
+};
 
 export const useRemindInvite = () =>
   useMutation({ mutationFn: authApi.remindInvite });
@@ -78,6 +138,8 @@ export const useLogout = ({ keepInvite = false } = {}) => {
       useAuthStore.getState().clearAccessToken();
       if (!keepInvite) inviteTokenStorage.clear();
       queryClient.clear();
+      // Google 로그인은 로그인 훅을 거치지 않아서, 다음 계정이 이전 팀으로 열리지 않게 여기서 비움
+      useTeamStore.getState().clearCurrentTeam();
       navigate('/login', { replace: true });
     },
     onError: () =>

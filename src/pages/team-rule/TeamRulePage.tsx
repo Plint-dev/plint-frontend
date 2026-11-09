@@ -6,8 +6,8 @@ import { TEAM_RULE_CATEGORY_LABEL } from '@/components/team-rule/teamRuleLabels'
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useToast from '@/components/ui/useToast';
+import { useMember } from '@/features/auth/member';
 import { canManageTeamRules } from '@/lib/permission';
-import { MOCK_LAYOUT } from '@/mocks/layout';
 import { MOCK_RECHECK_MS, MOCK_TEAM_RULES } from '@/mocks/teamRule';
 
 import type { TeamRuleDraft } from '@/components/team-rule/TeamRuleFormModal';
@@ -72,8 +72,7 @@ const RuleChanges = ({ rule, draft }: PendingEdit) => (
 // 14a 팀 규칙 · 14b 관리 열림 · 14c 추가 · 14d 수정 확인 · 14e 삭제 확인 · 14f 보기 전용
 const TeamRulePage = () => {
   const { showToast } = useToast();
-  // TODO: authStore 연결 후 로그인 사용자 값으로 교체
-  const canManage = canManageTeamRules(MOCK_LAYOUT);
+  const canManage = canManageTeamRules(useMember().team);
 
   // TODO: 팀 규칙 API 연결 (추가 · 수정 · 삭제 · 사용 켜고 끄기)
   const [rules, setRules] = useState(() => [...MOCK_TEAM_RULES]);

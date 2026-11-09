@@ -4,24 +4,31 @@ import { Outlet } from 'react-router';
 import Header from '@/components/layout/Header';
 import Sidebar from '@/components/layout/Sidebar';
 import { useLogout } from '@/features/auth/hooks';
+import { useMember } from '@/features/auth/member';
 import { MOCK_LAYOUT } from '@/mocks/layout';
 import {
   MOCK_NOTIFICATIONS,
   MOCK_NOTIFICATION_NOW,
 } from '@/mocks/notification';
+import { useTeamStore } from '@/store/teamStore';
 import { JOB_LABEL } from '@/types/code';
 
 // 로그인 후 화면 공통 틀. 라우터에서 하위 화면을 Outlet으로 받음
 const PageLayout = () => {
-  const { userName, jobs, isOwner, teams, projects } = MOCK_LAYOUT;
+  const { me, activeTeams, team } = useMember();
+  const setCurrentTeamId = useTeamStore((state) => state.setCurrentTeamId);
+  const { projects } = MOCK_LAYOUT;
   const logout = useLogout();
   // TODO: 알림 API 연결 (#55). 읽음 처리는 NOTI-02 (ids를 비우면 전부)
   const [notifications, setNotifications] = useState(() => [
     ...MOCK_NOTIFICATIONS,
   ]);
-  const [currentTeamId, setCurrentTeamId] = useState(teams[0].id);
+  const teams = activeTeams.map(({ teamId, teamName }) => ({
+    id: teamId,
+    name: teamName,
+  }));
   const teamProjects = projects.filter(
-    (project) => project.teamId === currentTeamId,
+    (project) => project.teamId === team.teamId,
   );
   const [currentProjectId, setCurrentProjectId] = useState<number | undefined>(
     teamProjects[0]?.id,
@@ -38,9 +45,10 @@ const PageLayout = () => {
   return (
     <div className="flex min-h-screen">
       <Sidebar
-        userName={userName}
-        jobs={jobs}
-        isOwner={isOwner}
+        userName={me.name}
+        jobs={team.jobs}
+        menus={team.menus}
+        isOwner={team.isOwner}
         badges={{
           issue: { label: '3', tone: 'conflict' },
           task: { label: '갱신', tone: 'warning' },
@@ -49,7 +57,7 @@ const PageLayout = () => {
       <div className="flex min-w-0 flex-1 flex-col bg-surface">
         <Header
           teams={teams}
-          currentTeamId={currentTeamId}
+          currentTeamId={team.teamId}
           projects={teamProjects}
           currentProjectId={currentProjectId}
           notifications={notifications}
@@ -66,8 +74,8 @@ const PageLayout = () => {
               prev.map((item) => ({ ...item, read: true })),
             )
           }
-          userName={userName}
-          userJobLabel={jobs.map((job) => JOB_LABEL[job]).join(' · ')}
+          userName={me.name}
+          userJobLabel={team.jobs.map((job) => JOB_LABEL[job]).join(' · ')}
           onTeamSelect={handleTeamSelect}
           onProjectSelect={setCurrentProjectId}
           onLogout={() => logout.mutate()}

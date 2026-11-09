@@ -1,20 +1,5 @@
-import { JOB } from '@/types/code';
-
-import type { Job } from '@/types/code';
-
-// TODO: 로그인 · 팀 API 연결 후 authStore 값으로 교체
-// 직무별 메뉴는 jobs · isOwner, 홈(02c 관리자 · 02d 관리자 아닌 멤버)은 isAdmin을 바꿔서 확인
+// TODO: #41 API 연결 (TEAM-19 프로젝트 목록). 팀 id는 실제 팀과 달라 지금은 프로젝트가 비어 보임
 export const MOCK_LAYOUT = {
-  userName: '한서윤',
-  jobs: [JOB.PLANNER] as Job[],
-  isOwner: true,
-  isAdmin: true,
-  teams: [
-    { id: 1, name: '그로서리랩' },
-    { id: 2, name: '모먼트 스튜디오' },
-    { id: 3, name: '오픈캠퍼스' },
-  ],
-  // 오픈캠퍼스는 프로젝트가 없는 팀
   projects: [
     { id: 11, teamId: 1, name: '쇼핑몰 리뉴얼' },
     { id: 12, teamId: 1, name: '멤버십 개편' },

@@ -9,11 +9,11 @@ import Button from '@/components/ui/Button';
 import Dropdown from '@/components/ui/Dropdown';
 import DropdownItem from '@/components/ui/DropdownItem';
 import Pagination from '@/components/ui/Pagination';
+import { useMember } from '@/features/auth/member';
 import {
   canAddRequirement,
   canChangeRequirementPriority,
 } from '@/lib/permission';
-import { MOCK_LAYOUT } from '@/mocks/layout';
 import { MOCK_REQUIREMENTS, MOCK_SECTIONS } from '@/mocks/requirement';
 import { REVIEW_FIELD_LABEL } from '@/mocks/review';
 
@@ -84,8 +84,7 @@ const sortRequirements = (requirements: Requirement[], sort: SortKey) =>
 // 검색 결과 없음 (08e). 기획 직무 전용 (메뉴에서 나뉨)
 const RequirementListPage = () => {
   const navigate = useNavigate();
-  // TODO: authStore 연결 후 로그인 사용자 값으로 교체
-  const { jobs, isAdmin } = MOCK_LAYOUT;
+  const { jobs, isAdmin } = useMember().team;
   const viewer = { jobs, isAdmin };
 
   const [requirements, setRequirements] = useState(MOCK_REQUIREMENTS);

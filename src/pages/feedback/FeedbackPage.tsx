@@ -14,6 +14,7 @@ import {
 import IssueCreateModal from '@/components/issue/IssueCreateModal';
 import Button from '@/components/ui/Button';
 import useToast from '@/components/ui/useToast';
+import { useMember } from '@/features/auth/member';
 import { canManageFeedback } from '@/lib/permission';
 import {
   MOCK_FEEDBACKS,
@@ -23,7 +24,6 @@ import {
   MOCK_FEEDBACK_TOPICS,
 } from '@/mocks/feedback';
 import { MOCK_ISSUES, MOCK_ME, addMockIssue } from '@/mocks/issue';
-import { MOCK_LAYOUT } from '@/mocks/layout';
 
 import type { IssueDraft } from '@/components/issue/IssueCreateModal';
 import type {
@@ -37,9 +37,9 @@ import type { IssueListItem } from '@/mocks/issue';
 const FeedbackPage = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  // TODO: authStore 연결 후 로그인 사용자 값으로 교체
-  const canManage = canManageFeedback(MOCK_LAYOUT);
-  const { isAdmin } = MOCK_LAYOUT;
+  const { team } = useMember();
+  const canManage = canManageFeedback(team);
+  const { isAdmin } = team;
 
   // TODO: 피드백 API 연결. 지금은 받은 목록을 화면에서 거름
   const feedbacks = MOCK_FEEDBACKS;

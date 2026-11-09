@@ -1,5 +1,7 @@
 import { createBrowserRouter } from 'react-router';
 
+import RequireMember from '@/app/RequireMember';
+import RequireMenu from '@/app/RequireMenu';
 import PageLayout from '@/components/layout/PageLayout';
 import AuthCallbackPage from '@/pages/auth/AuthCallbackPage';
 import EmailVerifyPage from '@/pages/auth/EmailVerifyPage';
@@ -38,6 +40,8 @@ import TaskDetailPage from '@/pages/task/TaskDetailPage';
 import TaskListPage from '@/pages/task/TaskListPage';
 import TaskUpdatePage from '@/pages/task/TaskUpdatePage';
 import TeamRulePage from '@/pages/team-rule/TeamRulePage';
+import { canUploadDocument } from '@/lib/permission';
+import { MENU } from '@/types/code';
 
 // 화면 번호는 Figma '와이어프레임_세부 화면' 기준
 const router = createBrowserRouter([
@@ -53,48 +57,105 @@ const router = createBrowserRouter([
   // 16 가입 후 선택
   { path: '/onboarding', element: <OnboardingPage /> },
 
-  // 로그인 후 화면: 사이드바 + 상단 바
+  // 로그인 후 화면: 사이드바 + 상단 바. 승인된 팀이 있어야 들어옴
+  // 메뉴 화면은 내 메뉴(GET /me)에 있어야 들어옴
   {
-    element: <PageLayout />,
+    element: <RequireMember />,
     children: [
-      // 02 홈 · 19 합류 첫 화면
-      { path: '/', element: <HomePage /> },
-      { path: '/welcome', element: <WelcomePage /> },
-
-      // 03 ~ 07 기획서
-      { path: '/documents/upload', element: <DocumentUploadPage /> },
-      { path: '/documents/review', element: <DocumentReviewPage /> },
-      { path: '/documents/compare', element: <DocumentComparePage /> },
-      { path: '/documents/new-version', element: <DocumentNewVersionPage /> },
-
-      // 08 요구사항
-      { path: '/requirements', element: <RequirementListPage /> },
-
-      // 09 이슈 · 결정
-      { path: '/issues', element: <IssueListPage /> },
-      { path: '/issues/:issueId', element: <IssueDetailPage /> },
-
-      // 10 · 11 태스크 (10j ~ 10l 갱신안)
-      { path: '/tasks', element: <TaskListPage /> },
-      { path: '/tasks/updates', element: <TaskUpdatePage /> },
-      { path: '/tasks/:taskId', element: <TaskDetailPage /> },
-
-      // 12 일정 · 13 사용자 피드백 · 14 팀 규칙
-      { path: '/schedule', element: <SchedulePage /> },
-      { path: '/feedback', element: <FeedbackPage /> },
-      { path: '/feedback/upload', element: <FeedbackUploadPage /> },
-      { path: '/team-rules', element: <TeamRulePage /> },
-
-      // 15 멤버 · 역할 · 팀 설정
-      { path: '/members', element: <MemberPage /> },
-      { path: '/settings', element: <TeamSettingPage /> },
-
-      // 17 팀원 모집
-      { path: '/recruit', element: <RecruitPage /> },
-      { path: '/recruit/new', element: <RecruitPostPage /> },
       {
-        path: '/recruit/interview/:applicantId',
-        element: <InterviewSlotPage />,
+        element: <PageLayout />,
+        children: [
+          // 02 홈 · 19 합류 첫 화면
+          { path: '/', element: <HomePage /> },
+          { path: '/welcome', element: <WelcomePage /> },
+
+          // 03 ~ 07 기획서
+          {
+            element: <RequireMenu menu={MENU.DOCUMENT} />,
+            children: [
+              { path: '/documents/review', element: <DocumentReviewPage /> },
+              { path: '/documents/compare', element: <DocumentComparePage /> },
+              // 기획서 올리기 · 새 버전 올리기는 관리자 + 기획
+              {
+                element: <RequireMenu allow={canUploadDocument} />,
+                children: [
+                  {
+                    path: '/documents/upload',
+                    element: <DocumentUploadPage />,
+                  },
+                  {
+                    path: '/documents/new-version',
+                    element: <DocumentNewVersionPage />,
+                  },
+                ],
+              },
+            ],
+          },
+
+          // 08 요구사항
+          {
+            element: <RequireMenu menu={MENU.REQUIREMENT} />,
+            children: [
+              { path: '/requirements', element: <RequirementListPage /> },
+            ],
+          },
+
+          // 09 이슈 · 결정
+          {
+            element: <RequireMenu menu={MENU.ISSUE} />,
+            children: [
+              { path: '/issues', element: <IssueListPage /> },
+              { path: '/issues/:issueId', element: <IssueDetailPage /> },
+            ],
+          },
+
+          // 10 · 11 태스크 (10j ~ 10l 갱신안)
+          {
+            element: <RequireMenu menu={MENU.TASK} />,
+            children: [
+              { path: '/tasks', element: <TaskListPage /> },
+              { path: '/tasks/updates', element: <TaskUpdatePage /> },
+              { path: '/tasks/:taskId', element: <TaskDetailPage /> },
+            ],
+          },
+
+          // 12 일정 · 13 사용자 피드백 · 14 팀 규칙
+          {
+            element: <RequireMenu menu={MENU.SCHEDULE} />,
+            children: [{ path: '/schedule', element: <SchedulePage /> }],
+          },
+          {
+            element: <RequireMenu menu={MENU.FEEDBACK} />,
+            children: [
+              { path: '/feedback', element: <FeedbackPage /> },
+              { path: '/feedback/upload', element: <FeedbackUploadPage /> },
+            ],
+          },
+          {
+            element: <RequireMenu menu={MENU.TEAM_RULE} />,
+            children: [{ path: '/team-rules', element: <TeamRulePage /> }],
+          },
+
+          // 15 멤버 · 역할 · 팀 설정
+          {
+            element: <RequireMenu menu={MENU.MEMBER} />,
+            children: [{ path: '/members', element: <MemberPage /> }],
+          },
+
+          // 15 팀 설정 · 17 팀원 모집 (대표 관리자만)
+          {
+            element: <RequireMenu isOwnerOnly />,
+            children: [
+              { path: '/settings', element: <TeamSettingPage /> },
+              { path: '/recruit', element: <RecruitPage /> },
+              { path: '/recruit/new', element: <RecruitPostPage /> },
+              {
+                path: '/recruit/interview/:applicantId',
+                element: <InterviewSlotPage />,
+              },
+            ],
+          },
+        ],
       },
     ],
   },

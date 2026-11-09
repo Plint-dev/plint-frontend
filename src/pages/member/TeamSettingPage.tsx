@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router';
 
 import Button from '@/components/ui/Button';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import Select from '@/components/ui/Select';
 import Switch from '@/components/ui/Switch';
 import useToast from '@/components/ui/useToast';
-import { MOCK_LAYOUT } from '@/mocks/layout';
 import { MAX_DIGEST_TIMES, MOCK_TEAM_NOTIFY } from '@/mocks/teamSetting';
 
 import type { NotifyMode, TeamNotifySettings } from '@/mocks/teamSetting';
@@ -58,9 +56,6 @@ const TeamSettingPage = () => {
   );
   const [timeError, setTimeError] = useState<string>();
   const [isSaving, setIsSaving] = useState(false);
-
-  // TODO: authStore 연결 후 로그인 사용자 값으로 교체. 사이드바에서도 대표 관리자만 보임
-  if (!MOCK_LAYOUT.isOwner) return <Navigate to="/" replace />;
 
   const usesDigest = settings.groups.some((group) =>
     group.items.some((item) => item.mode === 'DIGEST'),

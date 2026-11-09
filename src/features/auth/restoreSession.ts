@@ -1,6 +1,7 @@
-import { authApi } from '@/features/auth/api';
+import { meQuery } from '@/features/auth/hooks';
 import { toApiError } from '@/lib/apiError';
 import { refreshAccessToken } from '@/lib/axios';
+import { queryClient } from '@/lib/queryClient';
 import { useAuthStore } from '@/store/authStore';
 
 const RETRY_DELAY_MS = 1000;
@@ -16,10 +17,11 @@ const refreshWithRetry = async () => {
   }
 };
 
-// 내 정보(AUTH-09)를 못 받아도 로그인은 유지 (이메일 표시만 비어 있음)
+// 내 정보(AUTH-09)를 받아 캐시에 넣음 (사이드바 · 라우트 가드가 같은 캐시를 씀)
+// 못 받아도 로그인은 유지하고, 가드 화면에서 다시 불러옴
 export const loadMe = () =>
-  authApi
-    .getMe()
+  queryClient
+    .fetchQuery(meQuery)
     .then(({ id, name, email }) =>
       useAuthStore.getState().setUser({ id, name, email }),
     )

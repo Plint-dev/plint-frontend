@@ -41,3 +41,18 @@ export const NEXT_STEP = {
 } as const;
 
 export type NextStep = (typeof NEXT_STEP)[keyof typeof NEXT_STEP];
+
+// 사이드바 메뉴 (백엔드 Menu). GET /me가 직무로 계산해서 내려줌
+export const MENU = {
+  HOME: 'HOME',
+  DOCUMENT: 'DOCUMENT',
+  REQUIREMENT: 'REQUIREMENT',
+  ISSUE: 'ISSUE',
+  TASK: 'TASK',
+  SCHEDULE: 'SCHEDULE',
+  FEEDBACK: 'FEEDBACK',
+  TEAM_RULE: 'TEAM_RULE',
+  MEMBER: 'MEMBER',
+} as const;
+
+export type Menu = (typeof MENU)[keyof typeof MENU];

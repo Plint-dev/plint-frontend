@@ -19,12 +19,12 @@ import DropdownItem from '@/components/ui/DropdownItem';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import StatusDot from '@/components/ui/StatusDot';
 import useToast from '@/components/ui/useToast';
+import { useMember } from '@/features/auth/member';
 import {
   canAddRequirement,
   canDecideIssue,
   canUploadDocument,
 } from '@/lib/permission';
-import { MOCK_LAYOUT } from '@/mocks/layout';
 import {
   MOCK_HAS_DOCUMENT,
   MOCK_NEW_VERSION,
@@ -138,8 +138,7 @@ const DocumentReviewPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { showToast } = useToast();
-  // TODO: authStore 연결 후 로그인 사용자 값으로 교체
-  const { jobs, isAdmin } = MOCK_LAYOUT;
+  const { jobs, isAdmin } = useMember().team;
   const viewer = { jobs, isAdmin };
   const myField = JOB_FIELD[jobs[0]];
   const canAdd = canAddRequirement(viewer);

@@ -10,7 +10,7 @@ import { canSeeMenu } from '@/lib/permission';
 import { JOB, JOB_LABEL } from '@/types/code';
 
 import type { MenuItem, MenuKey } from '@/components/layout/menu';
-import type { Job } from '@/types/code';
+import type { Job, Menu } from '@/types/code';
 
 interface MenuBadge {
   label: string;
@@ -20,6 +20,7 @@ interface MenuBadge {
 interface SidebarProps {
   userName: string;
   jobs: Job[];
+  menus: Menu[];
   isOwner: boolean;
   badges?: Partial<Record<MenuKey, MenuBadge>>;
 }
@@ -29,7 +30,13 @@ const BADGE_TONE_CLASS: Record<MenuBadge['tone'], string> = {
   warning: 'text-warning',
 };
 
-const Sidebar = ({ userName, jobs, isOwner, badges = {} }: SidebarProps) => {
+const Sidebar = ({
+  userName,
+  jobs,
+  menus,
+  isOwner,
+  badges = {},
+}: SidebarProps) => {
   const { pathname } = useLocation();
   const groupIdPrefix = useId();
   const [isSubMenuOpen, setIsSubMenuOpen] = useState(() =>
@@ -38,7 +45,7 @@ const Sidebar = ({ userName, jobs, isOwner, badges = {} }: SidebarProps) => {
 
   const visibleGroups = MENU_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => canSeeMenu(item, { jobs, isOwner })),
+    items: group.items.filter((item) => canSeeMenu(item, { menus, isOwner })),
   })).filter((group) => group.items.length > 0);
 
   const renderBadge = (key: MenuKey) => {

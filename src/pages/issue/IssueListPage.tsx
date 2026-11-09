@@ -8,9 +8,9 @@ import Button from '@/components/ui/Button';
 import Pagination from '@/components/ui/Pagination';
 import Tabs from '@/components/ui/Tabs';
 import useToast from '@/components/ui/useToast';
+import { useMember } from '@/features/auth/member';
 import { cn } from '@/lib/cn';
 import { MOCK_ISSUES, MOCK_ME, addMockIssue } from '@/mocks/issue';
-import { MOCK_LAYOUT } from '@/mocks/layout';
 
 import type { IssueDraft } from '@/components/issue/IssueCreateModal';
 import type { IssueListItem, IssueSource } from '@/mocks/issue';
@@ -41,8 +41,7 @@ const IssueListPage = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [searchParams] = useSearchParams();
-  // TODO: authStore 연결 후 로그인 사용자 값으로 교체
-  const { isAdmin } = MOCK_LAYOUT;
+  const { isAdmin } = useMember().team;
 
   // TODO: 이슈 목록 API(ISS-01) 연결. 지금은 받은 목록을 화면에서 거름
   const [issues, setIssues] = useState(() => [...MOCK_ISSUES]);
