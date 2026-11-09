@@ -39,14 +39,36 @@ const AnalysisBanner = ({ projectId, canRetry }: AnalysisBannerProps) => {
     showToast({ message: 'AI 분석이 끝났어요.' });
   }, [job, status, projectId, clearJob, queryClient, showToast]);
 
-  // 작업을 찾을 수 없으면(다른 계정 · 지워진 작업) 더 보여 주지 않음
+  // 볼 수 없는 작업이면(권한 없음 · 지워진 작업 등 4xx) 더 보여 주지 않음
+  const errorStatus = jobQuery.isError ? toApiError(jobQuery.error).status : 0;
+  const isUnavailable = errorStatus >= 400 && errorStatus < 500;
   useEffect(() => {
-    if (jobQuery.isError && toApiError(jobQuery.error).status === 404) {
-      clearJob(projectId);
-    }
-  }, [jobQuery.isError, jobQuery.error, projectId, clearJob]);
+    if (isUnavailable) clearJob(projectId);
+  }, [isUnavailable, projectId, clearJob]);
 
-  if (!job || status === 'DONE') return null;
+  if (!job || status === 'DONE' || isUnavailable) return null;
+
+  // 네트워크 · 서버 오류로 상태를 못 불러오면 직접 다시 불러오기
+  if (jobQuery.isError) {
+    return (
+      <div
+        role="alert"
+        className="flex items-center gap-3 rounded-xl bg-subtle px-5 py-3.5"
+      >
+        <p className="min-w-0 flex-1 text-[13px] leading-normal text-fg-sub">
+          AI 분석 상태를 불러오지 못했어요.
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          isLoading={jobQuery.isRefetching}
+          onClick={() => void jobQuery.refetch()}
+        >
+          다시 불러오기
+        </Button>
+      </div>
+    );
+  }
 
   if (status === 'FAILED') {
     return (

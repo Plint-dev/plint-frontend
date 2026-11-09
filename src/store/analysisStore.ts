@@ -12,12 +12,15 @@ interface AnalysisState {
   jobs: Record<number, AnalysisJob>;
   setJob: (projectId: number, job: AnalysisJob) => void;
   clearJob: (projectId: number) => void;
+  // 로그아웃 · 다른 계정으로 로그인할 때 이전 계정의 작업을 비움
+  clearAll: () => void;
 }
 
 export const useAnalysisStore = create<AnalysisState>()(
   persist(
     (set) => ({
       jobs: {},
+      clearAll: () => set({ jobs: {} }),
       setJob: (projectId, job) =>
         set((state) => ({ jobs: { ...state.jobs, [projectId]: job } })),
       clearJob: (projectId) =>

@@ -3,7 +3,6 @@ import type {
   ExtractResult,
 } from '@/components/document/ExtractReview';
 import type {
-  EditorDoc,
   EditorParagraph,
   VersionDetail,
   VersionEditRequest,
@@ -59,16 +58,28 @@ const toCheckParagraphs = (index: number, text: string): EditorParagraph[] =>
     }));
 
 // 확인 결과 → DOC-05 요청. 고친 항목은 원문 문단을 바꾸고 EDIT, 확인만 한 항목은 CONFIRM
-// 바꿀 게 없으면 null
+// 서버에서 아직 확인 전(PENDING)인 항목만 보냄 (분석 시작이 실패해 다시 누를 때 같은 처리를 또 보내지 않게)
+// 글을 다 지운 항목은 고치지 않은 것으로 봄 (표 내용이 통째로 사라지지 않게). 바꿀 게 없으면 null
 export const toVersionEdit = (
-  content: EditorDoc,
+  { content, extractionChecks }: VersionDetail,
   { confirmedIds, editedTexts }: ExtractResult,
 ): VersionEditRequest | null => {
-  const editedIds = Object.keys(editedTexts).map(Number);
+  const pendingIds = new Set(
+    extractionChecks
+      .filter((check) => check.status === 'PENDING')
+      .map((check) => check.index),
+  );
+  const editedIds = Object.keys(editedTexts)
+    .map(Number)
+    .filter(
+      (index) =>
+        pendingIds.has(index) &&
+        toCheckParagraphs(index, editedTexts[index]).length > 0,
+    );
   const checks = [
     ...editedIds.map((index) => ({ index, action: 'EDIT' as const })),
     ...confirmedIds
-      .filter((index) => !editedIds.includes(index))
+      .filter((index) => pendingIds.has(index) && !editedIds.includes(index))
       .map((index) => ({ index, action: 'CONFIRM' as const })),
   ];
   if (checks.length === 0) return null;
