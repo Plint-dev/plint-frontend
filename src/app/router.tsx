@@ -40,7 +40,7 @@ import TaskDetailPage from '@/pages/task/TaskDetailPage';
 import TaskListPage from '@/pages/task/TaskListPage';
 import TaskUpdatePage from '@/pages/task/TaskUpdatePage';
 import TeamRulePage from '@/pages/team-rule/TeamRulePage';
-import { canUploadDocument } from '@/lib/permission';
+import { canUploadDocument, isPlanner } from '@/lib/permission';
 import { MENU } from '@/types/code';
 
 // 화면 번호는 Figma '와이어프레임_세부 화면' 기준
@@ -65,8 +65,11 @@ const router = createBrowserRouter([
       {
         element: <PageLayout />,
         children: [
-          // 02 홈 · 19 합류 첫 화면
-          { path: '/', element: <HomePage /> },
+          // 02 홈 (홈 메뉴가 없는 직무는 볼 수 있는 첫 메뉴로) · 19 합류 첫 화면
+          {
+            element: <RequireMenu menu={MENU.HOME} />,
+            children: [{ path: '/', element: <HomePage /> }],
+          },
           { path: '/welcome', element: <WelcomePage /> },
 
           // 03 ~ 07 기획서
@@ -74,7 +77,16 @@ const router = createBrowserRouter([
             element: <RequireMenu menu={MENU.DOCUMENT} />,
             children: [
               { path: '/documents/review', element: <DocumentReviewPage /> },
-              { path: '/documents/compare', element: <DocumentComparePage /> },
+              // 버전 비교는 기획만 (사이드바와 같은 기준)
+              {
+                element: <RequireMenu allow={isPlanner} />,
+                children: [
+                  {
+                    path: '/documents/compare',
+                    element: <DocumentComparePage />,
+                  },
+                ],
+              },
               // 기획서 올리기 · 새 버전 올리기는 관리자 + 기획
               {
                 element: <RequireMenu allow={canUploadDocument} />,

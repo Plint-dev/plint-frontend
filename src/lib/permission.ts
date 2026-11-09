@@ -26,7 +26,7 @@ interface RoleViewer {
   isAdmin: boolean;
 }
 
-const isPlanner = (viewer: { jobs: readonly Job[] }) =>
+export const isPlanner = (viewer: { jobs: readonly Job[] }) =>
   viewer.jobs.includes(JOB.PLANNER);
 
 // 기획서 올리기 · 새 버전 올리기는 관리자 + 기획
