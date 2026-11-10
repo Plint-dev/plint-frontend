@@ -69,3 +69,16 @@ export interface PriorityUpdateResponse {
   priority: RequirementPriority;
   priorityConfirmed: boolean;
 }
+
+// ISS-12 이슈에 연결할 요구사항 찾기 (팀 멤버 누구나, 최신 버전 · 문서 순)
+export interface RequirementSearchItem {
+  requirementId: number;
+  label: string;
+  text: string;
+  section: string | null;
+}
+
+export interface RequirementSearchResponse {
+  total: number;
+  items: RequirementSearchItem[];
+}

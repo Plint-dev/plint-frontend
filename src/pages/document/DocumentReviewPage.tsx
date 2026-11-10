@@ -18,17 +18,18 @@ import Dropdown from '@/components/ui/Dropdown';
 import DropdownItem from '@/components/ui/DropdownItem';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import StatusDot from '@/components/ui/StatusDot';
+import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
 import { useReview, useVersion, useVersions } from '@/features/document/hooks';
 import { toIssueListItems, toReviewBlocks } from '@/features/document/review';
 import { useCurrentProject } from '@/features/team/hooks';
+import { useCreateIssue } from '@/features/issue/hooks';
 import { getErrorMessage } from '@/lib/apiError';
 import { canAddRequirement, canUploadDocument } from '@/lib/permission';
 import {
   MOCK_NEW_VERSION,
   MOCK_NEW_VERSION_CHECKS,
-  MOCK_NEXT_ISSUE_LABEL,
   MOCK_NEXT_REQUIREMENT_LABEL,
   MOCK_REVIEW_DOCUMENT,
   REVIEW_FIELD_LABEL,
@@ -47,6 +48,7 @@ import type {
   ReviewSentence,
   ReviewVersion,
 } from '@/mocks/review';
+import type { IssueType } from '@/features/issue/types';
 import type { Job } from '@/types/code';
 
 type FieldFilter = 'ALL' | ReviewField;
@@ -55,6 +57,13 @@ type FieldFilter = 'ALL' | ReviewField;
 type PanelView =
   | { kind: 'list' }
   | { kind: 'form'; sentence: ReviewSentence; draft?: RequirementDraft };
+
+// 제안 이슈 타입: 고른 분야의 첫 번째로 (정책 · 화면 · 기술)
+const FIELD_ISSUE_TYPE: Record<ReviewField, IssueType> = {
+  POLICY: 'POLICY',
+  UX: 'DESIGN',
+  TECH: 'DEV',
+};
 
 // 내 직무의 담당 분야 (관리자가 아니면 '담당' 탭 기본값)
 const JOB_FIELD: Record<Job, ReviewField> = {
@@ -142,8 +151,10 @@ const DocumentReviewPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { showToast } = useToast();
+  const showApiError = useApiErrorToast();
   const { jobs, isAdmin } = useMember().team;
   const { projectsQuery, projects, project } = useCurrentProject();
+  const createIssue = useCreateIssue(project?.projectId);
   // 방금 만든 프로젝트를 골랐는데 목록이 아직 예전 것이면 새 목록을 기다림 (빈 화면 · 다른 프로젝트가 잠깐 보이지 않게)
   const currentProjectId = useTeamStore((state) => state.currentProjectId);
   const isProjectSyncing =
@@ -290,11 +301,14 @@ const DocumentReviewPage = () => {
   };
 
   // TODO: 요구사항 추가(REQ-04) · 되돌리기(REQ-06) · 이슈 올리기(ISS-02) API 연결
-  const handleSubmit = (sentence: ReviewSentence, draft: RequirementDraft) => {
+  const closeForm = () => {
     setPanelView({ kind: 'list' });
     window.getSelection()?.removeAllRanges();
+  };
 
+  const handleSubmit = (sentence: ReviewSentence, draft: RequirementDraft) => {
     if (canAdd) {
+      closeForm();
       const label = MOCK_NEXT_REQUIREMENT_LABEL;
       setOverrides((prev) => ({
         ...prev,
@@ -317,17 +331,46 @@ const DocumentReviewPage = () => {
       return;
     }
 
-    setProposalCounts((prev) => ({
-      ...prev,
-      [sentence.id]: (prev[sentence.id] ?? 0) + 1,
-    }));
-    showToast({
-      message: `${MOCK_NEXT_ISSUE_LABEL} 이슈로 올렸어요`,
-      action: {
-        label: '이슈 보기',
-        onClick: () => navigate(`/issues?q=${MOCK_NEXT_ISSUE_LABEL}`),
+    // 기획이 아니면 고른 문장을 바꾸자는 이슈로 올림 (ISS-02, 원문 인용 · 제안 문장)
+    // 올리기에 성공했을 때만 패널을 닫음 (실패하면 쓰던 제안을 그대로 둠)
+    if (serverVersionId === null || sentence.start === undefined) {
+      showToast({
+        type: 'error',
+        message: '최신 버전 원문에서만 문장을 골라 올릴 수 있어요.',
+      });
+      return;
+    }
+    createIssue.mutate(
+      {
+        title: `${sentence.requirementLabel ?? '원문'} 문장 수정 제안`,
+        issueType: FIELD_ISSUE_TYPE[draft.fields[0] ?? 'POLICY'],
+        description: draft.reason,
+        quote: {
+          versionId: serverVersionId,
+          start: sentence.start,
+          end: sentence.start + sentence.text.length,
+          text: sentence.text,
+          proposedText: draft.text,
+        },
       },
-    });
+      {
+        onSuccess: ({ issueId, label }) => {
+          closeForm();
+          setProposalCounts((prev) => ({
+            ...prev,
+            [sentence.id]: (prev[sentence.id] ?? 0) + 1,
+          }));
+          showToast({
+            message: `${label} 이슈로 올렸어요`,
+            action: {
+              label: '이슈 보기',
+              onClick: () => navigate(`/issues/${issueId}`),
+            },
+          });
+        },
+        onError: showApiError,
+      },
+    );
   };
 
   // TODO: 새 버전 확인 결과(DOC-13) API 연결. 다 마치면 새 버전 기준으로 문제를 다시 찾음

@@ -1,14 +1,15 @@
 import { JOB_LABEL } from '@/types/code';
 
 import type {
-  DecisionResult,
-  IssueMember,
+  IssueListItem,
   IssueSeverity,
   IssueSource,
   IssueStatus,
   IssueType,
-} from '@/mocks/issue';
+} from '@/features/issue/types';
+import type { DecisionResult } from '@/mocks/issue';
 import type { ConflictType } from '@/mocks/review';
+import type { Job } from '@/types/code';
 
 type DotColor = 'gray' | 'blue' | 'green' | 'yellow' | 'orange' | 'red';
 
@@ -64,6 +65,8 @@ export const STATUS: Record<IssueStatus, { label: string; color: DotColor }> = {
   HELD: { label: '보류', color: 'gray' },
   APPROVED: { label: '승인', color: 'green' },
   REJECTED: { label: '반려', color: 'red' },
+  APPLIED: { label: '반영', color: 'green' },
+  CLOSED: { label: '종료', color: 'gray' },
 };
 
 export const SOURCE_LABEL: Record<IssueSource, string> = {
@@ -82,15 +85,32 @@ export const isPendingStatus = (status: IssueStatus) =>
   status === 'DISCUSSION' || status === 'REQUESTING' || status === 'HELD';
 
 // '프론트' 표기는 #25에서 JOB_LABEL을 바꿀 때 같이 바뀜
-export const memberJobLabel = (member: Pick<IssueMember, 'jobs'>) =>
+export const memberJobLabel = (member: { jobs: readonly Job[] }) =>
   member.jobs.map((job) => JOB_LABEL[job]).join(', ');
 
+// 담당자 · 받는 사람 고르기에 쓰는 이름 (직무가 있으면 괄호로)
+export const memberOptionLabel = (member: {
+  name: string;
+  jobs: readonly Job[];
+}) =>
+  member.jobs.length > 0
+    ? `${member.name} (${memberJobLabel(member)})`
+    : member.name;
+
 // 결정 기한 표시: D-DAY · D-2 · D+1 · -
-export const formatDDay = (dDay?: number) => {
-  if (dDay === undefined) return '-';
+export const formatDDay = (dDay?: number | null) => {
+  if (dDay === undefined || dDay === null) return '-';
   if (dDay === 0) return 'D-DAY';
   return dDay > 0 ? `D-${dDay}` : `D+${-dDay}`;
 };
 
 export const formatDate = (date: Date) =>
   `${date.getMonth() + 1}/${date.getDate()}`;
+
+// 목록 요청자 칸: 직접 올린 이슈는 올린 사람, 그 외는 출처
+export const requesterLabel = ({
+  requester,
+}: Pick<IssueListItem, 'requester'>) =>
+  requester.kind === 'MEMBER'
+    ? (requester.name ?? '-')
+    : SOURCE_LABEL[requester.kind];

@@ -22,7 +22,21 @@ export const requirementKeys = {
     [...requirementKeys.lists(projectId), params] as const,
   detail: (requirementId: number) =>
     [...requirementKeys.all, 'detail', requirementId] as const,
+  search: (projectId: number, q: string) =>
+    [...requirementKeys.all, 'search', projectId, q] as const,
 };
+
+// ISS-12. 검색어가 있을 때만
+export const useRequirementSearch = (
+  projectId: number | undefined,
+  q: string,
+) =>
+  useQuery({
+    queryKey: requirementKeys.search(projectId ?? 0, q),
+    queryFn: () => requirementApi.searchRequirements(projectId ?? 0, q),
+    enabled: projectId !== undefined && q !== '',
+    placeholderData: keepPreviousData,
+  });
 
 // REQ-01. 조건 · 페이지를 바꾸는 동안 이전 목록을 보여 줌
 export const useRequirements = (

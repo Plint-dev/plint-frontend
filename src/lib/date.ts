@@ -15,3 +15,9 @@ export const formatMonthDay = (date: string) => {
   const [, month, day] = date.split('-').map(Number);
   return `${month}/${day}`;
 };
+
+// 오늘(서울)부터 days일 뒤 날짜 (YYYY-MM-DD)
+export const addDaysFromToday = (days: number) =>
+  new Date(Date.parse(todayInSeoul()) + days * DAY_MS)
+    .toISOString()
+    .slice(0, 10);

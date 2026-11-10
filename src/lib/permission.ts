@@ -37,12 +37,6 @@ export const canUploadDocument = (viewer: RoleViewer) =>
 export const canAddRequirement = (viewer: { jobs: readonly Job[] }) =>
   isPlanner(viewer);
 
-// 이슈 결정은 관리자. 요구사항이 걸린 이슈는 관리자 + 기획만
-export const canDecideIssue = (
-  viewer: RoleViewer,
-  issue: { hasRequirement: boolean },
-) => viewer.isAdmin && (!issue.hasRequirement || isPlanner(viewer));
-
 // 요구사항 우선순위 확정 · 변경은 관리자 + 기획 (REQ-03)
 export const canChangeRequirementPriority = (viewer: RoleViewer) =>
   viewer.isAdmin && isPlanner(viewer);

@@ -6,6 +6,7 @@ import type {
   RequirementListParams,
   RequirementListResponse,
   RequirementPriority,
+  RequirementSearchResponse,
 } from '@/features/requirement/types';
 
 export const requirementApi = {
@@ -15,6 +16,12 @@ export const requirementApi = {
       params,
       paramsSerializer: { indexes: null },
     }),
+  // ISS-12 요구사항 검색 (q는 문장 · R-번호, 비우면 400)
+  searchRequirements: (projectId: number, q: string) =>
+    http.get<RequirementSearchResponse>(
+      `/projects/${projectId}/requirements/search`,
+      { params: { q } },
+    ),
   // REQ-02 요구사항 상세
   getRequirement: (requirementId: number) =>
     http.get<RequirementDetail>(`/requirements/${requirementId}`),

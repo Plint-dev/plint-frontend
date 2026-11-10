@@ -76,6 +76,7 @@ const toSentences = (
     sentences.push({
       id: `b${blockIndex}-${start}`,
       text: block.text.slice(start - block.start, end - block.start),
+      start,
       ...extra,
     });
   };

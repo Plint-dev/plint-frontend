@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
-import DecisionForm from '@/components/issue/DecisionForm';
 import AiJudgeSection from '@/components/issue/AiJudgeSection';
+import DecisionForm from '@/components/issue/DecisionForm';
 import IssueInfoPanel from '@/components/issue/IssueInfoPanel';
 import {
   DECISION_LABEL,
@@ -10,8 +10,8 @@ import {
   ISSUE_TYPE_LABEL,
   SEVERITY,
   STATUS,
-  formatDate,
   isPendingStatus,
+  toConflictType,
 } from '@/components/issue/issueLabels';
 import OpinionForm from '@/components/issue/OpinionForm';
 import OpinionList from '@/components/issue/OpinionList';
@@ -19,14 +19,18 @@ import OpinionRequestModal from '@/components/issue/OpinionRequestModal';
 import useIssueAiJudge from '@/components/issue/useIssueAiJudge';
 import Button from '@/components/ui/Button';
 import StatusDot from '@/components/ui/StatusDot';
+import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
-import { canDecideIssue } from '@/lib/permission';
-import { MOCK_ME, MOCK_TODAY, getMockIssueDetail } from '@/mocks/issue';
+import { useIssue, useUpdateIssue } from '@/features/issue/hooks';
+import { useCurrentProject, useTeamMembers } from '@/features/team/hooks';
+import { getErrorMessage, isApiError } from '@/lib/apiError';
+import { daysUntil, formatMonthDay } from '@/lib/date';
 
 import type { DecisionDraft } from '@/components/issue/DecisionForm';
 import type { OpinionRequestDraft } from '@/components/issue/OpinionRequestModal';
-import type { IssueDetail } from '@/mocks/issue';
+import type { IssueUpdateRequest } from '@/features/issue/types';
+import type { IssueOpinion } from '@/mocks/issue';
 
 const SECTION_TITLE = 'text-[15px] leading-normal font-semibold';
 
@@ -40,43 +44,63 @@ const IssueDetailPage = () => {
 const IssueDetailContent = ({ issueId }: { issueId: number }) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const { jobs, isAdmin } = useMember().team;
-
-  // TODO: 이슈 상세 API(ISS-03) · AI 참고 선택지 API(ISS-05) 연결
-  const [issue, setIssue] = useState<IssueDetail | undefined>(() =>
-    getMockIssueDetail(issueId),
-  );
+  const showApiError = useApiErrorToast();
+  const { team } = useMember();
+  const { isAdmin } = team;
+  const { project } = useCurrentProject();
+  const issueQuery = useIssue(issueId);
+  const updateIssue = useUpdateIssue(issueId, project?.projectId);
+  // 담당자를 바꿀 수 있는 관리자에게만 팀원 목록이 필요
+  const membersQuery = useTeamMembers(team.teamId, isAdmin);
   const [isRequestOpen, setIsRequestOpen] = useState(false);
   const [requestKey, setRequestKey] = useState(0);
-  // 관리자가 아닌 멤버가 이번에 의견을 보낸 날
-  const [answeredAt, setAnsweredAt] = useState<string | null>(null);
+  // TODO: #47 AI 참고 선택지(ISS-05) 연결
   const aiJudge = useIssueAiJudge(issueId);
 
-  if (!issue) {
+  if (issueQuery.isPending) return null;
+  if (issueQuery.isError) {
+    const isNotFound = isApiError(issueQuery.error, 'ISSUE_404_NOT_FOUND');
     return (
       <div className="flex flex-col items-start gap-3 py-16 leading-normal">
-        <p className="text-sm font-semibold">이슈를 찾을 수 없어요</p>
-        <Link to="/issues" className="text-[13px] font-medium text-primary">
-          이슈·결정 목록으로
-        </Link>
+        <p className="text-sm font-semibold">
+          {isNotFound
+            ? '이슈를 찾을 수 없어요'
+            : getErrorMessage(issueQuery.error)}
+        </p>
+        {isNotFound ? (
+          <Link to="/issues" className="text-[13px] font-medium text-primary">
+            이슈·결정 목록으로
+          </Link>
+        ) : (
+          <Button variant="outline" onClick={() => void issueQuery.refetch()}>
+            다시 시도
+          </Button>
+        )}
       </div>
     );
   }
 
+  const issue = issueQuery.data;
   const isPending = isPendingStatus(issue.status);
-  const canDecide = canDecideIssue(
-    { jobs, isAdmin },
-    { hasRequirement: issue.requirements.length > 0 },
-  );
-  const answeredNames = issue.opinions.map((opinion) => opinion.name);
-  const today = formatDate(MOCK_TODAY);
+  const detectType = toConflictType(issue.detectType);
+  const dDay = issue.deadline ? daysUntil(issue.deadline) : null;
+  const opinions: IssueOpinion[] = issue.opinions.items.map((opinion) => ({
+    id: opinion.opinionId,
+    name: opinion.name,
+    jobs: opinion.jobs,
+    date: formatMonthDay(opinion.answeredAt.slice(0, 10)),
+    body: opinion.body,
+    isMine: opinion.editable,
+  }));
+  const answeredNames = opinions.map((opinion) => opinion.name);
 
-  const handleRequest = ({ members, deadline }: OpinionRequestDraft) => {
-    setIssue({
-      ...issue,
-      status: 'REQUESTING',
-      requestedOpinionCount: issue.requestedOpinionCount + members.length,
+  const handleUpdate = (request: IssueUpdateRequest) =>
+    updateIssue.mutate(request, {
+      onError: showApiError,
     });
+
+  // TODO: #47 의견 요청(ISS-06 · 07) 연결
+  const handleRequest = ({ members, deadline }: OpinionRequestDraft) => {
     setIsRequestOpen(false);
     const names = members.map((member) => member.name).join(', ');
     showToast({
@@ -84,36 +108,11 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
     });
   };
 
-  const handleOpinionSubmit = (body: string) => {
-    setIssue({
-      ...issue,
-      // 내 의견은 목록 맨 위
-      opinions: [
-        {
-          id: Date.now(),
-          name: MOCK_ME.name,
-          jobs: MOCK_ME.jobs,
-          date: today,
-          body,
-          isMine: true,
-        },
-        ...issue.opinions,
-      ],
-    });
-    setAnsweredAt(today);
-    showToast({ message: '의견을 보냈어요' });
-  };
+  // TODO: #48 의견 쓰기 · 고치기(ISS-09 · 10) 연결
+  const handleOpinionSubmit = () => showToast({ message: '의견을 보냈어요' });
+  const handleOpinionEdit = () => showToast({ message: '의견을 고쳤어요' });
 
-  const handleOpinionEdit = (id: number, body: string) => {
-    setIssue({
-      ...issue,
-      opinions: issue.opinions.map((opinion) =>
-        opinion.id === id ? { ...opinion, body } : opinion,
-      ),
-    });
-    showToast({ message: '의견을 고쳤어요' });
-  };
-
+  // TODO: #47 결정(ISS-11) 연결
   const handleDecide = ({ result, change }: DecisionDraft) => {
     showToast({
       message: change
@@ -125,11 +124,13 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
 
   const myAnswerRow = issue.myRequest && {
     label: '내 답변',
-    value: answeredAt ? (
-      `보냄 · ${answeredAt}`
+    value: issue.myRequest.answered ? (
+      '보냄'
     ) : (
       <span className="text-conflict">
-        아직 · {issue.myRequest.deadline}까지
+        아직
+        {issue.myRequest.deadline &&
+          ` · ${formatMonthDay(issue.myRequest.deadline)}까지`}
       </span>
     ),
   };
@@ -148,20 +149,22 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
           {issue.title}
         </h1>
         <div className="flex flex-wrap items-center gap-2.5">
-          {issue.detectType && (
+          {detectType && (
             <StatusDot
-              color={DETECT_TYPE[issue.detectType].color}
-              label={DETECT_TYPE[issue.detectType].label}
+              color={DETECT_TYPE[detectType].color}
+              label={DETECT_TYPE[detectType].label}
             />
           )}
-          <StatusDot
-            color={SEVERITY[issue.severity].color}
-            label={SEVERITY[issue.severity].label}
-          />
+          {issue.severity && (
+            <StatusDot
+              color={SEVERITY[issue.severity].color}
+              label={SEVERITY[issue.severity].label}
+            />
+          )}
           <StatusDot color="gray" label={ISSUE_TYPE_LABEL[issue.issueType]} />
-          {isPending && issue.dDay !== undefined && issue.dDay <= 0 && (
+          {isPending && dDay !== null && dDay <= 0 && (
             <span className="rounded bg-conflict px-2 py-0.5 text-xs leading-normal font-medium text-white">
-              {issue.dDay === 0 ? '오늘 마감' : '기한 지남'}
+              {dDay === 0 ? '오늘 마감' : '기한 지남'}
             </span>
           )}
         </div>
@@ -171,10 +174,27 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
         <div className="flex min-w-0 flex-1 flex-col gap-10">
           <section className="flex flex-col gap-3">
             <h2 className={SECTION_TITLE}>쟁점</h2>
-            <p className="text-sm leading-normal">{issue.summary}</p>
+            {(issue.summary ?? issue.description) && (
+              <p className="text-sm leading-normal whitespace-pre-wrap">
+                {issue.summary ?? issue.description}
+              </p>
+            )}
+            {issue.summary && issue.description && (
+              <p className="text-[13px] leading-normal whitespace-pre-wrap text-fg-sub">
+                {issue.description}
+              </p>
+            )}
+            {issue.quote && (
+              <div className="flex flex-col gap-1.5 rounded-lg bg-fill px-3 py-2 text-[13px] leading-normal">
+                <p>{issue.quote.text}</p>
+                {issue.quote.proposedText && (
+                  <p className="text-primary">→ {issue.quote.proposedText}</p>
+                )}
+              </div>
+            )}
             {issue.requirements.map((requirement) => (
               <p
-                key={requirement.label}
+                key={requirement.requirementId}
                 className="rounded-lg bg-fill px-3 py-2 text-[13px] leading-normal"
               >
                 {requirement.label} {requirement.text}
@@ -185,17 +205,17 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
           <AiJudgeSection
             status={aiJudge.status}
             perspectives={aiJudge.perspectives}
-            options={issue.options}
+            options={[]}
             onRetry={aiJudge.retry}
           />
 
           <section className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
               <h2 className={SECTION_TITLE}>
-                의견 {issue.opinions.length}/
-                {Math.max(issue.requestedOpinionCount, issue.opinions.length)}
+                의견 {issue.opinions.answered}/
+                {Math.max(issue.opinions.requested, issue.opinions.answered)}
               </h2>
-              {isAdmin && isPending && (
+              {issue.permissions.canRequestOpinion && isPending && (
                 <Button
                   variant="outline-primary"
                   size="sm"
@@ -209,23 +229,32 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
               )}
             </div>
             <OpinionList
-              opinions={issue.opinions}
+              opinions={opinions}
               canEdit={isPending}
               onEdit={handleOpinionEdit}
             />
           </section>
 
           {/* 의견 요청을 받은 멤버만, 보내기 전까지 */}
-          {!isAdmin && issue.myRequest && !answeredAt && isPending && (
-            <OpinionForm
-              request={issue.myRequest}
-              onSubmit={handleOpinionSubmit}
-            />
-          )}
+          {issue.permissions.canWriteOpinion &&
+            issue.myRequest &&
+            !issue.myRequest.answered &&
+            isPending && (
+              <OpinionForm
+                request={{
+                  requester: issue.myRequest.requestedBy,
+                  deadline: issue.myRequest.deadline
+                    ? formatMonthDay(issue.myRequest.deadline)
+                    : '미정',
+                  content: issue.myRequest.content ?? '',
+                }}
+                onSubmit={handleOpinionSubmit}
+              />
+            )}
 
           {isAdmin &&
             isPending &&
-            (canDecide ? (
+            (issue.permissions.canDecide ? (
               <DecisionForm
                 requirements={issue.requirements}
                 onDecide={handleDecide}
@@ -250,9 +279,18 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
               isAdmin
                 ? {
                     label: '요청한 의견',
-                    value: `${issue.opinions.length}/${issue.requestedOpinionCount} 답함`,
+                    value: `${issue.opinions.answered}/${issue.opinions.requested} 답함`,
                   }
-                : myAnswerRow
+                : (myAnswerRow ?? undefined)
+            }
+            edit={
+              isAdmin && isPending
+                ? {
+                    members: membersQuery.data ?? [],
+                    isSaving: updateIssue.isPending,
+                    onChange: handleUpdate,
+                  }
+                : undefined
             }
           />
         </div>
@@ -263,7 +301,7 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
         key={requestKey}
         isOpen={isRequestOpen}
         issueTitle={issue.title}
-        issueDDay={issue.dDay}
+        issueDDay={dDay ?? undefined}
         answeredNames={answeredNames}
         onClose={() => setIsRequestOpen(false)}
         onSubmit={handleRequest}
