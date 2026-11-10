@@ -1,7 +1,10 @@
 import type {
   RequirementChange,
   RequirementPriority,
-} from '@/mocks/requirement';
+} from '@/features/requirement/types';
+
+// AI가 아직 우선순위를 정하지 못한 요구사항
+export const NO_PRIORITY_LABEL = '미정';
 
 export const PRIORITY_LABEL: Record<RequirementPriority, string> = {
   MUST: '필수',
@@ -25,7 +28,8 @@ export const CHANGE_LABEL: Record<RequirementChange, string> = {
 };
 
 // 08b + 필터 종류
-export type FilterKind = 'ISSUE' | 'CHANGE' | 'PRIORITY';
+// TODO: 이슈 있음 · 없음, 우선순위 AI 추천만 필터는 REQ-01에 없어 뺌 (백엔드 이슈 요청)
+export type FilterKind = 'CHANGE' | 'PRIORITY';
 
 export type RequirementFilterValues = Partial<Record<FilterKind, string>>;
 
@@ -38,14 +42,6 @@ export const FILTER_KINDS: Record<
   FilterKind,
   { label: string; description: string; options: FilterOption[] }
 > = {
-  ISSUE: {
-    label: '이슈',
-    description: '이슈가 있는 요구사항만',
-    options: [
-      { value: 'WITH', label: '있음' },
-      { value: 'WITHOUT', label: '없음' },
-    ],
-  },
   CHANGE: {
     label: '변경',
     description: '수정 · 추가 · 삭제',
@@ -56,13 +52,17 @@ export const FILTER_KINDS: Record<
   },
   PRIORITY: {
     label: '우선순위',
-    description: '필수 · 권장 · 선택 · 이번엔 제외 · AI 추천',
-    options: [
-      ...(['MUST', 'SHOULD', 'COULD', 'EXCLUDED'] as const).map((value) => ({
-        value,
-        label: PRIORITY_LABEL[value],
-      })),
-      { value: 'AI', label: 'AI 추천' },
-    ],
+    description: '필수 · 권장 · 선택 · 이번엔 제외',
+    options: (['MUST', 'SHOULD', 'COULD', 'EXCLUDED'] as const).map(
+      (value) => ({ value, label: PRIORITY_LABEL[value] }),
+    ),
   },
 };
+
+export const getPriorityText = (
+  priority: RequirementPriority | null,
+  isConfirmed: boolean,
+) =>
+  `${priority ? PRIORITY_LABEL[priority] : NO_PRIORITY_LABEL}${
+    isConfirmed ? '' : ' · AI 추천'
+  }`;
