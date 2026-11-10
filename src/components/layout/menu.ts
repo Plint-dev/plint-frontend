@@ -1,3 +1,4 @@
+import { canSeeMenu } from '@/lib/permission';
 import { JOB, MENU } from '@/types/code';
 
 import type { Job, Menu } from '@/types/code';
@@ -130,3 +131,16 @@ export const MENU_GROUPS: MenuGroup[] = [
     ],
   },
 ];
+
+// 볼 수 있는 첫 메뉴 화면 (홈이 없는 직무 · 권한 없는 주소에서 보낼 곳). 하위 메뉴가 있으면 첫 하위 화면
+export const getFirstMenuPath = (viewer: {
+  menus: readonly Menu[];
+  isOwner: boolean;
+}) => {
+  for (const group of MENU_GROUPS) {
+    for (const item of group.items) {
+      if (canSeeMenu(item, viewer)) return item.children?.[0].path ?? item.path;
+    }
+  }
+  return '/';
+};
