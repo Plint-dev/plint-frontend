@@ -1,30 +1,31 @@
 import OptionTable from '@/components/issue/OptionTable';
 import Button from '@/components/ui/Button';
 
-import type { IssueOption } from '@/mocks/issue';
 import type {
-  AiJudgeStatus,
-  IssuePerspective,
-  PerspectiveField,
-} from '@/mocks/issueAi';
+  IssueOptions,
+  IssueOptionsStatus,
+  PerspectiveView,
+} from '@/features/issue/types';
 
 interface AiJudgeSectionProps {
-  status: AiJudgeStatus;
-  perspectives: IssuePerspective[];
-  options: IssueOption[];
+  status: IssueOptionsStatus;
+  perspectives: IssueOptions['perspectives'];
+  options: IssueOptions['items'];
+  isRetrying: boolean;
   onRetry: () => void;
 }
 
-const FIELD_NAME: Record<PerspectiveField, string> = {
-  POLICY: '정책',
+const VIEW_NAME: Record<PerspectiveView, string> = {
+  PLANNING: '기획',
   UX: '화면·UX',
-  TECH: '기술',
+  DEV: '개발',
+  SECURITY: '보안',
 };
 
 const SECTION_TITLE = 'text-[15px] leading-normal font-semibold';
 
 // 스크린 리더에 알릴 진행 상황. 실패는 role="alert"로 따로 알림
-const STATUS_MESSAGE: Record<AiJudgeStatus, string> = {
+const STATUS_MESSAGE: Record<IssueOptionsStatus, string> = {
   GENERATING: 'AI가 판단 중이에요',
   READY: 'AI 판단이 나왔어요',
   FAILED: '',
@@ -45,6 +46,7 @@ const AiJudgeContent = ({
   status,
   perspectives,
   options,
+  isRetrying,
   onRetry,
 }: AiJudgeSectionProps) => {
   if (status === 'GENERATING') {
@@ -91,6 +93,7 @@ const AiJudgeContent = ({
             variant="secondary"
             size="sm"
             className="mt-1"
+            isLoading={isRetrying}
             onClick={onRetry}
           >
             다시 시도
@@ -113,13 +116,20 @@ const AiJudgeContent = ({
           <ul className="flex flex-col overflow-hidden rounded-xl border border-line">
             {perspectives.map((perspective) => (
               <li
-                key={perspective.field}
+                key={perspective.view}
                 className="flex gap-4 border-b border-line px-4 py-3 text-[13px] leading-normal last:border-b-0"
               >
                 <span className="w-[72px] shrink-0 text-xs text-fg-sub">
-                  {FIELD_NAME[perspective.field]}
+                  {VIEW_NAME[perspective.view] ?? perspective.view}
                 </span>
-                <span>{perspective.stance}</span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span>{perspective.position}</span>
+                  {perspective.risk && (
+                    <span className="text-xs text-fg-sub">
+                      걱정되는 점 · {perspective.risk}
+                    </span>
+                  )}
+                </span>
               </li>
             ))}
           </ul>

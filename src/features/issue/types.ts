@@ -173,3 +173,73 @@ export interface IssueUpdateResponse {
   deadline: string | null;
   issueType: IssueType;
 }
+
+// ISS-05 AI 참고 선택지. GENERATING · FAILED면 perspectives · items는 빈 목록
+export type IssueOptionsStatus = 'READY' | 'GENERATING' | 'FAILED';
+export type PerspectiveView = 'UX' | 'DEV' | 'SECURITY' | 'PLANNING';
+
+export interface IssueOptions {
+  status: IssueOptionsStatus;
+  // GENERATING · FAILED일 때 AI 작업 ID (다시 시도용)
+  jobId: number | null;
+  // position: 그 관점의 입장 · risk: 가장 걱정하는 위험
+  perspectives: { view: PerspectiveView; position: string; risk: string }[];
+  // order: A, B, C
+  items: {
+    optionId: number;
+    order: string;
+    title: string;
+    pros: string[];
+    cons: string[];
+  }[];
+}
+
+// ISS-06 의견 요청 대상 추천
+export interface OpinionCandidate {
+  userId: number;
+  name: string;
+  jobs: Job[];
+  fields: string[];
+  // 이 이슈에서 의견을 요청받은 적 있는지
+  alreadyRequested: boolean;
+  // 이 이슈에 의견을 보낸 적 있는지 (못 고름)
+  answered: boolean;
+}
+
+export interface OpinionCandidates {
+  // 이슈와 같은 분야 (없으면 이슈 타입에 맞는 직무)
+  recommended: OpinionCandidate[];
+  members: OpinionCandidate[];
+}
+
+// ISS-07 의견 요청 보내기 (관리자). deadline은 오늘부터 이슈 결정 기한까지 (없으면 기한 없음)
+export interface OpinionRequestCreate {
+  userIds: number[];
+  content: string;
+  deadline?: string;
+}
+
+// ISS-10 결정. 요구사항이 걸린 이슈를 승인할 때 changes 필수, 그 밖에는 보내지 않음
+export type DecisionResult = 'APPROVED' | 'REJECTED' | 'HELD';
+
+export interface DecisionRequest {
+  result: DecisionResult;
+  reason: string;
+  optionId?: number;
+  changes?: { requirementId: number; afterText: string }[];
+}
+
+export interface DecisionResponse {
+  decisionId: number;
+  issueStatus: DecisionResult;
+  // 원문 반영 · 재검증 · 태스크 갱신은 백엔드에서 아직 없어 늘 null
+  appliedVersion: string | null;
+  reverifyJobId: number | null;
+  taskUpdateBatchId: number | null;
+}
+
+// ISS-09 의견 보내기 · ISS-11 의견 수정
+export interface OpinionWriteResponse {
+  opinionId: number;
+  answeredAt: string;
+}

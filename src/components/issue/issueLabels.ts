@@ -1,13 +1,13 @@
 import { JOB_LABEL } from '@/types/code';
 
 import type {
+  DecisionResult,
   IssueListItem,
   IssueSeverity,
   IssueSource,
   IssueStatus,
   IssueType,
 } from '@/features/issue/types';
-import type { DecisionResult } from '@/mocks/issue';
 import type { ConflictType } from '@/mocks/review';
 import type { Job } from '@/types/code';
 
@@ -103,9 +103,6 @@ export const formatDDay = (dDay?: number | null) => {
   if (dDay === 0) return 'D-DAY';
   return dDay > 0 ? `D-${dDay}` : `D+${-dDay}`;
 };
-
-export const formatDate = (date: Date) =>
-  `${date.getMonth() + 1}/${date.getDate()}`;
 
 // 목록 요청자 칸: 직접 올린 이슈는 올린 사람, 그 외는 출처
 export const requesterLabel = ({
