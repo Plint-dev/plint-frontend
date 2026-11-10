@@ -5,14 +5,17 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
+import { documentApi } from '@/features/document/api';
 import { issueApi } from '@/features/issue/api';
 import { teamKeys } from '@/features/team/hooks';
 
 import type {
+  DecisionRequest,
   IssueCreateRequest,
   IssueDetail,
   IssueListParams,
   IssueUpdateRequest,
+  OpinionRequestCreate,
 } from '@/features/issue/types';
 
 export const issueKeys = {
@@ -21,6 +24,9 @@ export const issueKeys = {
   list: (projectId: number, params: IssueListParams) =>
     [...issueKeys.lists(projectId), params] as const,
   detail: (issueId: number) => [...issueKeys.all, 'detail', issueId] as const,
+  options: (issueId: number) => [...issueKeys.all, 'options', issueId] as const,
+  candidates: (issueId: number) =>
+    [...issueKeys.all, 'candidates', issueId] as const,
   myOpinionRequests: (projectId: number) =>
     [...issueKeys.all, 'myOpinionRequests', projectId] as const,
 };
@@ -90,3 +96,96 @@ export const useMyOpinionRequests = (projectId: number | undefined) =>
     queryFn: () => issueApi.getMyOpinionRequests(projectId ?? 0),
     enabled: projectId !== undefined,
   });
+
+// AI 참고 선택지를 만드는 동안 다시 부르는 간격
+const OPTIONS_POLL_MS = 2000;
+
+// ISS-05. 만드는 중(GENERATING)이면 끝날 때까지 다시 부름
+export const useIssueOptions = (issueId: number) =>
+  useQuery({
+    queryKey: issueKeys.options(issueId),
+    queryFn: () => issueApi.getOptions(issueId),
+    refetchInterval: (query) =>
+      query.state.data?.status === 'GENERATING' ? OPTIONS_POLL_MS : false,
+  });
+
+// 실패한 AI 선택지 다시 만들기 (DOC-09 AI 작업 다시 시도) → 다시 불러와 GENERATING부터
+export const useRetryIssueOptions = (issueId: number) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (jobId: number) => documentApi.retryAiJob(jobId),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: issueKeys.options(issueId) }),
+  });
+};
+
+// ISS-06. 의견 요청 창을 열 때만
+export const useOpinionCandidates = (issueId: number, isEnabled: boolean) =>
+  useQuery({
+    queryKey: issueKeys.candidates(issueId),
+    queryFn: () => issueApi.getOpinionCandidates(issueId),
+    enabled: isEnabled,
+    staleTime: 0,
+  });
+
+// 상세 · 목록 · 홈을 다시 불러옴 (의견 · 결정 뒤)
+const useRefreshIssue = (issueId: number, projectId?: number) => {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: issueKeys.detail(issueId) }),
+      projectId !== undefined &&
+        queryClient.invalidateQueries({ queryKey: issueKeys.lists(projectId) }),
+      projectId !== undefined &&
+        queryClient.invalidateQueries({ queryKey: teamKeys.home(projectId) }),
+      projectId !== undefined &&
+        queryClient.invalidateQueries({
+          queryKey: issueKeys.myOpinionRequests(projectId),
+        }),
+    ]);
+};
+
+// ISS-07
+export const useRequestOpinions = (issueId: number, projectId?: number) => {
+  const refresh = useRefreshIssue(issueId, projectId);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: OpinionRequestCreate) =>
+      issueApi.requestOpinions(issueId, request),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: issueKeys.candidates(issueId),
+      });
+      return refresh();
+    },
+  });
+};
+
+// ISS-09
+export const useWriteOpinion = (issueId: number, projectId?: number) => {
+  const refresh = useRefreshIssue(issueId, projectId);
+  return useMutation({
+    mutationFn: (body: string) => issueApi.writeOpinion(issueId, body),
+    onSuccess: () => refresh(),
+  });
+};
+
+// ISS-11
+export const useEditOpinion = (issueId: number, projectId?: number) => {
+  const refresh = useRefreshIssue(issueId, projectId);
+  return useMutation({
+    mutationFn: ({ opinionId, body }: { opinionId: number; body: string }) =>
+      issueApi.editOpinion(opinionId, body),
+    onSuccess: () => refresh(),
+  });
+};
+
+// ISS-10
+export const useDecideIssue = (issueId: number, projectId?: number) => {
+  const refresh = useRefreshIssue(issueId, projectId);
+  return useMutation({
+    mutationFn: (request: DecisionRequest) => issueApi.decide(issueId, request),
+    onSuccess: () => refresh(),
+  });
+};
