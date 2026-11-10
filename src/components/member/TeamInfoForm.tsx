@@ -102,11 +102,7 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
             className="size-14 rounded-xl object-cover"
           />
         ) : (
-          <Avatar
-            name={team.name}
-            // Avatar 기본 크기 · 모양을 덮어씀 (cn이 클래스를 합치지 않아 !로 우선)
-            className="size-14! rounded-xl! text-lg! font-semibold"
-          />
+          <Avatar name={team.name} size="xl" shape="rounded" />
         )}
         <div className="flex flex-col gap-1 leading-normal">
           <span className="text-sm font-semibold">{team.name}</span>
