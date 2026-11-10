@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 
 import Avatar from '@/components/ui/Avatar';
@@ -25,11 +25,13 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
   const [draftName, setDraftName] = useState<string>();
   const [nameError, setNameError] = useState<string>();
   const [isRemoveLogoOpen, setIsRemoveLogoOpen] = useState(false);
-  // 불러오지 못한 로고 (주소 + 받은 시각). 다시 받으면 한 번 더 시도
-  const [brokenLogo, setBrokenLogo] = useState<string>();
+  // 불러오지 못한 로고 주소 (첫 글자로 대신 보여 줌)
+  const [brokenLogoUrl, setBrokenLogoUrl] = useState<string>();
+  const titleId = useId();
 
   if (teamQuery.isPending) return null;
-  if (teamQuery.isError) {
+  // 받아 둔 값이 있으면 다시 받기에 실패해도 폼을 그대로 둠
+  if (teamQuery.isError && !teamQuery.data) {
     return (
       <div className="flex flex-col items-start gap-3 py-16 leading-normal">
         <p className="text-sm font-semibold">
@@ -46,7 +48,10 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
   const name = draftName ?? team.name;
   const trimmedName = name.trim();
   const isChanged = trimmedName !== team.name;
-  const logoKey = `${team.logoUrl}@${teamQuery.dataUpdatedAt}`;
+  // 이름 저장 · 로고 지우기가 한 요청을 같이 써서 어느 쪽이 진행 중인지 나눔
+  const isRemovingLogo =
+    updateTeam.isPending && Boolean(updateTeam.variables.removeLogo);
+  const isSavingName = updateTeam.isPending && !isRemovingLogo;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -87,22 +92,22 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
   return (
     <form
       onSubmit={handleSubmit}
-      aria-labelledby="team-info-title"
+      aria-labelledby={titleId}
       className="flex w-[680px] max-w-full flex-col gap-5 rounded-xl bg-subtle p-5"
     >
       <h2
-        id="team-info-title"
+        id={titleId}
         className="border-b border-line pb-3 text-[15px] leading-normal font-semibold"
       >
         팀 정보
       </h2>
 
       <div className="flex items-center gap-4">
-        {team.logoUrl && logoKey !== brokenLogo ? (
+        {team.logoUrl && team.logoUrl !== brokenLogoUrl ? (
           <img
             src={team.logoUrl}
             alt={`${team.name} 로고`}
-            onError={() => setBrokenLogo(logoKey)}
+            onError={() => setBrokenLogoUrl(team.logoUrl ?? undefined)}
             className="size-14 rounded-xl object-cover"
           />
         ) : (
@@ -141,7 +146,7 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
         type="submit"
         className="self-start"
         disabled={!isChanged}
-        isLoading={updateTeam.isPending}
+        isLoading={isSavingName}
       >
         저장
       </Button>

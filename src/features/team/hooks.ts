@@ -9,7 +9,8 @@ import { useTeamStore } from '@/store/teamStore';
 export const teamKeys = {
   all: ['team'] as const,
   projects: (teamId: number) => [...teamKeys.all, 'projects', teamId] as const,
-  home: (projectId: number) => [...teamKeys.all, 'home', projectId] as const,
+  homes: () => [...teamKeys.all, 'home'] as const,
+  home: (projectId: number) => [...teamKeys.homes(), projectId] as const,
   members: (teamId: number) => [...teamKeys.all, 'members', teamId] as const,
   detail: (teamId: number) => [...teamKeys.all, 'detail', teamId] as const,
 };
@@ -45,7 +46,7 @@ export const useUpdateTeam = (teamId: number) => {
           : prev,
       );
       void queryClient.invalidateQueries({
-        queryKey: [...teamKeys.all, 'home'],
+        queryKey: teamKeys.homes(),
       });
     },
   });
