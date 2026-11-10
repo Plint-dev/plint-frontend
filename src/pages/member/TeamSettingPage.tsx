@@ -1,13 +1,23 @@
 import { useState } from 'react';
 
+import TeamInfoForm from '@/components/member/TeamInfoForm';
 import Button from '@/components/ui/Button';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import Select from '@/components/ui/Select';
 import Switch from '@/components/ui/Switch';
+import Tabs from '@/components/ui/Tabs';
 import useToast from '@/components/ui/useToast';
+import { useMember } from '@/features/auth/member';
 import { MAX_DIGEST_TIMES, MOCK_TEAM_NOTIFY } from '@/mocks/teamSetting';
 
 import type { NotifyMode, TeamNotifySettings } from '@/mocks/teamSetting';
+
+type SettingTab = 'INFO' | 'NOTIFY';
+
+const TABS: { value: SettingTab; label: string }[] = [
+  { value: 'INFO', label: '팀 정보' },
+  { value: 'NOTIFY', label: '알림' },
+];
 
 const MODE_OPTIONS: { value: NotifyMode; label: string }[] = [
   { value: 'INSTANT', label: '즉시' },
@@ -47,10 +57,12 @@ const LockIcon = () => (
   </svg>
 );
 
-// 15c 팀 설정 · 알림 (대표 관리자)
+// 15c 팀 설정 · 팀 정보 · 알림 (대표 관리자)
 const TeamSettingPage = () => {
+  const { team } = useMember();
   const { showToast } = useToast();
-  // TODO: 팀 알림 설정 API 연결
+  const [tab, setTab] = useState<SettingTab>('INFO');
+  // TODO: #40 팀 알림 설정 API 연결 (백엔드 #48 머지 후)
   const [settings, setSettings] = useState<TeamNotifySettings>(() =>
     structuredClone(MOCK_TEAM_NOTIFY),
   );
@@ -119,173 +131,177 @@ const TeamSettingPage = () => {
         팀 설정
       </h1>
 
-      <div role="tablist" aria-label="팀 설정" className="flex gap-6">
-        <span
-          role="tab"
-          aria-selected="true"
-          className="border-b-2 border-fg pb-2.5 text-sm leading-normal font-semibold"
-        >
-          알림
-        </span>
-      </div>
+      <Tabs
+        items={TABS}
+        value={tab}
+        onChange={(value) => setTab(value as SettingTab)}
+      />
 
-      <section
-        aria-labelledby="mail-notify-title"
-        className="flex w-[680px] max-w-full flex-col rounded-xl bg-subtle px-5 pt-5 pb-5"
-      >
-        <h2
-          id="mail-notify-title"
-          className="border-b border-line pb-3 text-[15px] leading-normal font-semibold"
-        >
-          메일 알림
-        </h2>
+      {tab === 'INFO' && <TeamInfoForm teamId={team.teamId} />}
 
-        {settings.groups.map((group) => (
-          <div key={group.label} className="flex flex-col gap-1 pt-4">
-            <h3 className="pb-1 text-xs leading-normal text-fg-sub">
-              {group.label}
-            </h3>
-            {group.items.map((item) => (
-              <div
-                key={item.key}
-                className="flex h-9 items-center justify-between gap-3"
-              >
-                <span className="text-sm leading-normal">{item.label}</span>
-                <span className="flex items-center gap-2">
-                  {item.isLocked && (
-                    <span title="항상 바로 메일로 받아요">
-                      <LockIcon />
+      {tab === 'NOTIFY' && (
+        <>
+          <section
+            aria-labelledby="mail-notify-title"
+            className="flex w-[680px] max-w-full flex-col rounded-xl bg-subtle px-5 pt-5 pb-5"
+          >
+            <h2
+              id="mail-notify-title"
+              className="border-b border-line pb-3 text-[15px] leading-normal font-semibold"
+            >
+              메일 알림
+            </h2>
+
+            {settings.groups.map((group) => (
+              <div key={group.label} className="flex flex-col gap-1 pt-4">
+                <h3 className="pb-1 text-xs leading-normal text-fg-sub">
+                  {group.label}
+                </h3>
+                {group.items.map((item) => (
+                  <div
+                    key={item.key}
+                    className="flex h-9 items-center justify-between gap-3"
+                  >
+                    <span className="text-sm leading-normal">{item.label}</span>
+                    <span className="flex items-center gap-2">
+                      {item.isLocked && (
+                        <span title="항상 바로 메일로 받아요">
+                          <LockIcon />
+                        </span>
+                      )}
+                      <SegmentedControl
+                        label={`${item.label} 알림`}
+                        options={MODE_OPTIONS}
+                        value={item.mode}
+                        onChange={(mode) => setMode(item.key, mode)}
+                        size="sm"
+                        disabled={item.isLocked}
+                      />
                     </span>
-                  )}
-                  <SegmentedControl
-                    label={`${item.label} 알림`}
-                    options={MODE_OPTIONS}
-                    value={item.mode}
-                    onChange={(mode) => setMode(item.key, mode)}
+                  </div>
+                ))}
+              </div>
+            ))}
+
+            <div className="flex flex-col gap-2 pt-4">
+              <div className="flex min-h-9 items-center justify-between gap-3">
+                <span className="text-sm leading-normal">
+                  요약 메일 받을 시간
+                </span>
+                <span className="flex flex-wrap items-center justify-end gap-2">
+                  {settings.digestTimes.map((time, index) => (
+                    <span
+                      key={time}
+                      className="flex items-center gap-1 rounded-lg bg-secondary pr-2"
+                    >
+                      <Select
+                        aria-label={`요약 메일 시간 ${index + 1}`}
+                        value={time}
+                        options={TIME_OPTIONS}
+                        onChange={(event) =>
+                          changeDigestTime(index, event.target.value)
+                        }
+                      />
+                      <button
+                        type="button"
+                        aria-label={`${time} 지우기`}
+                        onClick={() =>
+                          setDigestTimes(
+                            settings.digestTimes.filter((_, i) => i !== index),
+                          )
+                        }
+                        className="cursor-pointer text-xs text-fg-muted hover:text-fg"
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  ))}
+                  <Button
+                    variant="outline"
                     size="sm"
-                    disabled={item.isLocked}
+                    aria-label="요약 메일 시간 추가"
+                    disabled={settings.digestTimes.length >= MAX_DIGEST_TIMES}
+                    onClick={addDigestTime}
+                  >
+                    +
+                  </Button>
+                </span>
+              </div>
+              {timeError && (
+                <p
+                  role="alert"
+                  className="text-right text-xs leading-normal text-danger"
+                >
+                  {timeError}
+                </p>
+              )}
+
+              <div className="flex h-9 items-center justify-between gap-3">
+                <span className="text-sm leading-normal">방해 금지 시간</span>
+                <span className="flex items-center gap-2">
+                  <Switch
+                    label="방해 금지 시간"
+                    checked={settings.quietHours.isOn}
+                    onChange={(isOn) =>
+                      setSettings({
+                        ...settings,
+                        quietHours: { ...settings.quietHours, isOn },
+                      })
+                    }
+                  />
+                  <Select
+                    aria-label="방해 금지 시작"
+                    value={settings.quietHours.start}
+                    options={TIME_OPTIONS}
+                    disabled={!settings.quietHours.isOn}
+                    onChange={(event) =>
+                      setSettings({
+                        ...settings,
+                        quietHours: {
+                          ...settings.quietHours,
+                          start: event.target.value,
+                        },
+                      })
+                    }
+                  />
+                  <span aria-hidden="true" className="text-fg-muted">
+                    ~
+                  </span>
+                  <Select
+                    aria-label="방해 금지 끝"
+                    value={settings.quietHours.end}
+                    options={TIME_OPTIONS}
+                    disabled={!settings.quietHours.isOn}
+                    onChange={(event) =>
+                      setSettings({
+                        ...settings,
+                        quietHours: {
+                          ...settings.quietHours,
+                          end: event.target.value,
+                        },
+                      })
+                    }
                   />
                 </span>
               </div>
-            ))}
-          </div>
-        ))}
+              {settings.quietHours.isOn && (
+                <p className="text-right text-xs leading-normal text-fg-muted">
+                  이 시간에 생긴 메일은 끝나는 시각에 한 번에 보내요
+                </p>
+              )}
+            </div>
+          </section>
 
-        <div className="flex flex-col gap-2 pt-4">
-          <div className="flex min-h-9 items-center justify-between gap-3">
-            <span className="text-sm leading-normal">요약 메일 받을 시간</span>
-            <span className="flex flex-wrap items-center justify-end gap-2">
-              {settings.digestTimes.map((time, index) => (
-                <span
-                  key={time}
-                  className="flex items-center gap-1 rounded-lg bg-secondary pr-2"
-                >
-                  <Select
-                    aria-label={`요약 메일 시간 ${index + 1}`}
-                    value={time}
-                    options={TIME_OPTIONS}
-                    onChange={(event) =>
-                      changeDigestTime(index, event.target.value)
-                    }
-                  />
-                  <button
-                    type="button"
-                    aria-label={`${time} 지우기`}
-                    onClick={() =>
-                      setDigestTimes(
-                        settings.digestTimes.filter((_, i) => i !== index),
-                      )
-                    }
-                    className="cursor-pointer text-xs text-fg-muted hover:text-fg"
-                  >
-                    ✕
-                  </button>
-                </span>
-              ))}
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label="요약 메일 시간 추가"
-                disabled={settings.digestTimes.length >= MAX_DIGEST_TIMES}
-                onClick={addDigestTime}
-              >
-                +
-              </Button>
-            </span>
-          </div>
-          {timeError && (
-            <p
-              role="alert"
-              className="text-right text-xs leading-normal text-danger"
-            >
-              {timeError}
-            </p>
-          )}
-
-          <div className="flex h-9 items-center justify-between gap-3">
-            <span className="text-sm leading-normal">방해 금지 시간</span>
-            <span className="flex items-center gap-2">
-              <Switch
-                label="방해 금지 시간"
-                checked={settings.quietHours.isOn}
-                onChange={(isOn) =>
-                  setSettings({
-                    ...settings,
-                    quietHours: { ...settings.quietHours, isOn },
-                  })
-                }
-              />
-              <Select
-                aria-label="방해 금지 시작"
-                value={settings.quietHours.start}
-                options={TIME_OPTIONS}
-                disabled={!settings.quietHours.isOn}
-                onChange={(event) =>
-                  setSettings({
-                    ...settings,
-                    quietHours: {
-                      ...settings.quietHours,
-                      start: event.target.value,
-                    },
-                  })
-                }
-              />
-              <span aria-hidden="true" className="text-fg-muted">
-                ~
-              </span>
-              <Select
-                aria-label="방해 금지 끝"
-                value={settings.quietHours.end}
-                options={TIME_OPTIONS}
-                disabled={!settings.quietHours.isOn}
-                onChange={(event) =>
-                  setSettings({
-                    ...settings,
-                    quietHours: {
-                      ...settings.quietHours,
-                      end: event.target.value,
-                    },
-                  })
-                }
-              />
-            </span>
-          </div>
-          {settings.quietHours.isOn && (
-            <p className="text-right text-xs leading-normal text-fg-muted">
-              이 시간에 생긴 메일은 끝나는 시각에 한 번에 보내요
-            </p>
-          )}
-        </div>
-      </section>
-
-      <Button
-        size="lg"
-        className="self-start"
-        isLoading={isSaving}
-        onClick={handleSave}
-      >
-        저장
-      </Button>
+          <Button
+            size="lg"
+            className="self-start"
+            isLoading={isSaving}
+            onClick={handleSave}
+          >
+            저장
+          </Button>
+        </>
+      )}
     </div>
   );
 };
