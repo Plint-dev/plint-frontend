@@ -12,7 +12,7 @@ import Dropdown from '@/components/ui/Dropdown';
 import DropdownDivider from '@/components/ui/DropdownDivider';
 import DropdownItem from '@/components/ui/DropdownItem';
 import { formatMonthDay } from '@/lib/date';
-import { REVIEW_FIELD_LABEL } from '@/mocks/review';
+import { FIELD_LABEL } from '@/types/code';
 
 import type {
   RequirementDetail,
@@ -24,6 +24,9 @@ interface RequirementDetailPanelProps {
   // 목록 값으로 먼저 그리고, 상세(REQ-02)가 오면 이전 문장 · 결정 · 섹션을 더함
   requirement: RequirementListItem;
   detail: RequirementDetail | undefined;
+  isDetailError: boolean;
+  onDetailRetry: () => void;
+  // 저장하는 동안에도 드롭다운은 그대로 두고(포커스 유지) '저장 중'으로 표시, 다시 고르지 않게 막음
   isPriorityUpdating: boolean;
   // 관리자 + 기획만 우선순위를 고를 수 있음. 그 외는 읽기만
   canChangePriority: boolean;
@@ -43,6 +46,8 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 const RequirementDetailPanel = ({
   requirement,
   detail,
+  isDetailError,
+  onDetailRetry,
   isPriorityUpdating,
   canChangePriority,
   onPriorityChange,
@@ -50,13 +55,17 @@ const RequirementDetailPanel = ({
   const navigate = useNavigate();
   const isDeleted = requirement.deleted;
   const isConfirmed = requirement.priorityConfirmed;
-  const priorityText = getPriorityText(requirement.priority, isConfirmed);
+  const priorityText = `${getPriorityText(requirement.priority, isConfirmed)}${
+    isPriorityUpdating ? ' · 저장 중' : ''
+  }`;
 
   const renderPriorityItem = (priority: RequirementPriority) => (
     <DropdownItem
       key={priority}
       isSelected={priority === requirement.priority}
-      onClick={() => onPriorityChange(priority)}
+      onClick={() => {
+        if (!isPriorityUpdating) onPriorityChange(priority);
+      }}
       className="min-w-60 py-2.5"
     >
       <span className="flex flex-col gap-0.5">
@@ -93,6 +102,19 @@ const RequirementDetailPanel = ({
         </>
       )}
 
+      {isDetailError && (
+        <p role="alert" className="text-xs text-fg-sub">
+          이전 문장 · 결정 · 출처를 불러오지 못했어요.{' '}
+          <button
+            type="button"
+            onClick={onDetailRetry}
+            className="cursor-pointer font-medium text-primary"
+          >
+            다시 시도
+          </button>
+        </p>
+      )}
+
       <dl className="flex flex-col gap-3.5">
         {detail?.decision && (
           <>
@@ -106,14 +128,12 @@ const RequirementDetailPanel = ({
         {/* TODO: 문단 위치 · 변경 내용(v2에서 수정)은 REQ-02에 없어 섹션만 (백엔드 이슈 요청) */}
         {detail?.section && <Row label="출처">{detail.section}</Row>}
         <Row label="분야">
-          {requirement.fields
-            .map((field) => REVIEW_FIELD_LABEL[field])
-            .join(', ')}
+          {requirement.fields.map((field) => FIELD_LABEL[field]).join(', ')}
         </Row>
         <div className="flex items-center gap-3 text-[13px] leading-normal">
           <dt className="w-[88px] shrink-0 text-fg-sub">우선순위</dt>
           <dd>
-            {canChangePriority && !isDeleted && !isPriorityUpdating ? (
+            {canChangePriority && !isDeleted ? (
               <Dropdown
                 align="right"
                 triggerLabel={`우선순위, 현재 ${priorityText}`}

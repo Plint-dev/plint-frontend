@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -11,8 +12,9 @@ import DropdownItem from '@/components/ui/DropdownItem';
 import Pagination from '@/components/ui/Pagination';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
-import { useVersion, useVersions } from '@/features/document/hooks';
+import { useVersionSections, useVersions } from '@/features/document/hooks';
 import {
+  requirementKeys,
   useRequirement,
   useRequirements,
   useUpdatePriority,
@@ -23,7 +25,7 @@ import {
   canAddRequirement,
   canChangeRequirementPriority,
 } from '@/lib/permission';
-import { REVIEW_FIELD_LABEL } from '@/mocks/review';
+import { FIELD, FIELD_LABEL } from '@/types/code';
 
 import type {
   FilterKind,
@@ -33,10 +35,11 @@ import type {
   RequirementChange,
   RequirementListItem,
   RequirementListParams,
+  RequirementListResponse,
   RequirementPriority,
   RequirementSort,
 } from '@/features/requirement/types';
-import type { ReviewField } from '@/mocks/review';
+import type { Field } from '@/types/code';
 
 type SortKey = 'RECENT' | 'DOCUMENT' | 'ISSUE';
 
@@ -70,22 +73,63 @@ const useDebouncedValue = <T,>(value: T, delayMs: number) => {
 
 // 08 요구사항: 표 + 상세 패널 (08a), 필터 추가 (08b · 08d), 우선순위 고르기 (08c),
 // 검색 결과 없음 (08e). 기획 직무 전용 (메뉴에서 나뉨). 거르기 · 정렬 · 페이지는 서버(REQ-01)
+// 프로젝트를 바꾸면 검색어 · 필터 · 페이지를 처음부터 (key로 새로 그림)
 const RequirementListPage = () => {
+  const { projectsQuery, project } = useCurrentProject();
+
+  if (projectsQuery.isPending) return null;
+  if (projectsQuery.isError) {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
+        <p className="text-sm text-fg-sub">
+          {getErrorMessage(projectsQuery.error)}
+        </p>
+        <Button variant="outline" onClick={() => void projectsQuery.refetch()}>
+          다시 시도
+        </Button>
+      </div>
+    );
+  }
+  if (!project) {
+    return (
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-2 text-center leading-normal">
+        <p className="text-base font-semibold">아직 요구사항이 없어요</p>
+        <p className="text-[13px] text-fg-sub">
+          기획서를 올리면 AI가 요구사항을 뽑아 드려요
+        </p>
+      </div>
+    );
+  }
+  return (
+    <RequirementListContent
+      key={project.projectId}
+      projectId={project.projectId}
+    />
+  );
+};
+
+const RequirementListContent = ({ projectId }: { projectId: number }) => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { showToast } = useToast();
   const { jobs, isAdmin } = useMember().team;
   const viewer = { jobs, isAdmin };
-  const { projectsQuery, project } = useCurrentProject();
-  const projectId = project?.projectId;
 
   const [query, setQuery] = useState('');
-  const [field, setField] = useState<ReviewField | 'ALL'>('ALL');
+  const [field, setField] = useState<Field | 'ALL'>('ALL');
   const [section, setSection] = useState<string | null>(null);
   const [filters, setFilters] = useState<RequirementFilterValues>({});
   const [sort, setSort] = useState<SortKey>('RECENT');
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const searchQuery = useDebouncedValue(query.trim(), SEARCH_DELAY_MS);
+  // 검색어는 실제로 보낼 때(입력을 멈춘 뒤) 첫 페이지로 (글자마다 이전 검색어로 한 번 더 부르지 않게)
+  const [lastSearch, setLastSearch] = useState(searchQuery);
+  if (searchQuery !== lastSearch) {
+    setLastSearch(searchQuery);
+    setPage(1);
+    setSelectedId(null);
+  }
 
   const params: RequirementListParams = {
     q: searchQuery || undefined,
@@ -106,11 +150,15 @@ const RequirementListPage = () => {
   const versionsQuery = useVersions(projectId);
   const latestVersionId =
     versionsQuery.data?.find((version) => version.latest)?.versionId ?? null;
-  const sections = useVersion(latestVersionId).data?.sections ?? [];
+  const sections = useVersionSections(latestVersionId).data ?? [];
 
   const list = listQuery.data;
   const items = list?.items ?? [];
   const totalPages = Math.max(1, list?.totalPages ?? 1);
+  // 우선순위를 바꿔 마지막 페이지가 비면 남은 마지막 페이지로 (빈 페이지에 갇히지 않게)
+  if (list && list.page === page && page > totalPages) {
+    setPage(totalPages);
+  }
   // 고른 요구사항이 목록에서 빠지면(필터 · 페이지) 지금 페이지 첫 요구사항을 보여 줌
   const selected =
     items.find((item) => item.requirementId === selectedId) ?? items[0];
@@ -143,14 +191,35 @@ const RequirementListPage = () => {
     resetPosition();
   };
 
-  // 바꾼 뒤 우선순위 필터에서 빠지면 다시 불러온 목록의 첫 요구사항을 보여 줌 (08d)
+  // 바꾼 뒤 우선순위 필터에서 빠지면 같은 자리의 다음 요구사항을 보여 줌 (08d)
   const handlePriorityChange = (
     target: RequirementListItem,
     priority: RequirementPriority,
-  ) =>
+  ) => {
+    if (updatePriority.isPending) return;
+    const index = items.findIndex(
+      (item) => item.requirementId === target.requirementId,
+    );
     updatePriority.mutate(
       { requirementId: target.requirementId, priority },
       {
+        // 목록을 다시 불러온 뒤에 불림
+        onSuccess: () => {
+          const fresh = queryClient.getQueryData<RequirementListResponse>(
+            requirementKeys.list(projectId, params),
+          );
+          if (
+            !fresh ||
+            fresh.items.some(
+              (item) => item.requirementId === target.requirementId,
+            )
+          ) {
+            return;
+          }
+          const next =
+            fresh.items[Math.min(index, fresh.items.length - 1)] ?? null;
+          setSelectedId(next?.requirementId ?? null);
+        },
         onError: (error) => {
           // 권한 없음은 전체 처리(ForbiddenHandler)가 알림
           if (isApiError(error, 'COMMON_403_FORBIDDEN')) return;
@@ -158,18 +227,7 @@ const RequirementListPage = () => {
         },
       },
     );
-
-  if (projectsQuery.isPending) return null;
-  if (!project) {
-    return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-2 text-center leading-normal">
-        <p className="text-base font-semibold">아직 요구사항이 없어요</p>
-        <p className="text-[13px] text-fg-sub">
-          기획서를 올리면 AI가 요구사항을 뽑아 드려요
-        </p>
-      </div>
-    );
-  }
+  };
 
   const emptyState =
     list?.emptyReason === 'FILTER' ? (
@@ -232,23 +290,20 @@ const RequirementListPage = () => {
             aria-label="요구사항 검색"
             placeholder="문장, R-번호 검색"
             value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              resetPosition();
-            }}
+            onChange={(event) => setQuery(event.target.value)}
             className="h-10 w-[200px] rounded-[10px] border border-input-border bg-surface px-3 text-[13px] leading-normal outline-none placeholder:text-fg-sub focus:border-primary"
           />
           <Dropdown
-            triggerLabel={`분야, 현재 ${field === 'ALL' ? '전체' : REVIEW_FIELD_LABEL[field]}`}
+            triggerLabel={`분야, 현재 ${field === 'ALL' ? '전체' : FIELD_LABEL[field]}`}
             triggerClassName={CHIP_CLASS}
             trigger={
               <>
-                분야: {field === 'ALL' ? '전체' : REVIEW_FIELD_LABEL[field]}
+                분야: {field === 'ALL' ? '전체' : FIELD_LABEL[field]}
                 <ArrowDownIcon size={12} />
               </>
             }
           >
-            {(['ALL', 'POLICY', 'UX', 'TECH'] as const).map((value) => (
+            {(['ALL', ...Object.values(FIELD)] as const).map((value) => (
               <DropdownItem
                 key={value}
                 isSelected={field === value}
@@ -257,7 +312,7 @@ const RequirementListPage = () => {
                   resetPosition();
                 }}
               >
-                {value === 'ALL' ? '전체' : REVIEW_FIELD_LABEL[value]}
+                {value === 'ALL' ? '전체' : FIELD_LABEL[value]}
               </DropdownItem>
             ))}
           </Dropdown>
@@ -351,7 +406,12 @@ const RequirementListPage = () => {
             key={selected.requirementId}
             requirement={selected}
             detail={detail}
-            isPriorityUpdating={updatePriority.isPending}
+            isDetailError={detailQuery.isError}
+            onDetailRetry={() => void detailQuery.refetch()}
+            isPriorityUpdating={
+              updatePriority.isPending &&
+              updatePriority.variables.requirementId === selected.requirementId
+            }
             canChangePriority={canChangeRequirementPriority(viewer)}
             onPriorityChange={(priority) =>
               handlePriorityChange(selected, priority)

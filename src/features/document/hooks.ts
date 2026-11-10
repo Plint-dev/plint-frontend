@@ -70,6 +70,18 @@ export const useVersion = (versionId: number | null) =>
     staleTime: 0,
   });
 
+// 원문의 최상위 섹션 제목만 (요구사항 섹션 필터). 원문 · PDF 링크는 안 쓰니 자주 다시 부르지 않음
+const SECTIONS_STALE_MS = 5 * 60 * 1000;
+
+export const useVersionSections = (versionId: number | null) =>
+  useQuery({
+    queryKey: documentKeys.version(versionId ?? 0),
+    queryFn: () => documentApi.getVersion(versionId ?? 0),
+    enabled: versionId !== null,
+    staleTime: SECTIONS_STALE_MS,
+    select: (detail) => detail.sections,
+  });
+
 // DOC-06 추출 확인 중 다시 올리기. 같은 버전의 원문 · 확인 항목이 바뀜
 export const useReplaceFile = () => {
   const queryClient = useQueryClient();

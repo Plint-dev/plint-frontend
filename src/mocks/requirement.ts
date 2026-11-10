@@ -2,9 +2,12 @@
 
 import type { ReviewField } from '@/mocks/review';
 
-export type RequirementPriority = 'MUST' | 'SHOULD' | 'COULD' | 'EXCLUDED';
+import type {
+  RequirementChange,
+  RequirementPriority,
+} from '@/features/requirement/types';
 
-export type RequirementChange = 'MODIFIED' | 'ADDED' | 'DELETED';
+export type { RequirementChange, RequirementPriority };
 
 export interface Requirement {
   id: number;

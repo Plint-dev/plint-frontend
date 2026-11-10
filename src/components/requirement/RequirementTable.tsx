@@ -3,7 +3,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 
 import { getPriorityText } from '@/components/requirement/requirementLabels';
 import { cn } from '@/lib/cn';
-import { REVIEW_FIELD_LABEL } from '@/mocks/review';
+import { FIELD_LABEL } from '@/types/code';
 
 import type { RequirementListItem } from '@/features/requirement/types';
 
@@ -90,7 +90,7 @@ const RequirementTable = ({
               <td className={cn(CELL_CLASS, 'truncate')}>
                 {/* 표에는 첫 분야만, 전체는 상세 패널에서 */}
                 {requirement.fields[0]
-                  ? REVIEW_FIELD_LABEL[requirement.fields[0]]
+                  ? FIELD_LABEL[requirement.fields[0]]
                   : '-'}
               </td>
               <td
