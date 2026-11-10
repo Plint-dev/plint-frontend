@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
+import Avatar from '@/components/ui/Avatar';
 import Button from '@/components/ui/Button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Input from '@/components/ui/Input';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
@@ -23,6 +25,9 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
   // 고치기 전에는 서버 값을 그대로 보여 줌
   const [draftName, setDraftName] = useState<string>();
   const [nameError, setNameError] = useState<string>();
+  const [isRemoveLogoOpen, setIsRemoveLogoOpen] = useState(false);
+  // 불러오지 못한 로고 주소 (첫 글자로 대신 보여 줌)
+  const [brokenLogoUrl, setBrokenLogoUrl] = useState<string>();
 
   if (teamQuery.isPending) return null;
   if (teamQuery.isError) {
@@ -53,7 +58,10 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
       { name: trimmedName },
       {
         onSuccess: () => {
-          setDraftName(undefined);
+          // 저장하는 동안 더 고쳤으면 그 내용은 남김
+          setDraftName((draft) =>
+            draft?.trim() === trimmedName ? undefined : draft,
+          );
           showToast({ message: '팀 이름을 바꿨어요' });
         },
         onError: showApiError,
@@ -62,6 +70,7 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
   };
 
   const handleRemoveLogo = () => {
+    setIsRemoveLogoOpen(false);
     updateTeam.mutate(
       { removeLogo: true },
       {
@@ -85,19 +94,19 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
       </h2>
 
       <div className="flex items-center gap-4">
-        {team.logoUrl ? (
+        {team.logoUrl && team.logoUrl !== brokenLogoUrl ? (
           <img
             src={team.logoUrl}
             alt={`${team.name} 로고`}
+            onError={() => setBrokenLogoUrl(team.logoUrl ?? undefined)}
             className="size-14 rounded-xl object-cover"
           />
         ) : (
-          <span
-            aria-hidden="true"
-            className="inline-flex size-14 items-center justify-center rounded-xl bg-avatar text-lg font-semibold"
-          >
-            {team.name.slice(0, 1)}
-          </span>
+          <Avatar
+            name={team.name}
+            // Avatar 기본 크기 · 모양을 덮어씀 (cn이 클래스를 합치지 않아 !로 우선)
+            className="size-14! rounded-xl! text-lg! font-semibold"
+          />
         )}
         <div className="flex flex-col gap-1 leading-normal">
           <span className="text-sm font-semibold">{team.name}</span>
@@ -109,7 +118,7 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
             size="sm"
             className="ml-auto"
             disabled={updateTeam.isPending}
-            onClick={handleRemoveLogo}
+            onClick={() => setIsRemoveLogoOpen(true)}
           >
             로고 지우기
           </Button>
@@ -136,6 +145,16 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
       >
         저장
       </Button>
+
+      <ConfirmDialog
+        isOpen={isRemoveLogoOpen}
+        type="danger"
+        title="로고를 지울까요?"
+        description="지금은 로고를 다시 올릴 수 없어요."
+        confirmLabel="지우기"
+        onConfirm={handleRemoveLogo}
+        onCancel={() => setIsRemoveLogoOpen(false)}
+      />
     </form>
   );
 };

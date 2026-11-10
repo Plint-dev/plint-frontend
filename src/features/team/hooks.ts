@@ -27,14 +27,15 @@ export const useUpdateTeam = (teamId: number) => {
 
   return useMutation({
     mutationFn: (body: TeamUpdateRequest) => teamApi.updateTeam(teamId, body),
-    onSuccess: async (updated) => {
+    // 바뀐 값은 응답으로 바로 반영하고, 내 정보 · 홈은 기다리지 않고 다시 받음
+    onSuccess: (updated) => {
       queryClient.setQueryData<TeamInfo>(teamKeys.detail(teamId), (prev) =>
         prev ? { ...prev, name: updated.name, logoUrl: updated.logoUrl } : prev,
       );
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: meQuery.queryKey }),
-        queryClient.invalidateQueries({ queryKey: [...teamKeys.all, 'home'] }),
-      ]);
+      void queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
+      void queryClient.invalidateQueries({
+        queryKey: [...teamKeys.all, 'home'],
+      });
     },
   });
 };

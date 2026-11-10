@@ -132,15 +132,21 @@ const TeamSettingPage = () => {
       </h1>
 
       <Tabs
+        label="팀 설정"
         items={TABS}
         value={tab}
         onChange={(value) => setTab(value as SettingTab)}
       />
 
-      {tab === 'INFO' && <TeamInfoForm teamId={team.teamId} />}
+      {/* 팀을 바꾸면 쓰던 이름이 다른 팀에 저장되지 않게 새로 그림 */}
+      {tab === 'INFO' && (
+        <div role="tabpanel" aria-label="팀 정보">
+          <TeamInfoForm key={team.teamId} teamId={team.teamId} />
+        </div>
+      )}
 
       {tab === 'NOTIFY' && (
-        <>
+        <div role="tabpanel" aria-label="알림" className="flex flex-col gap-6">
           <section
             aria-labelledby="mail-notify-title"
             className="flex w-[680px] max-w-full flex-col rounded-xl bg-subtle px-5 pt-5 pb-5"
@@ -300,7 +306,7 @@ const TeamSettingPage = () => {
           >
             저장
           </Button>
-        </>
+        </div>
       )}
     </div>
   );
