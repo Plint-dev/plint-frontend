@@ -1,4 +1,4 @@
-import type { Job } from '@/types/code';
+import type { Field, Job } from '@/types/code';
 
 // 백엔드 team · project DTO와 같은 필드 이름
 
@@ -88,4 +88,15 @@ export interface HomeResponse {
     newApplicants: number;
     interviewsToday: number;
   } | null;
+}
+
+// TEAM-03 멤버 목록 한 줄 (대표 관리자에게만 오는 actions · blocked는 멤버 관리 #37에서)
+export interface TeamMember {
+  memberId: number;
+  userId: number;
+  name: string;
+  // OWNER 대표 관리자 · ADMIN 관리자 · PROPOSER 그 외 멤버
+  role: 'OWNER' | 'ADMIN' | 'PROPOSER';
+  jobs: Job[];
+  fields: Field[];
 }

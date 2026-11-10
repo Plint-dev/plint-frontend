@@ -9,7 +9,16 @@ export const teamKeys = {
   all: ['team'] as const,
   projects: (teamId: number) => [...teamKeys.all, 'projects', teamId] as const,
   home: (projectId: number) => [...teamKeys.all, 'home', projectId] as const,
+  members: (teamId: number) => [...teamKeys.all, 'members', teamId] as const,
 };
+
+// TEAM-03 (이슈 담당자 고르기 등)
+export const useTeamMembers = (teamId: number, isEnabled = true) =>
+  useQuery({
+    queryKey: teamKeys.members(teamId),
+    queryFn: () => teamApi.getMembers(teamId),
+    enabled: isEnabled,
+  });
 
 export const useProjects = (teamId: number) =>
   useQuery({
