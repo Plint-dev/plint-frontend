@@ -130,7 +130,9 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
       onSuccess: () => {
         setIsRequestOpen(false);
         showToast({
-          message: `${names} 님에게 의견을 요청했어요 (${formatMonthDay(request.deadline)}까지)`,
+          message: request.deadline
+            ? `${names} 님에게 의견을 요청했어요 (${formatMonthDay(request.deadline)}까지)`
+            : `${names} 님에게 의견을 요청했어요`,
         });
       },
       onError: showApiError,
@@ -142,14 +144,15 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
       onSuccess: () => showToast({ message: '의견을 보냈어요' }),
       onError: showApiError,
     });
-  const handleOpinionEdit = (opinionId: number, body: string) =>
-    editOpinion.mutate(
-      { opinionId, body },
-      {
-        onSuccess: () => showToast({ message: '의견을 고쳤어요' }),
-        onError: showApiError,
-      },
-    );
+  const handleOpinionEdit = async (opinionId: number, body: string) => {
+    try {
+      await editOpinion.mutateAsync({ opinionId, body });
+      showToast({ message: '의견을 고쳤어요' });
+    } catch (error) {
+      showApiError(error);
+      throw error;
+    }
+  };
 
   // 승인 + 수정안이면 서버가 원문에 반영 (원문 반영은 백엔드 준비 중)
   const handleDecide = ({ result, reason, change }: DecisionDraft) =>

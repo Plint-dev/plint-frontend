@@ -24,7 +24,8 @@ interface OpinionListProps {
   opinions: IssueOpinion[];
   // 결정이 끝난 이슈면 내 의견도 고칠 수 없음
   canEdit: boolean;
-  onEdit: (id: number, body: string) => void;
+  // 저장에 성공하면 편집을 닫음 (실패하면 고친 글을 그대로 둠)
+  onEdit: (id: number, body: string) => Promise<unknown>;
 }
 
 // 09b 의견 목록 · 09i 내 의견 수정
@@ -32,6 +33,7 @@ const OpinionList = ({ opinions, canEdit, onEdit }: OpinionListProps) => {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
   const startEdit = (opinion: IssueOpinion) => {
     setEditingId(opinion.id);
@@ -39,14 +41,21 @@ const OpinionList = ({ opinions, canEdit, onEdit }: OpinionListProps) => {
     setError('');
   };
 
-  // 고치기는 의견 수정(ISS-11). 이미 결정된 이슈면 409 (화면이 안내)
-  const save = (id: number) => {
+  // 고치기는 의견 수정(ISS-11). 이미 결정된 이슈면 409 → 오류 알림 후 편집 칸은 그대로
+  const save = async (id: number) => {
     if (!draft.trim()) {
       setError('의견 내용을 입력해 주세요.');
       return;
     }
-    onEdit(id, draft.trim());
-    setEditingId(null);
+    setIsSaving(true);
+    try {
+      await onEdit(id, draft.trim());
+      setEditingId(null);
+    } catch {
+      // 알림은 부르는 쪽에서
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   if (opinions.length === 0) {
@@ -103,7 +112,11 @@ const OpinionList = ({ opinions, canEdit, onEdit }: OpinionListProps) => {
                   >
                     취소
                   </Button>
-                  <Button size="sm" onClick={() => save(opinion.id)}>
+                  <Button
+                    size="sm"
+                    isLoading={isSaving}
+                    onClick={() => void save(opinion.id)}
+                  >
                     저장
                   </Button>
                 </div>

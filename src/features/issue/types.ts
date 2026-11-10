@@ -212,11 +212,11 @@ export interface OpinionCandidates {
   members: OpinionCandidate[];
 }
 
-// ISS-07 의견 요청 보내기 (관리자). deadline은 오늘 이후, 이슈 결정 기한 이전
+// ISS-07 의견 요청 보내기 (관리자). deadline은 오늘부터 이슈 결정 기한까지 (없으면 기한 없음)
 export interface OpinionRequestCreate {
   userIds: number[];
   content: string;
-  deadline: string;
+  deadline?: string;
 }
 
 // ISS-10 결정. 요구사항이 걸린 이슈를 승인할 때 changes 필수, 그 밖에는 보내지 않음

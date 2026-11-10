@@ -30,15 +30,23 @@ interface OpinionRequestModalProps {
 
 const DEFAULT_DEADLINE_DAYS = 14;
 
-// 내일부터 이슈 결정 기한(없으면 2주)까지. 서버가 오늘 이후만 받음
+// 기한 없이 보내기 (이슈 결정 기한이 이미 지난 경우)
+const NO_DEADLINE = '';
+
+// 오늘부터 이슈 결정 기한(없으면 2주)까지, 당일 포함 (서버 기준)
+// 결정 기한이 지났으면 고를 날이 없어 기한 없이 보냄
 const getDeadlineOptions = (issueDeadline: string | null) => {
-  const lastDay = Math.max(
-    1,
-    issueDeadline ? daysUntil(issueDeadline) : DEFAULT_DEADLINE_DAYS,
-  );
-  return Array.from({ length: lastDay }, (_, index) => {
-    const date = addDaysFromToday(index + 1);
-    return { value: date, label: formatMonthDay(date) };
+  const lastDay = issueDeadline
+    ? daysUntil(issueDeadline)
+    : DEFAULT_DEADLINE_DAYS;
+  if (lastDay < 0) return [{ value: NO_DEADLINE, label: '기한 없음' }];
+  return Array.from({ length: lastDay + 1 }, (_, day) => {
+    const date = addDaysFromToday(day);
+    return {
+      value: date,
+      label:
+        day === 0 ? `${formatMonthDay(date)} (오늘)` : formatMonthDay(date),
+    };
   });
 };
 
@@ -59,9 +67,11 @@ const OpinionRequestModal = ({
   const deadlineOptions = getDeadlineOptions(issueDeadline);
   const recommended = candidates?.recommended ?? [];
   const others = candidates?.members ?? [];
-  // 시안처럼 첫 추천 팀원(아직 답하지 않은)을 골라 둔 채로 열림
+  // 시안처럼 첫 추천 팀원(아직 요청 · 답하지 않은)을 골라 둔 채로 열림
   const [selectedIds, setSelectedIds] = useState<number[] | null>(null);
-  const firstRecommended = recommended.find((member) => !member.answered);
+  const firstRecommended = recommended.find(
+    (member) => !member.answered && !member.alreadyRequested,
+  );
   const selected =
     selectedIds ?? (firstRecommended ? [firstRecommended.userId] : []);
   const [content, setContent] = useState('');
@@ -111,7 +121,11 @@ const OpinionRequestModal = ({
     };
     setErrors(nextErrors);
     if (nextErrors.members || nextErrors.content) return;
-    onSubmit({ userIds: selected, content: content.trim(), deadline });
+    onSubmit({
+      userIds: selected,
+      content: content.trim(),
+      deadline: deadline || undefined,
+    });
   };
 
   const renderMemberOption = (member: IssueMember) => {
@@ -148,7 +162,13 @@ const OpinionRequestModal = ({
           >
             {memberJobLabel(member)}
           </span>
-          {isDisabled && <span className="text-xs">이미 답함</span>}
+          {isDisabled ? (
+            <span className="text-xs">이미 답함</span>
+          ) : (
+            member.alreadyRequested && (
+              <span className="text-xs text-fg-muted">요청함</span>
+            )
+          )}
         </label>
       </li>
     );

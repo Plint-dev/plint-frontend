@@ -104,9 +104,6 @@ export const formatDDay = (dDay?: number | null) => {
   return dDay > 0 ? `D-${dDay}` : `D+${-dDay}`;
 };
 
-export const formatDate = (date: Date) =>
-  `${date.getMonth() + 1}/${date.getDate()}`;
-
 // 목록 요청자 칸: 직접 올린 이슈는 올린 사람, 그 외는 출처
 export const requesterLabel = ({
   requester,

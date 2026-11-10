@@ -97,16 +97,20 @@ export const useMyOpinionRequests = (projectId: number | undefined) =>
     enabled: projectId !== undefined,
   });
 
-// AI 참고 선택지를 만드는 동안 다시 부르는 간격
+// AI 참고 선택지를 만드는 동안 다시 부르는 간격 · 최대 횟수 (약 3분, 그 뒤엔 다시 열 때 확인)
 const OPTIONS_POLL_MS = 2000;
+const OPTIONS_MAX_POLLS = 90;
 
-// ISS-05. 만드는 중(GENERATING)이면 끝날 때까지 다시 부름
+// ISS-05. 만드는 중(GENERATING)이면 끝날 때까지 다시 부름 (결정된 이슈는 서버가 새로 만들지 않음)
 export const useIssueOptions = (issueId: number) =>
   useQuery({
     queryKey: issueKeys.options(issueId),
     queryFn: () => issueApi.getOptions(issueId),
     refetchInterval: (query) =>
-      query.state.data?.status === 'GENERATING' ? OPTIONS_POLL_MS : false,
+      query.state.data?.status === 'GENERATING' &&
+      query.state.dataUpdateCount < OPTIONS_MAX_POLLS
+        ? OPTIONS_POLL_MS
+        : false,
   });
 
 // 실패한 AI 선택지 다시 만들기 (DOC-09 AI 작업 다시 시도) → 다시 불러와 GENERATING부터
