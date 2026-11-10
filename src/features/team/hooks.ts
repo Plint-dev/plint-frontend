@@ -21,18 +21,29 @@ export const useTeam = (teamId: number) =>
     queryFn: () => teamApi.getTeam(teamId),
   });
 
-// TEAM-10. 팀 이름은 내 정보(상단 바 팀 목록) · 홈(시작하기)에도 나와서 함께 새로 받음
+// TEAM-10. 팀 이름은 내 정보(상단 바 팀 목록) · 홈(시작하기)에도 나와서 함께 바꿈
 export const useUpdateTeam = (teamId: number) => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (body: TeamUpdateRequest) => teamApi.updateTeam(teamId, body),
-    // 바뀐 값은 응답으로 바로 반영하고, 내 정보 · 홈은 기다리지 않고 다시 받음
+    // 바뀐 값은 응답으로 바로 반영하고, 홈은 기다리지 않고 다시 받음
     onSuccess: (updated) => {
       queryClient.setQueryData<TeamInfo>(teamKeys.detail(teamId), (prev) =>
         prev ? { ...prev, name: updated.name, logoUrl: updated.logoUrl } : prev,
       );
-      void queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
+      queryClient.setQueryData(meQuery.queryKey, (prev) =>
+        prev
+          ? {
+              ...prev,
+              teams: prev.teams.map((item) =>
+                item.teamId === teamId
+                  ? { ...item, teamName: updated.name }
+                  : item,
+              ),
+            }
+          : prev,
+      );
       void queryClient.invalidateQueries({
         queryKey: [...teamKeys.all, 'home'],
       });

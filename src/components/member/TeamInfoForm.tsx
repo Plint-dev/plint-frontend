@@ -8,9 +8,8 @@ import Input from '@/components/ui/Input';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { useTeam, useUpdateTeam } from '@/features/team/hooks';
-import { getErrorMessage } from '@/lib/apiError';
-
-const MAX_NAME_LENGTH = 50;
+import { TEAM_NAME_MAX_LENGTH } from '@/features/team/types';
+import { getErrorMessage, isApiError } from '@/lib/apiError';
 
 interface TeamInfoFormProps {
   teamId: number;
@@ -26,8 +25,8 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
   const [draftName, setDraftName] = useState<string>();
   const [nameError, setNameError] = useState<string>();
   const [isRemoveLogoOpen, setIsRemoveLogoOpen] = useState(false);
-  // 불러오지 못한 로고 주소 (첫 글자로 대신 보여 줌)
-  const [brokenLogoUrl, setBrokenLogoUrl] = useState<string>();
+  // 불러오지 못한 로고 (주소 + 받은 시각). 다시 받으면 한 번 더 시도
+  const [brokenLogo, setBrokenLogo] = useState<string>();
 
   if (teamQuery.isPending) return null;
   if (teamQuery.isError) {
@@ -47,6 +46,7 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
   const name = draftName ?? team.name;
   const trimmedName = name.trim();
   const isChanged = trimmedName !== team.name;
+  const logoKey = `${team.logoUrl}@${teamQuery.dataUpdatedAt}`;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -64,7 +64,11 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
           );
           showToast({ message: '팀 이름을 바꿨어요' });
         },
-        onError: showApiError,
+        // 이름 검사 실패는 칸 아래에
+        onError: (error) =>
+          isApiError(error, 'COMMON_400_VALIDATION')
+            ? setNameError(getErrorMessage(error))
+            : showApiError(error),
       },
     );
   };
@@ -94,11 +98,11 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
       </h2>
 
       <div className="flex items-center gap-4">
-        {team.logoUrl && team.logoUrl !== brokenLogoUrl ? (
+        {team.logoUrl && logoKey !== brokenLogo ? (
           <img
             src={team.logoUrl}
             alt={`${team.name} 로고`}
-            onError={() => setBrokenLogoUrl(team.logoUrl ?? undefined)}
+            onError={() => setBrokenLogo(logoKey)}
             className="size-14 rounded-xl object-cover"
           />
         ) : (
@@ -124,9 +128,9 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
       <Input
         label="팀 이름"
         value={name}
-        maxLength={MAX_NAME_LENGTH}
+        maxLength={TEAM_NAME_MAX_LENGTH}
         error={nameError}
-        hint={`${name.length}/${MAX_NAME_LENGTH}`}
+        hint={`${name.length}/${TEAM_NAME_MAX_LENGTH}`}
         onChange={(event) => {
           setDraftName(event.target.value);
           setNameError(undefined);
