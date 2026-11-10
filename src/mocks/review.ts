@@ -36,6 +36,8 @@ export interface ReviewSentence {
   fields: ReviewField[];
   // 서버가 정한 흐림 (분야 필터). 없으면 fields로 판단
   isDimmed?: boolean;
+  // 서버 원문 글자 위치 (문장을 골라 이슈로 올릴 때 인용 위치)
+  start?: number;
 }
 
 export type ReviewBlock =
@@ -418,7 +420,6 @@ export const MOCK_PRECHECK_CONFLICTS: Record<
 
 // 새로 만드는 요구사항 · 이슈 번호
 export const MOCK_NEXT_REQUIREMENT_LABEL = 'R-44';
-export const MOCK_NEXT_ISSUE_LABEL = 'I-14';
 export const MOCK_PRECHECK_DELAY_MS = 600;
 
 // 06 새 버전 확인: 새로 올린 버전과 그 앞 버전
