@@ -88,6 +88,15 @@ export const isPendingStatus = (status: IssueStatus) =>
 export const memberJobLabel = (member: { jobs: readonly Job[] }) =>
   member.jobs.map((job) => JOB_LABEL[job]).join(', ');
 
+// 담당자 · 받는 사람 고르기에 쓰는 이름 (직무가 있으면 괄호로)
+export const memberOptionLabel = (member: {
+  name: string;
+  jobs: readonly Job[];
+}) =>
+  member.jobs.length > 0
+    ? `${member.name} (${memberJobLabel(member)})`
+    : member.name;
+
 // 결정 기한 표시: D-DAY · D-2 · D+1 · -
 export const formatDDay = (dDay?: number | null) => {
   if (dDay === undefined || dDay === null) return '-';

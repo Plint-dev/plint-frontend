@@ -18,6 +18,7 @@ import OpinionList from '@/components/issue/OpinionList';
 import OpinionRequestModal from '@/components/issue/OpinionRequestModal';
 import Button from '@/components/ui/Button';
 import StatusDot from '@/components/ui/StatusDot';
+import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
 import {
@@ -54,6 +55,7 @@ const IssueDetailPage = () => {
 const IssueDetailContent = ({ issueId }: { issueId: number }) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const showApiError = useApiErrorToast();
   const { team } = useMember();
   const { isAdmin } = team;
   const { project } = useCurrentProject();
@@ -109,15 +111,10 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
     isMine: opinion.editable,
   }));
   const options = optionsQuery.data;
-  // 실패 · 권한 없음은 화면마다 알림 (권한 없음은 전체 처리가 알림)
-  const showError = (error: unknown) => {
-    if (isApiError(error, 'COMMON_403_FORBIDDEN')) return;
-    showToast({ type: 'error', message: getErrorMessage(error) });
-  };
 
   const handleUpdate = (request: IssueUpdateRequest) =>
     updateIssue.mutate(request, {
-      onError: showError,
+      onError: showApiError,
     });
 
   const handleRequest = (request: OpinionRequestCreate) => {
@@ -136,21 +133,21 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
           message: `${names} 님에게 의견을 요청했어요 (${formatMonthDay(request.deadline)}까지)`,
         });
       },
-      onError: showError,
+      onError: showApiError,
     });
   };
 
   const handleOpinionSubmit = (body: string) =>
     writeOpinion.mutate(body, {
       onSuccess: () => showToast({ message: '의견을 보냈어요' }),
-      onError: showError,
+      onError: showApiError,
     });
   const handleOpinionEdit = (opinionId: number, body: string) =>
     editOpinion.mutate(
       { opinionId, body },
       {
         onSuccess: () => showToast({ message: '의견을 고쳤어요' }),
-        onError: showError,
+        onError: showApiError,
       },
     );
 
@@ -178,7 +175,7 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
           });
           navigate('/issues');
         },
-        onError: showError,
+        onError: showApiError,
       },
     );
 
@@ -270,7 +267,7 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
               isRetrying={retryOptions.isPending}
               onRetry={() =>
                 options.jobId !== null &&
-                retryOptions.mutate(options.jobId, { onError: showError })
+                retryOptions.mutate(options.jobId, { onError: showApiError })
               }
             />
           )}

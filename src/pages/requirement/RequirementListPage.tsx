@@ -10,7 +10,7 @@ import Button from '@/components/ui/Button';
 import Dropdown from '@/components/ui/Dropdown';
 import DropdownItem from '@/components/ui/DropdownItem';
 import Pagination from '@/components/ui/Pagination';
-import useToast from '@/components/ui/useToast';
+import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import { useMember } from '@/features/auth/member';
 import { useVersionSections, useVersions } from '@/features/document/hooks';
 import {
@@ -20,7 +20,7 @@ import {
   useUpdatePriority,
 } from '@/features/requirement/hooks';
 import { useCurrentProject } from '@/features/team/hooks';
-import { getErrorMessage, isApiError } from '@/lib/apiError';
+import { getErrorMessage } from '@/lib/apiError';
 import {
   canAddRequirement,
   canChangeRequirementPriority,
@@ -111,7 +111,7 @@ const RequirementListPage = () => {
 const RequirementListContent = ({ projectId }: { projectId: number }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { showToast } = useToast();
+  const showApiError = useApiErrorToast();
   const { jobs, isAdmin } = useMember().team;
   const viewer = { jobs, isAdmin };
 
@@ -220,11 +220,7 @@ const RequirementListContent = ({ projectId }: { projectId: number }) => {
             fresh.items[Math.min(index, fresh.items.length - 1)] ?? null;
           setSelectedId(next?.requirementId ?? null);
         },
-        onError: (error) => {
-          // 권한 없음은 전체 처리(ForbiddenHandler)가 알림
-          if (isApiError(error, 'COMMON_403_FORBIDDEN')) return;
-          showToast({ type: 'error', message: getErrorMessage(error) });
-        },
+        onError: showApiError,
       },
     );
   };

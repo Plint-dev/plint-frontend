@@ -4,7 +4,7 @@ import {
   ISSUE_TYPE_LABEL,
   SOURCE_LABEL,
   STATUS,
-  memberJobLabel,
+  memberOptionLabel,
 } from '@/components/issue/issueLabels';
 import Select from '@/components/ui/Select';
 import StatusDot from '@/components/ui/StatusDot';
@@ -92,12 +92,21 @@ const IssueInfoPanel = ({ issue, opinionRow, edit }: IssueInfoPanelProps) => {
               options={[
                 // 담당자를 비울 수는 없어서, 없을 때만 보이는 칸
                 ...(issue.assignee ? [] : [{ value: '', label: '없음' }]),
+                // 팀원 목록을 불러오는 중이거나 팀을 나간 담당자도 그대로 보이게
+                ...(issue.assignee &&
+                !edit.members.some(
+                  (member) => member.userId === issue.assignee?.userId,
+                )
+                  ? [
+                      {
+                        value: String(issue.assignee.userId),
+                        label: issue.assignee.name,
+                      },
+                    ]
+                  : []),
                 ...edit.members.map((member) => ({
                   value: String(member.userId),
-                  label:
-                    member.jobs.length > 0
-                      ? `${member.name} (${memberJobLabel(member)})`
-                      : member.name,
+                  label: memberOptionLabel(member),
                 })),
               ]}
               onChange={(event) =>

@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 
 import {
   ISSUE_TYPE_LABEL,
-  memberJobLabel,
+  memberOptionLabel,
 } from '@/components/issue/issueLabels';
 import RequirementPicker from '@/components/issue/RequirementPicker';
 import Button from '@/components/ui/Button';
@@ -12,7 +12,7 @@ import Modal from '@/components/ui/Modal';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/Textarea';
-import useToast from '@/components/ui/useToast';
+import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import { useTeamMembers } from '@/features/team/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
 import { addDaysFromToday, formatMonthDay } from '@/lib/date';
@@ -65,7 +65,7 @@ const IssueCreateModal = ({
 }: IssueCreateModalProps) => {
   const titleId = useId();
   const requirementLabelId = useId();
-  const { showToast } = useToast();
+  const showApiError = useApiErrorToast();
   // 창을 열 때만 부름
   const membersQuery = useTeamMembers(teamId, isOpen);
   const [title, setTitle] = useState('');
@@ -83,10 +83,7 @@ const IssueCreateModal = ({
     { value: AUTO_ASSIGNEE, label: '자동 (기본 담당자)' },
     ...(membersQuery.data ?? []).map((member) => ({
       value: String(member.userId),
-      label:
-        member.jobs.length > 0
-          ? `${member.name} (${memberJobLabel(member)})`
-          : member.name,
+      label: memberOptionLabel(member),
     })),
   ];
 
@@ -145,9 +142,7 @@ const IssueCreateModal = ({
         setDuplicateMessage(getErrorMessage(error));
         return;
       }
-      // 권한 없음은 전체 처리(ForbiddenHandler)가 알림
-      if (isApiError(error, 'COMMON_403_FORBIDDEN')) return;
-      showToast({ type: 'error', message: getErrorMessage(error) });
+      showApiError(error);
     } finally {
       setIsSubmitting(false);
     }
