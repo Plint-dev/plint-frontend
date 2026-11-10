@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { meQuery } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
 import { teamApi } from '@/features/team/api';
+import type { TeamInfo, TeamUpdateRequest } from '@/features/team/types';
 import { useTeamStore } from '@/store/teamStore';
 
 export const teamKeys = {
@@ -10,6 +11,32 @@ export const teamKeys = {
   projects: (teamId: number) => [...teamKeys.all, 'projects', teamId] as const,
   home: (projectId: number) => [...teamKeys.all, 'home', projectId] as const,
   members: (teamId: number) => [...teamKeys.all, 'members', teamId] as const,
+  detail: (teamId: number) => [...teamKeys.all, 'detail', teamId] as const,
+};
+
+// TEAM-02
+export const useTeam = (teamId: number) =>
+  useQuery({
+    queryKey: teamKeys.detail(teamId),
+    queryFn: () => teamApi.getTeam(teamId),
+  });
+
+// TEAM-10. 팀 이름은 내 정보(상단 바 팀 목록) · 홈(시작하기)에도 나와서 함께 새로 받음
+export const useUpdateTeam = (teamId: number) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (body: TeamUpdateRequest) => teamApi.updateTeam(teamId, body),
+    onSuccess: async (updated) => {
+      queryClient.setQueryData<TeamInfo>(teamKeys.detail(teamId), (prev) =>
+        prev ? { ...prev, name: updated.name, logoUrl: updated.logoUrl } : prev,
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: meQuery.queryKey }),
+        queryClient.invalidateQueries({ queryKey: [...teamKeys.all, 'home'] }),
+      ]);
+    },
+  });
 };
 
 // TEAM-03 (이슈 담당자 고르기 등)
