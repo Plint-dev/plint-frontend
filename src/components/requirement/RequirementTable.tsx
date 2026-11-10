@@ -1,14 +1,14 @@
 import { Link } from 'react-router';
 import type { KeyboardEvent, ReactNode } from 'react';
 
-import { PRIORITY_LABEL } from '@/components/requirement/requirementLabels';
+import { getPriorityText } from '@/components/requirement/requirementLabels';
 import { cn } from '@/lib/cn';
 import { REVIEW_FIELD_LABEL } from '@/mocks/review';
 
-import type { Requirement } from '@/mocks/requirement';
+import type { RequirementListItem } from '@/features/requirement/types';
 
 interface RequirementTableProps {
-  requirements: Requirement[];
+  requirements: RequirementListItem[];
   selectedId: number | null;
   onSelect: (id: number) => void;
   // 결과가 없을 때 표 머리 아래에 보여 줄 내용 (08e)
@@ -66,17 +66,17 @@ const RequirementTable = ({
       </thead>
       <tbody>
         {requirements.map((requirement) => {
-          const isDeleted = requirement.change === 'DELETED';
+          const { requirementId: id, deleted: isDeleted } = requirement;
           const isExcluded = requirement.priority === 'EXCLUDED';
-          const isSelected = requirement.id === selectedId;
+          const isSelected = id === selectedId;
 
           return (
             <tr
-              key={requirement.id}
+              key={id}
               tabIndex={0}
               aria-selected={isSelected}
-              onClick={() => onSelect(requirement.id)}
-              onKeyDown={(event) => handleKeyDown(event, requirement.id)}
+              onClick={() => onSelect(id)}
+              onKeyDown={(event) => handleKeyDown(event, id)}
               className={cn(
                 'h-12 cursor-pointer border-b border-line last:border-b-0 hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary',
                 isSelected && 'bg-subtle',
@@ -89,16 +89,20 @@ const RequirementTable = ({
               <td className={cn(CELL_CLASS, 'truncate')}>{requirement.text}</td>
               <td className={cn(CELL_CLASS, 'truncate')}>
                 {/* 표에는 첫 분야만, 전체는 상세 패널에서 */}
-                {REVIEW_FIELD_LABEL[requirement.fields[0]]}
+                {requirement.fields[0]
+                  ? REVIEW_FIELD_LABEL[requirement.fields[0]]
+                  : '-'}
               </td>
               <td
                 className={cn(
                   CELL_CLASS,
-                  !requirement.isPriorityConfirmed && 'text-fg-faint',
+                  !requirement.priorityConfirmed && 'text-fg-faint',
                 )}
               >
-                {PRIORITY_LABEL[requirement.priority]}
-                {!requirement.isPriorityConfirmed && ' · AI 추천'}
+                {getPriorityText(
+                  requirement.priority,
+                  requirement.priorityConfirmed,
+                )}
               </td>
               <td className={cn(CELL_CLASS, 'pr-4')}>
                 {requirement.issueCount > 0 ? (

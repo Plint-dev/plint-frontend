@@ -1,4 +1,4 @@
-// TODO: 요구사항 목록 · 상세 API(REQ-01 · REQ-02) 연결 후 서버 값으로 교체
+// TODO: 이슈 올리기 요구사항 고르기(ISS-12, #46) · 태스크(#52) 연결 후 서버 값으로 교체 (요구사항 화면은 REQ-01~03 연결됨)
 
 import type { ReviewField } from '@/mocks/review';
 
