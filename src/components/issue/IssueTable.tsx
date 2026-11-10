@@ -4,13 +4,14 @@ import {
   DETECT_TYPE,
   ISSUE_TYPE_LABEL,
   SEVERITY,
-  SOURCE_LABEL,
   STATUS,
   formatDDay,
+  requesterLabel,
+  toConflictType,
 } from '@/components/issue/issueLabels';
 import StatusDot from '@/components/ui/StatusDot';
 
-import type { IssueListItem } from '@/mocks/issue';
+import type { IssueListItem } from '@/features/issue/types';
 
 interface IssueTableProps {
   issues: IssueListItem[];
@@ -65,58 +66,63 @@ const IssueTable = ({ issues, onSelect, empty }: IssueTableProps) => {
             <td colSpan={9}>{empty}</td>
           </tr>
         ) : (
-          issues.map((issue) => (
-            <tr
-              key={issue.id}
-              tabIndex={0}
-              aria-label={`${issue.label} ${issue.title}`}
-              onClick={() => onSelect(issue.id)}
-              onKeyDown={(event) => handleKeyDown(event, issue.id)}
-              className="cursor-pointer border-b border-line hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
-            >
-              <td className={CELL_CLASS}>{issue.label}</td>
-              <td className="truncate px-2 py-3.5">{issue.title}</td>
-              <td className={CELL_CLASS}>
-                {ISSUE_TYPE_LABEL[issue.issueType]}
-              </td>
-              <td className={CELL_CLASS}>
-                {issue.detectType ? (
+          issues.map((issue) => {
+            const detectType = toConflictType(issue.detectType);
+            return (
+              <tr
+                key={issue.issueId}
+                tabIndex={0}
+                aria-label={`${issue.label} ${issue.title}`}
+                onClick={() => onSelect(issue.issueId)}
+                onKeyDown={(event) => handleKeyDown(event, issue.issueId)}
+                className="cursor-pointer border-b border-line hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+              >
+                <td className={CELL_CLASS}>{issue.label}</td>
+                <td className="truncate px-2 py-3.5">{issue.title}</td>
+                <td className={CELL_CLASS}>
+                  {ISSUE_TYPE_LABEL[issue.issueType]}
+                </td>
+                <td className={CELL_CLASS}>
+                  {detectType ? (
+                    <StatusDot
+                      color={DETECT_TYPE[detectType].color}
+                      label={DETECT_TYPE[detectType].label}
+                    />
+                  ) : (
+                    '-'
+                  )}
+                </td>
+                <td className={CELL_CLASS}>
+                  {issue.severity ? (
+                    <StatusDot
+                      color={SEVERITY[issue.severity].color}
+                      label={SEVERITY[issue.severity].label}
+                    />
+                  ) : (
+                    '-'
+                  )}
+                </td>
+                <td className={CELL_CLASS}>
                   <StatusDot
-                    color={DETECT_TYPE[issue.detectType].color}
-                    label={DETECT_TYPE[issue.detectType].label}
+                    color={STATUS[issue.status].color}
+                    label={STATUS[issue.status].label}
                   />
-                ) : (
-                  '-'
-                )}
-              </td>
-              <td className={CELL_CLASS}>
-                <StatusDot
-                  color={SEVERITY[issue.severity].color}
-                  label={SEVERITY[issue.severity].label}
-                />
-              </td>
-              <td className={CELL_CLASS}>
-                <StatusDot
-                  color={STATUS[issue.status].color}
-                  label={STATUS[issue.status].label}
-                />
-              </td>
-              <td className={CELL_CLASS}>{issue.assignee}</td>
-              <td className={CELL_CLASS}>
-                {issue.requester ?? SOURCE_LABEL[issue.source]}
-              </td>
-              <td className={CELL_CLASS}>
-                {/* 오늘 마감 · 기한 지남만 강조 */}
-                {issue.dDay !== undefined && issue.dDay <= 0 ? (
-                  <span className="rounded bg-conflict px-2 py-0.5 text-xs font-medium text-white">
-                    {formatDDay(issue.dDay)}
-                  </span>
-                ) : (
-                  formatDDay(issue.dDay)
-                )}
-              </td>
-            </tr>
-          ))
+                </td>
+                <td className={CELL_CLASS}>{issue.assignee?.name ?? '-'}</td>
+                <td className={CELL_CLASS}>{requesterLabel(issue)}</td>
+                <td className={CELL_CLASS}>
+                  {/* 오늘 마감 · 기한 지남만 강조 */}
+                  {issue.dDay !== null && issue.dDay <= 0 ? (
+                    <span className="rounded bg-conflict px-2 py-0.5 text-xs font-medium text-white">
+                      {formatDDay(issue.dDay)}
+                    </span>
+                  ) : (
+                    formatDDay(issue.dDay)
+                  )}
+                </td>
+              </tr>
+            );
+          })
         )}
       </tbody>
     </table>

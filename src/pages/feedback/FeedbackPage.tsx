@@ -15,6 +15,8 @@ import IssueCreateModal from '@/components/issue/IssueCreateModal';
 import Button from '@/components/ui/Button';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
+import { useCurrentProject } from '@/features/team/hooks';
+import { daysUntil } from '@/lib/date';
 import { canManageFeedback } from '@/lib/permission';
 import {
   MOCK_FEEDBACKS,
@@ -25,7 +27,7 @@ import {
 } from '@/mocks/feedback';
 import { MOCK_ISSUES, MOCK_ME, addMockIssue } from '@/mocks/issue';
 
-import type { IssueDraft } from '@/components/issue/IssueCreateModal';
+import type { IssueCreateRequest } from '@/features/issue/types';
 import type {
   FeedbackCategory,
   FeedbackItem,
@@ -38,6 +40,7 @@ const FeedbackPage = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { team } = useMember();
+  const { project } = useCurrentProject();
   const canManage = canManageFeedback(team);
   const { isAdmin } = team;
 
@@ -68,8 +71,8 @@ const FeedbackPage = () => {
       categories.includes(item.category) && sources.includes(item.source),
   );
 
-  const handleCreateIssue = (draft: IssueDraft) => {
-    // TODO: 이슈 올리기 API 연결 (피드백 id 함께). 피드백이 지워졌으면 404 → "해당 피드백 정보가 존재하지 않습니다." 후 목록 새로고침
+  const handleCreateIssue = (draft: IssueCreateRequest) => {
+    // TODO: #58 피드백 API 연결 때 이슈 올리기(ISS-02)에 feedbackId를 함께 보냄. 피드백이 지워졌으면 404 → "해당 피드백 정보가 존재하지 않습니다." 후 목록 새로고침
     const nextNo = Math.max(...MOCK_ISSUES.map((issue) => issue.id)) + 1;
     const created: IssueListItem = {
       id: nextNo,
@@ -80,10 +83,10 @@ const FeedbackPage = () => {
       severity: 'LOW',
       status: 'DISCUSSION',
       source: 'FEEDBACK',
-      assignee: draft.assignee,
+      assignee: MOCK_ME.name,
       requester: MOCK_ME.name,
-      dDay: draft.dDay,
-      requirementLabels: draft.requirementLabels,
+      dDay: draft.deadline ? daysUntil(draft.deadline) : undefined,
+      requirementLabels: [],
       isRequestedToMe: false,
     };
     addMockIssue(created);
@@ -92,6 +95,7 @@ const FeedbackPage = () => {
       message: '이슈를 올렸어요',
       action: { label: '보기', onClick: () => navigate(`/issues/${nextNo}`) },
     });
+    return Promise.resolve();
   };
 
   const emptyMessage = canManage
@@ -237,7 +241,8 @@ const FeedbackPage = () => {
         <IssueCreateModal
           key={issueTarget.id}
           isOpen
-          issues={MOCK_ISSUES}
+          projectId={project?.projectId}
+          teamId={team.teamId}
           initialDescription={issueTarget.content}
           onClose={() => setIssueTarget(null)}
           onSubmit={handleCreateIssue}

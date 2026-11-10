@@ -1,110 +1,109 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import IssueCreateModal from '@/components/issue/IssueCreateModal';
-import { SOURCE_LABEL, isPendingStatus } from '@/components/issue/issueLabels';
+import { SOURCE_LABEL } from '@/components/issue/issueLabels';
 import IssueTable from '@/components/issue/IssueTable';
 import Button from '@/components/ui/Button';
 import Pagination from '@/components/ui/Pagination';
 import Tabs from '@/components/ui/Tabs';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
+import { useCreateIssue, useIssues } from '@/features/issue/hooks';
+import { useCurrentProject } from '@/features/team/hooks';
+import { getErrorMessage } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
-import { MOCK_ISSUES, MOCK_ME, addMockIssue } from '@/mocks/issue';
 
-import type { IssueDraft } from '@/components/issue/IssueCreateModal';
-import type { IssueListItem, IssueSource } from '@/mocks/issue';
+import type {
+  IssueCreateRequest,
+  IssueListTab,
+  IssueSource,
+} from '@/features/issue/types';
 
-type IssueTab = 'REQUESTED_TO_ME' | 'PENDING' | 'REQUESTING' | 'ALL';
+// TODO: 관리자 '의견 요청 중' 탭은 ISS-01에 없어 뺌 (백엔드 이슈 요청)
+type IssueTab = Exclude<IssueListTab, 'MINE'>;
 
 const PAGE_SIZE = 10;
+// 검색어는 입력을 멈추고 잠시 뒤에 보냄
+const SEARCH_DELAY_MS = 300;
 
 const SOURCES: Array<IssueSource | 'ALL'> = ['ALL', 'AI', 'FEEDBACK', 'MANUAL'];
-
-const TAB_FILTER: Record<IssueTab, (issue: IssueListItem) => boolean> = {
-  REQUESTED_TO_ME: (issue) =>
-    issue.isRequestedToMe && isPendingStatus(issue.status),
-  PENDING: (issue) => isPendingStatus(issue.status),
-  REQUESTING: (issue) => issue.status === 'REQUESTING',
-  ALL: () => true,
-};
 
 const TAB_LABEL: Record<IssueTab, string> = {
   REQUESTED_TO_ME: '받은 요청',
   PENDING: '결정 대기',
-  REQUESTING: '의견 요청 중',
   ALL: '전체',
 };
 
 // 09a 이슈 · 결정 목록 (관리자) · 09g (관리자 아닌 멤버: 받은 요청 탭)
+// 거르기 · 정렬(결정 기한이 가까운 순) · 페이지는 서버(ISS-01)
 const IssueListPage = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [searchParams] = useSearchParams();
-  const { isAdmin } = useMember().team;
+  const { team } = useMember();
+  const { project } = useCurrentProject();
+  const projectId = project?.projectId;
 
-  // TODO: 이슈 목록 API(ISS-01) 연결. 지금은 받은 목록을 화면에서 거름
-  const [issues, setIssues] = useState(() => [...MOCK_ISSUES]);
   const [tab, setTab] = useState<IssueTab>('PENDING');
   const [source, setSource] = useState<IssueSource | 'ALL'>('ALL');
   // 요구사항 화면의 이슈 수(/issues?q=R-43)로 들어오면 그 번호로 검색
   const [query, setQuery] = useState(searchParams.get('q') ?? '');
+  const [searchQuery, setSearchQuery] = useState(query.trim());
   const [page, setPage] = useState(1);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
-  const tabs: IssueTab[] = isAdmin
-    ? ['PENDING', 'REQUESTING', 'ALL']
+  // 검색어는 실제로 보낼 때(입력을 멈춘 뒤) 첫 페이지로
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearchQuery(query.trim());
+      setPage(1);
+    }, SEARCH_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  const listQuery = useIssues(projectId, {
+    tab,
+    source: source === 'ALL' ? undefined : source,
+    q: searchQuery || undefined,
+    page,
+    size: PAGE_SIZE,
+  });
+  const createIssue = useCreateIssue(projectId);
+
+  const list = listQuery.data;
+  const totalPages = Math.max(1, list?.totalPages ?? 1);
+  // 마지막 페이지가 비면(결정 · 필터 변경) 남은 마지막 페이지로
+  if (list && list.page === page && page > totalPages) {
+    setPage(totalPages);
+  }
+
+  const tabs: IssueTab[] = team.isAdmin
+    ? ['PENDING', 'ALL']
     : ['REQUESTED_TO_ME', 'PENDING', 'ALL'];
 
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const visible = issues.filter((issue) => {
-    if (!TAB_FILTER[tab](issue)) return false;
-    if (source !== 'ALL' && issue.source !== source) return false;
-    const target =
-      `${issue.label} ${issue.title} ${issue.requirementLabels.join(' ')}`.toLowerCase();
-    return words.every((word) => target.includes(word));
-  });
-  const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const pageItems = visible.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
-  );
-
-  const handleCreate = (draft: IssueDraft) => {
-    const nextNo = Math.max(...issues.map((issue) => issue.id)) + 1;
-    const created: IssueListItem = {
-      id: nextNo,
-      label: `I-${String(nextNo).padStart(2, '0')}`,
-      title: draft.title,
-      description: draft.description,
-      issueType: draft.issueType,
-      severity: 'LOW',
-      status: 'DISCUSSION',
-      source: 'MANUAL',
-      assignee: draft.assignee,
-      requester: MOCK_ME.name,
-      dDay: draft.dDay,
-      requirementLabels: draft.requirementLabels,
-      isRequestedToMe: false,
-    };
-    // 새 이슈는 결정 대기 맨 위에 보임
-    addMockIssue(created);
-    setIssues([created, ...issues]);
+  // 새 이슈는 결정 대기에 보이도록 첫 페이지 · 조건 없이
+  const handleCreate = async (request: IssueCreateRequest) => {
+    const created = await createIssue.mutateAsync(request);
     setTab('PENDING');
     setSource('ALL');
     setQuery('');
     setPage(1);
     setIsCreateOpen(false);
-    showToast({ message: '이슈를 올렸어요' });
+    showToast({
+      message: `${created.label} 이슈를 올렸어요`,
+      action: {
+        label: '보기',
+        onClick: () => navigate(`/issues/${created.issueId}`),
+      },
+    });
   };
 
-  const emptyMessage =
-    words.length > 0
-      ? `'${query.trim()}'에 맞는 이슈가 없어요`
-      : tab === 'REQUESTED_TO_ME'
-        ? '나에게 도착한 의견 요청이 없어요'
-        : '이슈가 없어요';
+  const emptyMessage = searchQuery
+    ? `'${searchQuery}'에 맞는 이슈가 없어요`
+    : tab === 'REQUESTED_TO_ME'
+      ? '나에게 도착한 의견 요청이 없어요'
+      : '이슈가 없어요';
 
   return (
     <div className="flex flex-col gap-6">
@@ -115,7 +114,9 @@ const IssueListPage = () => {
       <Tabs
         items={tabs.map((value) => ({
           value,
-          label: `${TAB_LABEL[value]} ${issues.filter(TAB_FILTER[value]).length}`,
+          label: list
+            ? `${TAB_LABEL[value]} ${list.tabs[value]}`
+            : TAB_LABEL[value],
         }))}
         value={tab}
         onChange={(value) => {
@@ -151,10 +152,7 @@ const IssueListPage = () => {
           aria-label="이슈 검색"
           placeholder="제목, R-번호 검색"
           value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setPage(1);
-          }}
+          onChange={(event) => setQuery(event.target.value)}
           className="h-10 w-[260px] rounded-[10px] border border-input-border bg-surface px-3 text-[13px] leading-normal outline-none placeholder:text-fg-sub focus:border-primary"
         />
         <Button size="md" onClick={() => setIsCreateOpen(true)}>
@@ -163,18 +161,38 @@ const IssueListPage = () => {
       </div>
 
       <div className="flex flex-col gap-5">
-        <IssueTable
-          issues={pageItems}
-          onSelect={(id) => navigate(`/issues/${id}`)}
-          empty={
-            <p className="py-16 text-center text-sm leading-normal text-fg-sub">
-              {emptyMessage}
+        {listQuery.isError ? (
+          <div className="flex flex-col items-center gap-3 py-16 text-center">
+            <p className="text-sm text-fg-sub">
+              {getErrorMessage(listQuery.error)}
             </p>
-          }
-        />
-        {visible.length > PAGE_SIZE && (
+            <Button variant="outline" onClick={() => void listQuery.refetch()}>
+              다시 시도
+            </Button>
+          </div>
+        ) : (
+          list && (
+            <IssueTable
+              issues={list.items}
+              onSelect={(id) => navigate(`/issues/${id}`)}
+              empty={
+                <p className="py-16 text-center text-sm leading-normal text-fg-sub">
+                  {projectId === undefined
+                    ? '기획서를 올리면 AI가 찾은 이슈가 여기에 보여요'
+                    : emptyMessage}
+                </p>
+              }
+            />
+          )
+        )}
+        {projectId === undefined && (
+          <p className="py-16 text-center text-sm leading-normal text-fg-sub">
+            기획서를 올리면 AI가 찾은 이슈가 여기에 보여요
+          </p>
+        )}
+        {totalPages > 1 && (
           <Pagination
-            page={currentPage}
+            page={Math.min(page, totalPages)}
             totalPages={totalPages}
             onChange={setPage}
             className="justify-center"
@@ -184,7 +202,8 @@ const IssueListPage = () => {
 
       <IssueCreateModal
         isOpen={isCreateOpen}
-        issues={issues}
+        projectId={projectId}
+        teamId={team.teamId}
         onClose={() => setIsCreateOpen(false)}
         onSubmit={handleCreate}
       />
