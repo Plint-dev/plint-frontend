@@ -1,7 +1,7 @@
-import type { IssueOption } from '@/mocks/issue';
+import type { IssueOptions } from '@/features/issue/types';
 
 interface OptionTableProps {
-  options: IssueOption[];
+  options: IssueOptions['items'];
 }
 
 const ROW_HEAD_CLASS =
@@ -18,12 +18,12 @@ const OptionTable = ({ options }: OptionTableProps) => {
             <td className="w-[124px]" />
             {options.map((option) => (
               <th
-                key={option.key}
+                key={option.optionId}
                 scope="col"
                 className="px-4 py-3 text-left align-top"
               >
                 <span className="block text-xs font-normal text-fg-muted">
-                  선택지 {option.key}
+                  선택지 {option.order}
                 </span>
                 <span className="mt-1 block text-sm font-semibold">
                   {option.title}
@@ -38,8 +38,13 @@ const OptionTable = ({ options }: OptionTableProps) => {
               좋아지는 점
             </th>
             {options.map((option) => (
-              <td key={option.key} className="px-4 py-3 text-success">
-                + {option.pros}
+              <td
+                key={option.optionId}
+                className="px-4 py-3 align-top text-success"
+              >
+                {option.pros.map((pro) => (
+                  <p key={pro}>+ {pro}</p>
+                ))}
               </td>
             ))}
           </tr>
@@ -48,8 +53,13 @@ const OptionTable = ({ options }: OptionTableProps) => {
               감수할 점
             </th>
             {options.map((option) => (
-              <td key={option.key} className="px-4 py-3 text-fg-sub">
-                − {option.cons}
+              <td
+                key={option.optionId}
+                className="px-4 py-3 align-top text-fg-sub"
+              >
+                {option.cons.map((con) => (
+                  <p key={con}>− {con}</p>
+                ))}
               </td>
             ))}
           </tr>

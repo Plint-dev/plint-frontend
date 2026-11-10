@@ -16,20 +16,31 @@ import {
 import OpinionForm from '@/components/issue/OpinionForm';
 import OpinionList from '@/components/issue/OpinionList';
 import OpinionRequestModal from '@/components/issue/OpinionRequestModal';
-import useIssueAiJudge from '@/components/issue/useIssueAiJudge';
 import Button from '@/components/ui/Button';
 import StatusDot from '@/components/ui/StatusDot';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
-import { useIssue, useUpdateIssue } from '@/features/issue/hooks';
+import {
+  useDecideIssue,
+  useEditOpinion,
+  useIssue,
+  useIssueOptions,
+  useOpinionCandidates,
+  useRequestOpinions,
+  useRetryIssueOptions,
+  useUpdateIssue,
+  useWriteOpinion,
+} from '@/features/issue/hooks';
 import { useCurrentProject, useTeamMembers } from '@/features/team/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
 import { daysUntil, formatMonthDay } from '@/lib/date';
 
 import type { DecisionDraft } from '@/components/issue/DecisionForm';
-import type { OpinionRequestDraft } from '@/components/issue/OpinionRequestModal';
-import type { IssueUpdateRequest } from '@/features/issue/types';
-import type { IssueOpinion } from '@/mocks/issue';
+import type {
+  IssueUpdateRequest,
+  OpinionRequestCreate,
+} from '@/features/issue/types';
+import type { IssueOpinion } from '@/components/issue/OpinionList';
 
 const SECTION_TITLE = 'text-[15px] leading-normal font-semibold';
 
@@ -47,13 +58,20 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
   const { isAdmin } = team;
   const { project } = useCurrentProject();
   const issueQuery = useIssue(issueId);
-  const updateIssue = useUpdateIssue(issueId, project?.projectId);
+  const projectId = project?.projectId;
+  const updateIssue = useUpdateIssue(issueId, projectId);
+  const requestOpinions = useRequestOpinions(issueId, projectId);
+  const writeOpinion = useWriteOpinion(issueId, projectId);
+  const editOpinion = useEditOpinion(issueId, projectId);
+  const decideIssue = useDecideIssue(issueId, projectId);
+  // AI 관점 · 참고 선택지 (처음 열면 만들기 시작, 실패해도 결정은 막지 않음)
+  const optionsQuery = useIssueOptions(issueId);
+  const retryOptions = useRetryIssueOptions(issueId);
   // 담당자를 바꿀 수 있는 관리자에게만 팀원 목록이 필요
   const membersQuery = useTeamMembers(team.teamId, isAdmin);
   const [isRequestOpen, setIsRequestOpen] = useState(false);
   const [requestKey, setRequestKey] = useState(0);
-  // TODO: #47 AI 참고 선택지(ISS-05) 연결
-  const aiJudge = useIssueAiJudge(issueId);
+  const candidatesQuery = useOpinionCandidates(issueId, isRequestOpen);
 
   if (issueQuery.isPending) return null;
   if (issueQuery.isError) {
@@ -90,39 +108,79 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
     body: opinion.body,
     isMine: opinion.editable,
   }));
-  const answeredNames = opinions.map((opinion) => opinion.name);
+  const options = optionsQuery.data;
+  // 실패 · 권한 없음은 화면마다 알림 (권한 없음은 전체 처리가 알림)
+  const showError = (error: unknown) => {
+    if (isApiError(error, 'COMMON_403_FORBIDDEN')) return;
+    showToast({ type: 'error', message: getErrorMessage(error) });
+  };
 
   const handleUpdate = (request: IssueUpdateRequest) =>
     updateIssue.mutate(request, {
-      onError: (error) => {
-        // 권한 없음은 전체 처리(ForbiddenHandler)가 알림
-        if (isApiError(error, 'COMMON_403_FORBIDDEN')) return;
-        showToast({ type: 'error', message: getErrorMessage(error) });
+      onError: showError,
+    });
+
+  const handleRequest = (request: OpinionRequestCreate) => {
+    const candidates = candidatesQuery.data;
+    const names = [
+      ...(candidates?.recommended ?? []),
+      ...(candidates?.members ?? []),
+    ]
+      .filter((member) => request.userIds.includes(member.userId))
+      .map((member) => member.name)
+      .join(', ');
+    requestOpinions.mutate(request, {
+      onSuccess: () => {
+        setIsRequestOpen(false);
+        showToast({
+          message: `${names} 님에게 의견을 요청했어요 (${formatMonthDay(request.deadline)}까지)`,
+        });
       },
-    });
-
-  // TODO: #47 의견 요청(ISS-06 · 07) 연결
-  const handleRequest = ({ members, deadline }: OpinionRequestDraft) => {
-    setIsRequestOpen(false);
-    const names = members.map((member) => member.name).join(', ');
-    showToast({
-      message: `${names} 님에게 의견을 요청했어요 (${deadline}까지)`,
+      onError: showError,
     });
   };
 
-  // TODO: #48 의견 쓰기 · 고치기(ISS-09 · 10) 연결
-  const handleOpinionSubmit = () => showToast({ message: '의견을 보냈어요' });
-  const handleOpinionEdit = () => showToast({ message: '의견을 고쳤어요' });
-
-  // TODO: #47 결정(ISS-11) 연결
-  const handleDecide = ({ result, change }: DecisionDraft) => {
-    showToast({
-      message: change
-        ? `${issue.label} 이슈를 ${DECISION_LABEL[result]}했어요. ${change.label} 문장을 원문에 반영했어요.`
-        : `${issue.label} 이슈를 ${DECISION_LABEL[result]}했어요`,
+  const handleOpinionSubmit = (body: string) =>
+    writeOpinion.mutate(body, {
+      onSuccess: () => showToast({ message: '의견을 보냈어요' }),
+      onError: showError,
     });
-    navigate('/issues');
-  };
+  const handleOpinionEdit = (opinionId: number, body: string) =>
+    editOpinion.mutate(
+      { opinionId, body },
+      {
+        onSuccess: () => showToast({ message: '의견을 고쳤어요' }),
+        onError: showError,
+      },
+    );
+
+  // 승인 + 수정안이면 서버가 원문에 반영 (원문 반영은 백엔드 준비 중)
+  const handleDecide = ({ result, reason, change }: DecisionDraft) =>
+    decideIssue.mutate(
+      {
+        result,
+        reason,
+        changes: change
+          ? [
+              {
+                requirementId: change.requirementId,
+                afterText: change.afterText,
+              },
+            ]
+          : undefined,
+      },
+      {
+        onSuccess: () => {
+          showToast({
+            message: change?.isChanged
+              ? `${issue.label} 이슈를 ${DECISION_LABEL[result]}했어요. ${change.label} 수정안을 저장했어요.`
+              : `${issue.label} 이슈를 ${DECISION_LABEL[result]}했어요`,
+          });
+          navigate('/issues');
+        },
+        onError: showError,
+      },
+    );
 
   const myAnswerRow = issue.myRequest && {
     label: '내 답변',
@@ -204,12 +262,18 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
             ))}
           </section>
 
-          <AiJudgeSection
-            status={aiJudge.status}
-            perspectives={aiJudge.perspectives}
-            options={[]}
-            onRetry={aiJudge.retry}
-          />
+          {options && (
+            <AiJudgeSection
+              status={options.status}
+              perspectives={options.perspectives}
+              options={options.items}
+              isRetrying={retryOptions.isPending}
+              onRetry={() =>
+                options.jobId !== null &&
+                retryOptions.mutate(options.jobId, { onError: showError })
+              }
+            />
+          )}
 
           <section className="flex flex-col gap-4">
             <div className="flex items-center justify-between">
@@ -251,6 +315,7 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
                   content: issue.myRequest.content ?? '',
                 }}
                 onSubmit={handleOpinionSubmit}
+                isSubmitting={writeOpinion.isPending}
               />
             )}
 
@@ -259,6 +324,7 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
             (issue.permissions.canDecide ? (
               <DecisionForm
                 requirements={issue.requirements}
+                isDeciding={decideIssue.isPending}
                 onDecide={handleDecide}
               />
             ) : (
@@ -303,8 +369,9 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
         key={requestKey}
         isOpen={isRequestOpen}
         issueTitle={issue.title}
-        issueDDay={dDay ?? undefined}
-        answeredNames={answeredNames}
+        issueDeadline={issue.deadline}
+        candidates={candidatesQuery.data}
+        isSubmitting={requestOpinions.isPending}
         onClose={() => setIsRequestOpen(false)}
         onSubmit={handleRequest}
       />

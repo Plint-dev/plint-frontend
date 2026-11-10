@@ -10,7 +10,7 @@ import {
 import { cn } from '@/lib/cn';
 import { daysUntil } from '@/lib/date';
 
-import type { IssueSeverity } from '@/mocks/issue';
+import type { IssueSeverity } from '@/features/issue/types';
 import type { HomeIssueToDecide } from '@/features/team/types';
 
 interface DecisionListProps {

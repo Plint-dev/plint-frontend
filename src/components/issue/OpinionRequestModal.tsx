@@ -1,6 +1,6 @@
 import { useCallback, useId, useState } from 'react';
 
-import { formatDate, memberJobLabel } from '@/components/issue/issueLabels';
+import { memberJobLabel } from '@/components/issue/issueLabels';
 import Avatar from '@/components/ui/Avatar';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
@@ -8,67 +8,62 @@ import Popover from '@/components/ui/Popover';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/Textarea';
 import { cn } from '@/lib/cn';
-import {
-  MOCK_ISSUE_MEMBERS,
-  MOCK_RECOMMENDED_MEMBER_IDS,
-  MOCK_TODAY,
-} from '@/mocks/issue';
+import { addDaysFromToday, daysUntil, formatMonthDay } from '@/lib/date';
 
-import type { IssueMember } from '@/mocks/issue';
-
-export interface OpinionRequestDraft {
-  members: IssueMember[];
-  content: string;
-  deadline: string;
-}
+import type {
+  OpinionCandidate,
+  OpinionCandidates,
+  OpinionRequestCreate,
+} from '@/features/issue/types';
 
 interface OpinionRequestModalProps {
   isOpen: boolean;
   issueTitle: string;
-  // 결정 기한까지 남은 날. 요청 기한은 이 날을 넘길 수 없음
-  issueDDay?: number;
-  // 이미 의견을 보낸 사람은 다시 고를 수 없음
-  answeredNames: string[];
+  // 이슈 결정 기한 (YYYY-MM-DD). 요청 기한은 이 날을 넘길 수 없음
+  issueDeadline: string | null;
+  // ISS-06 추천 · 팀원 (불러오는 중이면 undefined)
+  candidates: OpinionCandidates | undefined;
+  isSubmitting: boolean;
   onClose: () => void;
-  onSubmit: (draft: OpinionRequestDraft) => void;
+  onSubmit: (request: OpinionRequestCreate) => void;
 }
 
 const DEFAULT_DEADLINE_DAYS = 14;
 
-// TODO: 의견 요청 대상 추천 API(ISS-06) 연결
-const RECOMMENDED = MOCK_ISSUE_MEMBERS.filter((member) =>
-  MOCK_RECOMMENDED_MEMBER_IDS.includes(member.userId),
-);
-const OTHERS = MOCK_ISSUE_MEMBERS.filter(
-  (member) => !MOCK_RECOMMENDED_MEMBER_IDS.includes(member.userId),
-);
-
-const getDeadlineOptions = (issueDDay?: number) => {
-  const lastDay = Math.max(0, issueDDay ?? DEFAULT_DEADLINE_DAYS);
-  return Array.from({ length: lastDay + 1 }, (_, day) => {
-    const date = new Date(MOCK_TODAY);
-    date.setDate(date.getDate() + day);
-    const label = formatDate(date);
-    return { value: label, label: day === 0 ? `${label} (오늘)` : label };
+// 내일부터 이슈 결정 기한(없으면 2주)까지. 서버가 오늘 이후만 받음
+const getDeadlineOptions = (issueDeadline: string | null) => {
+  const lastDay = Math.max(
+    1,
+    issueDeadline ? daysUntil(issueDeadline) : DEFAULT_DEADLINE_DAYS,
+  );
+  return Array.from({ length: lastDay }, (_, index) => {
+    const date = addDaysFromToday(index + 1);
+    return { value: date, label: formatMonthDay(date) };
   });
 };
+
+type IssueMember = OpinionCandidate;
 
 // 09c 의견 요청 창 · 09d 사람 추가 (관리자만)
 const OpinionRequestModal = ({
   isOpen,
   issueTitle,
-  issueDDay,
-  answeredNames,
+  issueDeadline,
+  candidates,
+  isSubmitting,
   onClose,
   onSubmit,
 }: OpinionRequestModalProps) => {
   const titleId = useId();
   const recipientLabelId = useId();
-  const deadlineOptions = getDeadlineOptions(issueDDay);
-  // 시안처럼 첫 추천 팀원을 골라 둔 채로 열림
-  const [selectedIds, setSelectedIds] = useState<number[]>([
-    RECOMMENDED[0].userId,
-  ]);
+  const deadlineOptions = getDeadlineOptions(issueDeadline);
+  const recommended = candidates?.recommended ?? [];
+  const others = candidates?.members ?? [];
+  // 시안처럼 첫 추천 팀원(아직 답하지 않은)을 골라 둔 채로 열림
+  const [selectedIds, setSelectedIds] = useState<number[] | null>(null);
+  const firstRecommended = recommended.find((member) => !member.answered);
+  const selected =
+    selectedIds ?? (firstRecommended ? [firstRecommended.userId] : []);
   const [content, setContent] = useState('');
   const [deadline, setDeadline] = useState(deadlineOptions[0].value);
   const [errors, setErrors] = useState<{
@@ -79,22 +74,23 @@ const OpinionRequestModal = ({
   const [query, setQuery] = useState('');
   const closePicker = useCallback(() => setIsPickerOpen(false), []);
 
-  const isAnswered = (member: IssueMember) =>
-    answeredNames.includes(member.name);
+  const isAnswered = (member: IssueMember) => member.answered;
+  const isRecommended = (member: IssueMember) =>
+    recommended.some((item) => item.userId === member.userId);
 
   const toggle = (member: IssueMember) => {
-    setSelectedIds((prev) =>
-      prev.includes(member.userId)
-        ? prev.filter((id) => id !== member.userId)
-        : [...prev, member.userId],
+    setSelectedIds(
+      selected.includes(member.userId)
+        ? selected.filter((id) => id !== member.userId)
+        : [...selected, member.userId],
     );
     setErrors((prev) => ({ ...prev, members: undefined }));
   };
 
   // 칩: 추천 팀원은 늘 보이고, 그 외는 고른 사람만
   const chips = [
-    ...RECOMMENDED,
-    ...OTHERS.filter((member) => selectedIds.includes(member.userId)),
+    ...recommended,
+    ...others.filter((member) => selected.includes(member.userId)),
   ];
 
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -102,31 +98,24 @@ const OpinionRequestModal = ({
     const target = `${member.name} ${memberJobLabel(member)}`.toLowerCase();
     return words.every((word) => target.includes(word));
   };
-  const recommendedResults = RECOMMENDED.filter(matches);
-  const otherResults = OTHERS.filter(matches);
+  const recommendedResults = recommended.filter(matches);
+  const otherResults = others.filter(matches);
 
-  // TODO: 의견 요청 API(ISS-07) 연결
   const handleSubmit = () => {
     const nextErrors = {
       members:
-        selectedIds.length === 0
+        selected.length === 0
           ? '의견을 요청할 팀원을 1명 이상 골라 주세요.'
           : undefined,
       content: content.trim() ? undefined : '요청사항을 입력해 주세요.',
     };
     setErrors(nextErrors);
     if (nextErrors.members || nextErrors.content) return;
-    onSubmit({
-      members: MOCK_ISSUE_MEMBERS.filter((member) =>
-        selectedIds.includes(member.userId),
-      ),
-      content: content.trim(),
-      deadline,
-    });
+    onSubmit({ userIds: selected, content: content.trim(), deadline });
   };
 
   const renderMemberOption = (member: IssueMember) => {
-    const isChecked = selectedIds.includes(member.userId);
+    const isChecked = selected.includes(member.userId);
     const isDisabled = isAnswered(member);
     return (
       <li key={member.userId}>
@@ -193,7 +182,7 @@ const OpinionRequestModal = ({
           className="flex flex-wrap items-center gap-2"
         >
           {chips.map((member) => {
-            const isSelected = selectedIds.includes(member.userId);
+            const isSelected = selected.includes(member.userId);
             return (
               <button
                 key={member.userId}
@@ -218,12 +207,11 @@ const OpinionRequestModal = ({
                 >
                   {memberJobLabel(member)}
                 </span>
-                {isSelected &&
-                  MOCK_RECOMMENDED_MEMBER_IDS.includes(member.userId) && (
-                    <span className="rounded bg-white/20 px-1 text-[11px]">
-                      추천
-                    </span>
-                  )}
+                {isSelected && isRecommended(member) && (
+                  <span className="rounded bg-white/20 px-1 text-[11px]">
+                    추천
+                  </span>
+                )}
               </button>
             );
           })}
@@ -310,7 +298,7 @@ const OpinionRequestModal = ({
         <Button variant="secondary" size="lg" onClick={onClose}>
           취소
         </Button>
-        <Button size="lg" onClick={handleSubmit}>
+        <Button size="lg" isLoading={isSubmitting} onClick={handleSubmit}>
           요청 보내기
         </Button>
       </div>

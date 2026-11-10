@@ -6,7 +6,19 @@ import Button from '@/components/ui/Button';
 import Textarea from '@/components/ui/Textarea';
 import { cn } from '@/lib/cn';
 
-import type { IssueOpinion } from '@/mocks/issue';
+import type { Job } from '@/types/code';
+
+// 화면에 보여 줄 의견 한 개 (ISS-03 의견을 옮겨 담음)
+export interface IssueOpinion {
+  id: number;
+  name: string;
+  jobs: Job[];
+  // M/D
+  date: string;
+  body: string;
+  // 내 의견이고 아직 결정 전이면 고칠 수 있음
+  isMine: boolean;
+}
 
 interface OpinionListProps {
   opinions: IssueOpinion[];
@@ -27,7 +39,7 @@ const OpinionList = ({ opinions, canEdit, onEdit }: OpinionListProps) => {
     setError('');
   };
 
-  // TODO: 의견 수정 API(ISS-09) 연결. 이미 결정된 이슈면 409
+  // 고치기는 의견 수정(ISS-11). 이미 결정된 이슈면 409 (화면이 안내)
   const save = (id: number) => {
     if (!draft.trim()) {
       setError('의견 내용을 입력해 주세요.');

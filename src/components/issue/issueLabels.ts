@@ -1,13 +1,13 @@
 import { JOB_LABEL } from '@/types/code';
 
 import type {
+  DecisionResult,
   IssueListItem,
   IssueSeverity,
   IssueSource,
   IssueStatus,
   IssueType,
 } from '@/features/issue/types';
-import type { DecisionResult } from '@/mocks/issue';
 import type { ConflictType } from '@/mocks/review';
 import type { Job } from '@/types/code';
 
