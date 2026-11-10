@@ -15,8 +15,8 @@ import IssueCreateModal from '@/components/issue/IssueCreateModal';
 import Button from '@/components/ui/Button';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
+import { useCreateIssue } from '@/features/issue/hooks';
 import { useCurrentProject } from '@/features/team/hooks';
-import { daysUntil } from '@/lib/date';
 import { canManageFeedback } from '@/lib/permission';
 import {
   MOCK_FEEDBACKS,
@@ -25,7 +25,6 @@ import {
   MOCK_FEEDBACK_SPAM_COUNT,
   MOCK_FEEDBACK_TOPICS,
 } from '@/mocks/feedback';
-import { MOCK_ISSUES, MOCK_ME, addMockIssue } from '@/mocks/issue';
 
 import type { IssueCreateRequest } from '@/features/issue/types';
 import type {
@@ -33,7 +32,6 @@ import type {
   FeedbackItem,
   FeedbackSource,
 } from '@/mocks/feedback';
-import type { IssueListItem } from '@/mocks/issue';
 
 // 13a 사용자 피드백 · 주제별 목록 (대표 관리자: 수집 설정 · CSV 올리기) · 13e 그 외 멤버
 const FeedbackPage = () => {
@@ -41,6 +39,7 @@ const FeedbackPage = () => {
   const { showToast } = useToast();
   const { team } = useMember();
   const { project } = useCurrentProject();
+  const createIssue = useCreateIssue(project?.projectId);
   const canManage = canManageFeedback(team);
   const { isAdmin } = team;
 
@@ -71,31 +70,18 @@ const FeedbackPage = () => {
       categories.includes(item.category) && sources.includes(item.source),
   );
 
-  const handleCreateIssue = (draft: IssueCreateRequest) => {
-    // TODO: #58 피드백 API 연결 때 이슈 올리기(ISS-02)에 feedbackId를 함께 보냄. 피드백이 지워졌으면 404 → "해당 피드백 정보가 존재하지 않습니다." 후 목록 새로고침
-    const nextNo = Math.max(...MOCK_ISSUES.map((issue) => issue.id)) + 1;
-    const created: IssueListItem = {
-      id: nextNo,
-      label: `I-${String(nextNo).padStart(2, '0')}`,
-      title: draft.title,
-      description: draft.description,
-      issueType: draft.issueType,
-      severity: 'LOW',
-      status: 'DISCUSSION',
-      source: 'FEEDBACK',
-      assignee: MOCK_ME.name,
-      requester: MOCK_ME.name,
-      dDay: draft.deadline ? daysUntil(draft.deadline) : undefined,
-      requirementLabels: [],
-      isRequestedToMe: false,
-    };
-    addMockIssue(created);
+  // 피드백으로 이슈 올리기 (ISS-02)
+  // TODO: #58 피드백 API 연결 때 feedbackId를 함께 보냄. 피드백이 지워졌으면 404 → "해당 피드백 정보가 존재하지 않습니다." 후 목록 새로고침
+  const handleCreateIssue = async (request: IssueCreateRequest) => {
+    const created = await createIssue.mutateAsync(request);
     setIssueTarget(null);
     showToast({
-      message: '이슈를 올렸어요',
-      action: { label: '보기', onClick: () => navigate(`/issues/${nextNo}`) },
+      message: `${created.label} 이슈를 올렸어요`,
+      action: {
+        label: '보기',
+        onClick: () => navigate(`/issues/${created.issueId}`),
+      },
     });
-    return Promise.resolve();
   };
 
   const emptyMessage = canManage

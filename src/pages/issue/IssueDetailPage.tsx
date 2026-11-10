@@ -19,6 +19,7 @@ import OpinionRequestModal from '@/components/issue/OpinionRequestModal';
 import useIssueAiJudge from '@/components/issue/useIssueAiJudge';
 import Button from '@/components/ui/Button';
 import StatusDot from '@/components/ui/StatusDot';
+import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
 import { useIssue, useUpdateIssue } from '@/features/issue/hooks';
@@ -43,6 +44,7 @@ const IssueDetailPage = () => {
 const IssueDetailContent = ({ issueId }: { issueId: number }) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const showApiError = useApiErrorToast();
   const { team } = useMember();
   const { isAdmin } = team;
   const { project } = useCurrentProject();
@@ -94,11 +96,7 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
 
   const handleUpdate = (request: IssueUpdateRequest) =>
     updateIssue.mutate(request, {
-      onError: (error) => {
-        // 권한 없음은 전체 처리(ForbiddenHandler)가 알림
-        if (isApiError(error, 'COMMON_403_FORBIDDEN')) return;
-        showToast({ type: 'error', message: getErrorMessage(error) });
-      },
+      onError: showApiError,
     });
 
   // TODO: #47 의견 요청(ISS-06 · 07) 연결

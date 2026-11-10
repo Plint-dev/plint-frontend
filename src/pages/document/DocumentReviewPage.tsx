@@ -18,13 +18,14 @@ import Dropdown from '@/components/ui/Dropdown';
 import DropdownItem from '@/components/ui/DropdownItem';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import StatusDot from '@/components/ui/StatusDot';
+import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
 import { useReview, useVersion, useVersions } from '@/features/document/hooks';
 import { toIssueListItems, toReviewBlocks } from '@/features/document/review';
 import { useCurrentProject } from '@/features/team/hooks';
 import { useCreateIssue } from '@/features/issue/hooks';
-import { getErrorMessage, isApiError } from '@/lib/apiError';
+import { getErrorMessage } from '@/lib/apiError';
 import { canAddRequirement, canUploadDocument } from '@/lib/permission';
 import {
   MOCK_NEW_VERSION,
@@ -150,6 +151,7 @@ const DocumentReviewPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { showToast } = useToast();
+  const showApiError = useApiErrorToast();
   const { jobs, isAdmin } = useMember().team;
   const { projectsQuery, projects, project } = useCurrentProject();
   const createIssue = useCreateIssue(project?.projectId);
@@ -299,11 +301,14 @@ const DocumentReviewPage = () => {
   };
 
   // TODO: 요구사항 추가(REQ-04) · 되돌리기(REQ-06) · 이슈 올리기(ISS-02) API 연결
-  const handleSubmit = (sentence: ReviewSentence, draft: RequirementDraft) => {
+  const closeForm = () => {
     setPanelView({ kind: 'list' });
     window.getSelection()?.removeAllRanges();
+  };
 
+  const handleSubmit = (sentence: ReviewSentence, draft: RequirementDraft) => {
     if (canAdd) {
+      closeForm();
       const label = MOCK_NEXT_REQUIREMENT_LABEL;
       setOverrides((prev) => ({
         ...prev,
@@ -327,7 +332,14 @@ const DocumentReviewPage = () => {
     }
 
     // 기획이 아니면 고른 문장을 바꾸자는 이슈로 올림 (ISS-02, 원문 인용 · 제안 문장)
-    if (serverVersionId === null || sentence.start === undefined) return;
+    // 올리기에 성공했을 때만 패널을 닫음 (실패하면 쓰던 제안을 그대로 둠)
+    if (serverVersionId === null || sentence.start === undefined) {
+      showToast({
+        type: 'error',
+        message: '최신 버전 원문에서만 문장을 골라 올릴 수 있어요.',
+      });
+      return;
+    }
     createIssue.mutate(
       {
         title: `${sentence.requirementLabel ?? '원문'} 문장 수정 제안`,
@@ -343,6 +355,7 @@ const DocumentReviewPage = () => {
       },
       {
         onSuccess: ({ issueId, label }) => {
+          closeForm();
           setProposalCounts((prev) => ({
             ...prev,
             [sentence.id]: (prev[sentence.id] ?? 0) + 1,
@@ -355,11 +368,7 @@ const DocumentReviewPage = () => {
             },
           });
         },
-        onError: (error) => {
-          // 권한 없음은 전체 처리(ForbiddenHandler)가 알림
-          if (isApiError(error, 'COMMON_403_FORBIDDEN')) return;
-          showToast({ type: 'error', message: getErrorMessage(error) });
-        },
+        onError: showApiError,
       },
     );
   };

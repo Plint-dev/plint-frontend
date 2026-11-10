@@ -42,7 +42,7 @@ const IssueListPage = () => {
   const { showToast } = useToast();
   const [searchParams] = useSearchParams();
   const { team } = useMember();
-  const { project } = useCurrentProject();
+  const { projectsQuery, project } = useCurrentProject();
   const projectId = project?.projectId;
 
   const [tab, setTab] = useState<IssueTab>('PENDING');
@@ -155,7 +155,12 @@ const IssueListPage = () => {
           onChange={(event) => setQuery(event.target.value)}
           className="h-10 w-[260px] rounded-[10px] border border-input-border bg-surface px-3 text-[13px] leading-normal outline-none placeholder:text-fg-sub focus:border-primary"
         />
-        <Button size="md" onClick={() => setIsCreateOpen(true)}>
+        <Button
+          size="md"
+          // 프로젝트가 정해져야 올릴 수 있음 (불러오는 중 · 기획서 없음)
+          disabled={projectId === undefined}
+          onClick={() => setIsCreateOpen(true)}
+        >
           이슈 올리기
         </Button>
       </div>
@@ -185,7 +190,7 @@ const IssueListPage = () => {
             />
           )
         )}
-        {projectId === undefined && (
+        {!projectsQuery.isPending && projectId === undefined && (
           <p className="py-16 text-center text-sm leading-normal text-fg-sub">
             기획서를 올리면 AI가 찾은 이슈가 여기에 보여요
           </p>
