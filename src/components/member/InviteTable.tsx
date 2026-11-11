@@ -10,8 +10,8 @@ export type InviteAction = 'RESEND' | 'CANCEL' | 'APPROVE' | 'REJECT';
 
 interface InviteTableProps {
   invites: TeamInvite[];
-  // 처리 중인 초대 (버튼을 막음)
-  busyInviteId?: number;
+  // 처리 중인 초대들 (버튼을 막음)
+  busyInviteIds: number[];
   onAction: (action: InviteAction, invite: TeamInvite) => void;
 }
 
@@ -34,7 +34,11 @@ const TEXT_BUTTON_CLASS =
 const LINK_INVITE_LABEL = '링크 초대';
 
 // 15a 초대 중: 초대 보냄 · 만료됨 · 승인 대기 (대표 관리자만)
-const InviteTable = ({ invites, busyInviteId, onAction }: InviteTableProps) => (
+const InviteTable = ({
+  invites,
+  busyInviteIds,
+  onAction,
+}: InviteTableProps) => (
   <table className="w-full table-fixed text-[13px] leading-normal">
     <thead>
       <tr className="border-b border-line text-left text-xs text-fg-sub">
@@ -59,7 +63,7 @@ const InviteTable = ({ invites, busyInviteId, onAction }: InviteTableProps) => (
       {invites.map((invite) => {
         const style = STATUS_STYLE[invite.status];
         const label = invite.email ?? LINK_INVITE_LABEL;
-        const isBusy = busyInviteId === invite.inviteId;
+        const isBusy = busyInviteIds.includes(invite.inviteId);
         return (
           <tr key={invite.inviteId} className="border-b border-line">
             <td

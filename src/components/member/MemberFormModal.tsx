@@ -1,7 +1,11 @@
 import { useId, useState } from 'react';
 
 import ChipToggleGroup from '@/components/member/ChipToggleGroup';
-import { FIELD_OPTIONS, JOB_OPTIONS } from '@/components/member/memberLabels';
+import {
+  FIELD_OPTIONS,
+  INVITE_EMAIL_ERROR,
+  JOB_OPTIONS,
+} from '@/components/member/memberLabels';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
@@ -19,7 +23,7 @@ interface MemberFormModalProps {
   mode: 'invite' | 'edit';
   title: string;
   initialValues?: Partial<MemberFormValues>;
-  // 이미 초대 중인 이메일 (이미 멤버인지는 서버가 알려 줌)
+  // 이미 초대 중(초대 보냄 · 승인 대기)인 이메일. 이미 멤버인지는 서버가 알려 줌
   invitedEmails?: string[];
   onClose: () => void;
   // 끝날 때까지 버튼을 막음. 이메일 칸에 보여 줄 오류가 있으면 돌려줌
@@ -60,12 +64,10 @@ const MemberFormModal = ({
     const isEmailOptional = via === 'LINK' && trimmed === '';
     if (mode === 'invite' && !isEmailOptional) {
       if (!EMAIL_PATTERN.test(trimmed)) {
-        setEmailError('올바른 이메일 주소를 입력해 주세요.');
+        setEmailError(INVITE_EMAIL_ERROR.INVALID);
         isValid = false;
       } else if (invitedEmails?.includes(trimmed)) {
-        setEmailError(
-          '이미 초대가 진행 중인 이메일입니다. 초대 중 표에서 재발송을 이용하세요.',
-        );
+        setEmailError(INVITE_EMAIL_ERROR.PENDING);
         isValid = false;
       }
     }

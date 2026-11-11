@@ -14,13 +14,19 @@ import type { MemberAction, TeamMember } from '@/features/team/types';
 
 interface MemberTableProps {
   members: TeamMember[];
+  myMemberId: number;
   // 서버가 준 actions가 있는 줄만 끝에 … 메뉴 (대표 관리자에게만 옴)
   canManage: boolean;
   onAction: (action: MemberAction, member: TeamMember) => void;
 }
 
 // 15a 멤버 목록 · 15d 멤버 메뉴 · 15e 보기 전용
-const MemberTable = ({ members, canManage, onAction }: MemberTableProps) => (
+const MemberTable = ({
+  members,
+  myMemberId,
+  canManage,
+  onAction,
+}: MemberTableProps) => (
   <table className="w-full table-fixed text-[13px] leading-normal">
     <thead>
       <tr className="border-b border-line text-left text-xs text-fg-sub">
@@ -49,7 +55,9 @@ const MemberTable = ({ members, canManage, onAction }: MemberTableProps) => (
         const can = (action: MemberAction) => actions.includes(action);
         const hasRoleAction =
           can('GRANT_ADMIN') || can('REVOKE_ADMIN') || can('TRANSFER_OWNER');
-        const isLastAdmin = member.blocked === 'LAST_JOB_ADMIN';
+        // 내 줄에는 해제 · 내보내기가 원래 없어서 안내도 빼고 보여 줌
+        const isLastAdmin =
+          member.blocked === 'LAST_JOB_ADMIN' && member.memberId !== myMemberId;
         return (
           <tr key={member.memberId} className="border-b border-line">
             <td className="truncate px-4 py-3">{member.name}</td>

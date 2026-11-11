@@ -74,17 +74,19 @@ export const useTeamInvites = (teamId: number, isEnabled = true) =>
     enabled: isEnabled,
   });
 
-// 멤버 · 초대를 바꾼 뒤 목록을 다시 받음. 내 역할 · 직무가 바뀌면 메뉴도 다시 계산해야 해서 내 정보까지
-// 내 정보를 먼저 받아야 위임 직후처럼 권한이 사라진 목록(초대 중)을 다시 부르지 않음 (403 방지)
+// 멤버 · 초대를 바꾼 뒤(실패해도: 이미 처리된 줄일 수 있음) 목록을 다시 받음
+// 내 역할 · 직무가 바뀌면 메뉴도 다시 계산해야 해서 내 정보까지. 이때 초대 중 목록은 바로 다시 부르지 않음
+// (위임 직후 화면이 아직 대표 기준이라 권한 없는 요청 → 403이 나므로, 오래된 값으로 표시만 해 둠)
 const useRefreshMembers = (teamId: number) => {
   const queryClient = useQueryClient();
   return async ({ withMe = false } = {}) => {
-    if (withMe) {
-      await queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
-    }
     await Promise.all([
+      withMe && queryClient.invalidateQueries({ queryKey: meQuery.queryKey }),
       queryClient.invalidateQueries({ queryKey: teamKeys.members(teamId) }),
-      queryClient.invalidateQueries({ queryKey: teamKeys.invites(teamId) }),
+      queryClient.invalidateQueries({
+        queryKey: teamKeys.invites(teamId),
+        refetchType: withMe ? 'none' : 'active',
+      }),
       queryClient.invalidateQueries({ queryKey: teamKeys.detail(teamId) }),
     ]);
   };
@@ -101,6 +103,7 @@ export const useUpdateMember = (teamId: number, myMemberId: number) => {
       teamApi.updateMember(teamId, memberId, body),
     onSuccess: (_, { memberId }) =>
       refresh({ withMe: memberId === myMemberId }),
+    onError: () => refresh(),
   });
 };
 
@@ -125,17 +128,19 @@ export const useManageMember = (teamId: number) => {
     },
     onSuccess: (_, { action }) =>
       refresh({ withMe: action === 'TRANSFER_OWNER' }),
+    onError: () => refresh(),
   });
 };
 
 // TEAM-09. 나간 팀은 고른 팀에서 빼고 내 정보를 새로 받음 (남은 팀이 없으면 첫 화면으로)
+// 내 정보를 기다리면 그사이 화면이 내려가 mutate의 완료 처리(이동 · 알림)가 안 불려서 기다리지 않음
 export const useLeaveTeam = (teamId: number) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => teamApi.leaveTeam(teamId),
-    onSuccess: async () => {
+    onSuccess: () => {
       useTeamStore.getState().clearCurrentTeam();
-      await queryClient.resetQueries({ queryKey: meQuery.queryKey });
+      void queryClient.resetQueries({ queryKey: meQuery.queryKey });
     },
   });
 };
@@ -167,6 +172,7 @@ export const useManageInvite = (teamId: number) => {
       return teamApi.rejectInvite(teamId, inviteId);
     },
     onSuccess: () => refresh(),
+    onError: () => refresh(),
   });
 };
 

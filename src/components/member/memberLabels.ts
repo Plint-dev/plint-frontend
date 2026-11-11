@@ -13,6 +13,13 @@ export const ROLE_LABEL: Record<TeamRole, string> = {
 // 초대 링크 · 메일 유효 기간 (서버와 같음)
 export const INVITE_VALID_DAYS = 3;
 
+// 초대 창 이메일 칸 오류 (화면 검사 · 서버 응답 같은 문구)
+export const INVITE_EMAIL_ERROR = {
+  INVALID: '올바른 이메일 주소를 입력해 주세요.',
+  ALREADY_MEMBER: '이미 팀 멤버로 등록되어 있는 이메일입니다.',
+  PENDING: '이미 초대가 진행 중인 이메일입니다. 초대 중 표를 확인해 주세요.',
+};
+
 export const LAST_ADMIN_REASON =
   '기획·개발 직무에는 최소 1명 이상의 관리자가 존재해야 합니다.';
 

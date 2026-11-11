@@ -5,6 +5,7 @@ import InviteTable from '@/components/member/InviteTable';
 import MemberFormModal from '@/components/member/MemberFormModal';
 import MemberTable from '@/components/member/MemberTable';
 import {
+  INVITE_EMAIL_ERROR,
   INVITE_VALID_DAYS,
   LAST_ADMIN_REASON,
 } from '@/components/member/memberLabels';
@@ -69,6 +70,13 @@ const MEMBER_ERROR_MESSAGES = {
   TEAM_404_MEMBER_NOT_FOUND: '이미 팀을 나간 멤버예요.',
 };
 
+// 초대 창 이메일 칸에 보여 줄 서버 오류
+const INVITE_EMAIL_ERROR_BY_CODE: Partial<Record<string, string>> = {
+  TEAM_409_ALREADY_MEMBER: INVITE_EMAIL_ERROR.ALREADY_MEMBER,
+  INVITE_409_PENDING: INVITE_EMAIL_ERROR.PENDING,
+  COMMON_400_VALIDATION: INVITE_EMAIL_ERROR.INVALID,
+};
+
 const INVITE_ERROR_MESSAGES = {
   INVITE_404_NOT_FOUND: '이미 처리된 초대예요.',
   INVITE_409_ALREADY_ACCEPTED:
@@ -105,6 +113,14 @@ const MemberPage = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const showApiError = useApiErrorToast();
+  // 화면 문구를 먼저 쓰는 오류 알림 (권한 없음은 전체 처리가 알림)
+  const showErrorWith = (
+    error: unknown,
+    messages: Partial<Record<string, string>>,
+  ) => {
+    if (isApiError(error, 'COMMON_403_FORBIDDEN')) return;
+    showToast({ type: 'error', message: getErrorMessage(error, messages) });
+  };
   const canManage = canManageMembers({ isOwner: team.isOwner });
 
   const membersQuery = useTeamMembers(team.teamId);
@@ -118,6 +134,8 @@ const MemberPage = () => {
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [isLeaveOpen, setIsLeaveOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<TeamMember | null>(null);
+  // 처리 중인 초대 (줄마다 따로 막음)
+  const [busyInviteIds, setBusyInviteIds] = useState<number[]>([]);
   const [confirm, setConfirm] = useState<{
     action: ConfirmAction;
     member: TeamMember;
@@ -140,13 +158,8 @@ const MemberPage = () => {
   const members = membersQuery.data;
   const invites = canManage ? (invitesQuery.data ?? []) : [];
 
-  const showMemberError = (error: unknown) => {
-    if (isApiError(error, 'COMMON_403_FORBIDDEN')) return;
-    showToast({
-      type: 'error',
-      message: getErrorMessage(error, MEMBER_ERROR_MESSAGES),
-    });
-  };
+  const showMemberError = (error: unknown) =>
+    showErrorWith(error, MEMBER_ERROR_MESSAGES);
 
   const handleMemberAction = (action: MemberAction, member: TeamMember) => {
     if (action === 'EDIT_JOBS') setEditTarget(member);
@@ -202,36 +215,24 @@ const MemberPage = () => {
       sendMail: via === 'MAIL',
     });
     const copied =
-      via === 'LINK'
-        ? copyLater(request.then(({ inviteUrl }) => inviteUrl)).then(
-            () => true,
-            () => false,
-          )
-        : Promise.resolve(true);
+      via === 'LINK' &&
+      copyLater(request.then(({ inviteUrl }) => inviteUrl)).then(
+        () => true,
+        () => false,
+      );
 
     try {
       await request;
     } catch (error) {
-      if (isApiError(error, 'TEAM_409_ALREADY_MEMBER')) {
-        return '이미 팀 멤버로 등록되어 있는 이메일입니다.';
-      }
-      if (isApiError(error, 'INVITE_409_PENDING')) {
-        return '이미 초대가 진행 중인 이메일입니다. 초대 중 표에서 재발송을 이용하세요.';
-      }
-      if (isApiError(error, 'COMMON_400_VALIDATION')) {
-        return '올바른 이메일 주소를 입력해 주세요.';
-      }
-      if (!isApiError(error, 'COMMON_403_FORBIDDEN')) {
-        showToast({
-          type: 'error',
-          message: getErrorMessage(error, INVITE_ERROR_MESSAGES),
-        });
-      }
+      const emailError =
+        isApiError(error) && INVITE_EMAIL_ERROR_BY_CODE[error.code];
+      if (emailError) return emailError;
+      showErrorWith(error, INVITE_ERROR_MESSAGES);
       return undefined;
     }
 
     setIsInviteOpen(false);
-    if (via === 'MAIL') {
+    if (!copied) {
       showToast({ message: '초대 메일을 보냈습니다.' });
     } else if (await copied) {
       showToast({
@@ -263,37 +264,36 @@ const MemberPage = () => {
     return undefined;
   };
 
-  const handleInviteAction = (action: InviteAction, invite: TeamInvite) => {
-    manageInvite.mutate(
-      { action, inviteId: invite.inviteId },
-      {
-        onSuccess: () =>
-          showToast({
-            message:
-              action === 'CANCEL' && invite.status === 'EXPIRED'
-                ? '초대를 삭제했어요'
-                : action === 'RESEND' && !invite.email
-                  ? `초대 기한을 ${INVITE_VALID_DAYS}일로 늘렸어요`
-                  : INVITE_DONE_MESSAGE[action],
-          }),
-        onError: (error) => {
-          if (isApiError(error, 'COMMON_403_FORBIDDEN')) return;
-          showToast({
-            type: 'error',
-            message: getErrorMessage(
-              error,
-              action === 'APPROVE'
-                ? {
-                    ...INVITE_ERROR_MESSAGES,
-                    COMMON_500_INTERNAL_ERROR:
-                      '멤버 승인에 실패했습니다. 다시 시도해 주세요.',
-                  }
-                : INVITE_ERROR_MESSAGES,
-            ),
-          });
-        },
-      },
-    );
+  // 줄마다 따로 결과를 알리도록 mutateAsync (같은 mutate를 겹쳐 부르면 앞 요청의 알림이 빠짐)
+  const handleInviteAction = async (
+    action: InviteAction,
+    invite: TeamInvite,
+  ) => {
+    setBusyInviteIds((ids) => [...ids, invite.inviteId]);
+    try {
+      await manageInvite.mutateAsync({ action, inviteId: invite.inviteId });
+      showToast({
+        message:
+          action === 'CANCEL' && invite.status === 'EXPIRED'
+            ? '초대를 삭제했어요'
+            : action === 'RESEND' && !invite.email
+              ? `초대 기한을 ${INVITE_VALID_DAYS}일로 늘렸어요`
+              : INVITE_DONE_MESSAGE[action],
+      });
+    } catch (error) {
+      showErrorWith(
+        error,
+        action === 'APPROVE'
+          ? {
+              ...INVITE_ERROR_MESSAGES,
+              COMMON_500_INTERNAL_ERROR:
+                '멤버 승인에 실패했습니다. 다시 시도해 주세요.',
+            }
+          : INVITE_ERROR_MESSAGES,
+      );
+    } finally {
+      setBusyInviteIds((ids) => ids.filter((id) => id !== invite.inviteId));
+    }
   };
 
   const handleLeave = () => {
@@ -338,9 +338,26 @@ const MemberPage = () => {
 
       <MemberTable
         members={members}
+        myMemberId={team.memberId}
         canManage={canManage}
         onAction={handleMemberAction}
       />
+
+      {canManage && invitesQuery.isError && !invitesQuery.data && (
+        <div className="flex items-center gap-3 pt-6 text-[13px] leading-normal">
+          <p className="text-fg-sub">
+            초대 중 목록을 불러오지 못했어요.{' '}
+            {getErrorMessage(invitesQuery.error)}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void invitesQuery.refetch()}
+          >
+            다시 시도
+          </Button>
+        </div>
+      )}
 
       {canManage && invites.length > 0 && (
         <section
@@ -355,12 +372,10 @@ const MemberPage = () => {
           </h2>
           <InviteTable
             invites={invites}
-            busyInviteId={
-              manageInvite.isPending
-                ? manageInvite.variables.inviteId
-                : undefined
+            busyInviteIds={busyInviteIds}
+            onAction={(action, invite) =>
+              void handleInviteAction(action, invite)
             }
-            onAction={handleInviteAction}
           />
         </section>
       )}
@@ -381,7 +396,9 @@ const MemberPage = () => {
           mode="invite"
           title="멤버 초대"
           invitedEmails={invites.flatMap((invite) =>
-            invite.email ? [invite.email.toLowerCase()] : [],
+            invite.email && invite.status !== 'EXPIRED'
+              ? [invite.email.toLowerCase()]
+              : [],
           )}
           onClose={() => setIsInviteOpen(false)}
           onSubmit={handleInvite}
