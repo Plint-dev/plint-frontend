@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { meQuery } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
 import { teamApi } from '@/features/team/api';
-import { DAY_MS } from '@/lib/date';
+import { daysLeftUntil } from '@/lib/date';
 
 import type {
   MemberUpdateRequest,
@@ -79,18 +79,30 @@ export const useTeamInvites = (teamId: number, isEnabled = true) =>
 
 // 멤버 · 초대를 바꾼 뒤(실패해도: 이미 처리된 줄일 수 있음) 목록을 다시 받음. 결과 알림이 늦지 않게 기다리지 않음
 // 내 역할 · 직무가 바뀌면 메뉴도 다시 계산해야 해서 내 정보까지
-// 위임 직후에는 화면이 아직 대표 기준이라 초대 중 목록을 부르면 403이 나서, 오래된 값으로 표시만 해 둠
+// 위임하면 내 정보의 대표 표시를 바로 내려서, 관리 버튼 · 초대 중 목록(대표 전용)이 즉시 사라지게 함 (403 방지)
 const useRefreshMembers = (teamId: number) => {
   const queryClient = useQueryClient();
   return ({ withMe = false, isTransfer = false } = {}) => {
+    if (isTransfer) {
+      queryClient.setQueryData(meQuery.queryKey, (prev) =>
+        prev
+          ? {
+              ...prev,
+              teams: prev.teams.map((item) =>
+                item.teamId === teamId
+                  ? { ...item, isOwner: false, isAdmin: true }
+                  : item,
+              ),
+            }
+          : prev,
+      );
+      queryClient.removeQueries({ queryKey: teamKeys.invites(teamId) });
+    }
     if (withMe || isTransfer) {
       void queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
     }
     void queryClient.invalidateQueries({ queryKey: teamKeys.members(teamId) });
-    void queryClient.invalidateQueries({
-      queryKey: teamKeys.invites(teamId),
-      refetchType: isTransfer ? 'none' : 'active',
-    });
+    void queryClient.invalidateQueries({ queryKey: teamKeys.invites(teamId) });
     void queryClient.invalidateQueries({ queryKey: teamKeys.detail(teamId) });
     // 홈의 시작하기(팀원 초대) · 할 일도 멤버에 따라 바뀜
     void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
@@ -143,12 +155,9 @@ export const useManageMember = (teamId: number) => {
   });
 };
 
-// TEAM-09. 나간 팀은 고른 팀에서 뺌. 내 정보는 화면이 이동한 뒤 새로 받음 (먼저 비우면 화면이 내려가 완료 처리가 안 불림)
+// TEAM-09. 고른 팀 비우기 · 이동 · 내 정보 새로 받기는 화면에서 순서대로 함 (먼저 비우면 화면이 내려가 완료 처리가 안 불림)
 export const useLeaveTeam = (teamId: number) =>
-  useMutation({
-    mutationFn: () => teamApi.leaveTeam(teamId),
-    onSuccess: () => useTeamStore.getState().clearCurrentTeam(),
-  });
+  useMutation({ mutationFn: () => teamApi.leaveTeam(teamId) });
 
 // TEAM-11. 초대는 멤버를 바꾸지 않아서 초대 중 목록 · 홈(시작하기)만 다시 받음
 export const useCreateInvite = (teamId: number) => {
@@ -203,12 +212,7 @@ export const useManageInvite = (teamId: number) => {
                   ? {
                       ...invite,
                       status: resent.status,
-                      daysLeft: Math.max(
-                        1,
-                        Math.ceil(
-                          (Date.parse(resent.expiresAt) - Date.now()) / DAY_MS,
-                        ),
-                      ),
+                      daysLeft: daysLeftUntil(resent.expiresAt),
                     }
                   : invite,
               )
@@ -216,11 +220,15 @@ export const useManageInvite = (teamId: number) => {
       );
     },
     onSettled: (_, __, { action }) => {
-      if (action === 'APPROVE') refresh();
-      else
-        void queryClient.invalidateQueries({
-          queryKey: teamKeys.invites(teamId),
-        });
+      if (action === 'APPROVE') {
+        refresh();
+        return;
+      }
+      void queryClient.invalidateQueries({
+        queryKey: teamKeys.invites(teamId),
+      });
+      // 홈 시작하기의 팀원 초대 단계가 초대 수에 따라 바뀜
+      void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
     },
   });
 };

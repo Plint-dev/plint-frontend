@@ -26,8 +26,9 @@ import {
   useUpdateMember,
 } from '@/features/team/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
-import { DAY_MS } from '@/lib/date';
+import { daysLeftUntil } from '@/lib/date';
 import { canManageMembers } from '@/lib/permission';
+import { useTeamStore } from '@/store/teamStore';
 
 import type { InviteAction } from '@/components/member/InviteTable';
 import type { MemberFormValues } from '@/components/member/MemberFormModal';
@@ -107,17 +108,23 @@ const RESEND_ERROR_MESSAGES = {
 
 // 링크 복사는 누른 순간에 시작해야 브라우저가 막지 않음 (Safari). 링크는 요청이 끝나면 채움
 // async라서 복사가 바로 예외를 던져도(지원하지 않는 브라우저) 실패로 돌아옴
+// 이 방식이 안 되는 브라우저는 링크를 받은 뒤 writeText로 한 번 더 시도
 const copyLater = async (text: Promise<string>) => {
   if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
-    return navigator.clipboard.write([
-      new ClipboardItem({
-        'text/plain': text.then(
-          (value) => new Blob([value], { type: 'text/plain' }),
-        ),
-      }),
-    ]);
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/plain': text.then(
+            (value) => new Blob([value], { type: 'text/plain' }),
+          ),
+        }),
+      ]);
+      return;
+    } catch {
+      // 아래에서 다시 시도
+    }
   }
-  return text.then((value) => navigator.clipboard.writeText(value));
+  await navigator.clipboard.writeText(await text);
 };
 
 // 15a 멤버·역할 · 15b 멤버 초대 · 15d 멤버 메뉴 (대표 관리자) · 15e 보기 전용
@@ -265,12 +272,7 @@ const MemberPage = () => {
     if (!copied) {
       showToast({ message: '초대 메일을 보냈습니다.' });
     } else if (await copied) {
-      const days =
-        created &&
-        Math.max(
-          1,
-          Math.ceil((Date.parse(created.expiresAt) - Date.now()) / DAY_MS),
-        );
+      const days = created && daysLeftUntil(created.expiresAt);
       showToast({
         message: days
           ? `초대 링크가 복사되었습니다. (${days}일 뒤 만료)`
@@ -340,7 +342,8 @@ const MemberPage = () => {
         setIsLeaveOpen(false);
         showToast({ message: '팀에서 나갔어요' });
         void navigate('/', { replace: true });
-        // 이동한 뒤에 내 정보를 새로 받음 (남은 팀이 없으면 첫 화면으로)
+        // 이동한 뒤에 고른 팀을 비우고 내 정보를 새로 받음 (남은 팀이 없으면 첫 화면으로)
+        useTeamStore.getState().clearCurrentTeam();
         void queryClient.resetQueries({ queryKey: meQuery.queryKey });
       },
       onError: (error) => {
