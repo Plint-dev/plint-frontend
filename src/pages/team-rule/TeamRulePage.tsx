@@ -1,17 +1,31 @@
-import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 
 import TeamRuleFormModal from '@/components/team-rule/TeamRuleFormModal';
 import TeamRuleTable from '@/components/team-rule/TeamRuleTable';
 import { TEAM_RULE_CATEGORY_LABEL } from '@/components/team-rule/teamRuleLabels';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
+import { useAiJob } from '@/features/document/hooks';
+import { issueKeys } from '@/features/issue/hooks';
+import { useCurrentProject } from '@/features/team/hooks';
+import {
+  teamRuleKeys,
+  useRetryRuleRecheck,
+  useSaveTeamRule,
+  useTeamRules,
+} from '@/features/team-rule/hooks';
+import { getErrorMessage } from '@/lib/apiError';
 import { canManageTeamRules } from '@/lib/permission';
-import { MOCK_RECHECK_MS, MOCK_TEAM_RULES } from '@/mocks/teamRule';
 
 import type { TeamRuleDraft } from '@/components/team-rule/TeamRuleFormModal';
-import type { TeamRule } from '@/mocks/teamRule';
+import type {
+  TeamRule,
+  TeamRuleSaveResponse,
+} from '@/features/team-rule/types';
 
 type FormTarget = { mode: 'add' } | { mode: 'edit'; rule: TeamRule };
 
@@ -35,22 +49,22 @@ const ChangeRow = ({
       <div className="flex gap-3">
         <dt className="shrink-0 text-xs text-fg-muted">전</dt>
         <dd className="whitespace-pre-wrap text-fg-muted line-through">
-          {from || '(없음)'}
+          {from}
         </dd>
       </div>
       <div className="flex gap-3">
         <dt className="shrink-0 text-xs text-fg-muted">후</dt>
-        <dd className="whitespace-pre-wrap">{to || '(없음)'}</dd>
+        <dd className="whitespace-pre-wrap">{to}</dd>
       </div>
     </dl>
   </div>
 );
 
-// 14d 수정 확인: 바뀐 항목(문장 · 분류 · 설명)만 전 / 후로 보여 줌
+// 14d 수정 확인: 바뀐 항목(문장 · 분류)만 전 / 후로 보여 줌
 const RuleChanges = ({ rule, draft }: PendingEdit) => (
   <div className="flex flex-col gap-3 text-[13px]">
-    {rule.text !== draft.text && (
-      <ChangeRow label="규칙 문장" from={rule.text} to={draft.text} />
+    {rule.content !== draft.content && (
+      <ChangeRow label="규칙 문장" from={rule.content} to={draft.content} />
     )}
     {rule.category !== draft.category && (
       <ChangeRow
@@ -59,90 +73,155 @@ const RuleChanges = ({ rule, draft }: PendingEdit) => (
         to={TEAM_RULE_CATEGORY_LABEL[draft.category]}
       />
     )}
-    {(rule.description ?? '') !== draft.description && (
-      <ChangeRow
-        label="설명"
-        from={rule.description ?? ''}
-        to={draft.description}
-      />
-    )}
   </div>
 );
 
 // 14a 팀 규칙 · 14b 관리 열림 · 14c 추가 · 14d 수정 확인 · 14e 삭제 확인 · 14f 보기 전용
 const TeamRulePage = () => {
+  const { team } = useMember();
+  const { project } = useCurrentProject();
+  const queryClient = useQueryClient();
   const { showToast } = useToast();
-  const canManage = canManageTeamRules(useMember().team);
+  const showApiError = useApiErrorToast();
+  const canManage = canManageTeamRules(team);
 
-  // TODO: 팀 규칙 API 연결 (추가 · 수정 · 삭제 · 사용 켜고 끄기)
-  const [rules, setRules] = useState(() => [...MOCK_TEAM_RULES]);
+  const rulesQuery = useTeamRules(team.teamId);
+  const saveRule = useSaveTeamRule(team.teamId);
+  const retryRecheck = useRetryRuleRecheck();
   const [isEditing, setIsEditing] = useState(false);
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null);
   const [pendingEdit, setPendingEdit] = useState<PendingEdit | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TeamRule | null>(null);
-  const [isRechecking, setIsRechecking] = useState(false);
-  const recheckTimer = useRef<number>(undefined);
+  const [togglingRuleId, setTogglingRuleId] = useState<number>();
+  // 헤더에서 고른 프로젝트의 재검사 작업만 진행 상태로 보여 줌
+  const [recheckJobId, setRecheckJobId] = useState<number>();
+  const recheckQuery = useAiJob(recheckJobId);
+  const recheckStatus = recheckQuery.data?.status;
+  const isRechecking =
+    recheckJobId !== undefined &&
+    recheckStatus !== 'DONE' &&
+    recheckStatus !== 'FAILED' &&
+    !recheckQuery.isError;
 
-  useEffect(() => () => window.clearTimeout(recheckTimer.current), []);
+  // 재검사가 끝나면 위반 이슈 수 · 이슈 목록을 새로 받음
+  useEffect(() => {
+    if (recheckStatus !== 'DONE') return;
+    void queryClient.invalidateQueries({
+      queryKey: teamRuleKeys.list(team.teamId),
+    });
+    void queryClient.invalidateQueries({ queryKey: issueKeys.all });
+    showToast({ message: '기획서 검사를 마쳤어요' });
+  }, [recheckStatus, queryClient, team.teamId, showToast]);
 
-  // 규칙이 바뀌면 기획서를 다시 검사함. 끝날 때까지 목록 위에 진행 상태
-  const startRecheck = (message: string) => {
-    showToast({ message });
-    setIsRechecking(true);
-    window.clearTimeout(recheckTimer.current);
-    recheckTimer.current = window.setTimeout(() => {
-      setIsRechecking(false);
-      showToast({ message: '기획서 검사를 마쳤어요' });
-    }, MOCK_RECHECK_MS);
+  if (rulesQuery.isPending) return null;
+  if (rulesQuery.isError && !rulesQuery.data) {
+    return (
+      <div className="flex flex-col items-start gap-3 py-16 leading-normal">
+        <p className="text-sm font-semibold">
+          {getErrorMessage(rulesQuery.error)}
+        </p>
+        <Button variant="outline" onClick={() => void rulesQuery.refetch()}>
+          다시 시도
+        </Button>
+      </div>
+    );
+  }
+
+  const rules = rulesQuery.data;
+
+  // 재검사가 돌면 고른 프로젝트의 작업을 따라가고, 안 돌면(끄기 · 삭제 · 분석한 기획서 없음) 결과만 알림
+  const afterSave = (saved: TeamRuleSaveResponse, message: string) => {
+    const job = saved.recheckJobs.find(
+      (item) => item.projectId === project?.projectId,
+    );
+    if (job) {
+      setRecheckJobId(job.jobId);
+      showToast({ message: `${message}. 기획서를 다시 검사해요` });
+    } else {
+      showToast({ message });
+    }
   };
 
   const handleAdd = (draft: TeamRuleDraft) => {
-    const created: TeamRule = {
-      id: Math.max(0, ...rules.map((rule) => rule.id)) + 1,
-      text: draft.text,
-      category: draft.category,
-      description: draft.description || undefined,
-      isEnabled: true,
-      violationCount: 0,
-    };
-    setRules([...rules, created]);
-    setFormTarget(null);
-    startRecheck('새 규칙을 추가했어요. 기획서를 다시 검사해요');
+    saveRule.mutate(
+      { action: 'CREATE', body: draft },
+      {
+        onSuccess: (saved) => {
+          setFormTarget(null);
+          afterSave(saved, '새 규칙을 추가했어요');
+        },
+        onError: showApiError,
+      },
+    );
   };
 
   const applyEdit = () => {
     if (!pendingEdit) return;
     const { rule, draft } = pendingEdit;
-    setRules(
-      rules.map((item) =>
-        item.id === rule.id
-          ? { ...item, ...draft, description: draft.description || undefined }
-          : item,
-      ),
+    saveRule.mutate(
+      {
+        action: 'UPDATE',
+        ruleId: rule.ruleId,
+        body: {
+          content: draft.content !== rule.content ? draft.content : undefined,
+          category:
+            draft.category !== rule.category ? draft.category : undefined,
+        },
+      },
+      {
+        onSuccess: (saved) => {
+          setPendingEdit(null);
+          setFormTarget(null);
+          afterSave(saved, '규칙을 바꿨어요');
+        },
+        onError: (error) => {
+          setPendingEdit(null);
+          showApiError(error);
+        },
+      },
     );
-    setPendingEdit(null);
-    setFormTarget(null);
-    startRecheck('규칙을 바꿨어요. 기획서를 다시 검사해요');
   };
 
   const applyDelete = () => {
     if (!deleteTarget) return;
-    setRules(rules.filter((rule) => rule.id !== deleteTarget.id));
-    setDeleteTarget(null);
-    startRecheck('규칙을 삭제했어요. 기획서를 다시 검사해요');
+    saveRule.mutate(
+      { action: 'DELETE', ruleId: deleteTarget.ruleId },
+      {
+        onSuccess: (saved) => {
+          setDeleteTarget(null);
+          afterSave(saved, '규칙을 삭제했어요');
+        },
+        onError: (error) => {
+          setDeleteTarget(null);
+          showApiError(error);
+        },
+      },
+    );
   };
 
   const toggleRule = (target: TeamRule) => {
-    setRules(
-      rules.map((rule) =>
-        rule.id === target.id ? { ...rule, isEnabled: !rule.isEnabled } : rule,
-      ),
+    setTogglingRuleId(target.ruleId);
+    saveRule.mutate(
+      {
+        action: 'UPDATE',
+        ruleId: target.ruleId,
+        body: { active: !target.active },
+      },
+      {
+        onSuccess: (saved) =>
+          afterSave(saved, target.active ? '규칙을 껐어요' : '규칙을 켰어요'),
+        onError: showApiError,
+        onSettled: () => setTogglingRuleId(undefined),
+      },
     );
-    startRecheck(
-      target.isEnabled
-        ? '규칙을 껐어요. 기획서를 다시 검사해요'
-        : '규칙을 켰어요. 기획서를 다시 검사해요',
-    );
+  };
+
+  const handleRetry = () => {
+    if (recheckJobId === undefined) return;
+    retryRecheck.mutate(recheckJobId, {
+      onSuccess: ({ jobId }) => setRecheckJobId(jobId),
+      onError: showApiError,
+    });
   };
 
   const editingRule = formTarget?.mode === 'edit' ? formTarget.rule : undefined;
@@ -177,6 +256,25 @@ const TeamRulePage = () => {
         </p>
       )}
 
+      {recheckStatus === 'FAILED' && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-lg bg-danger-soft px-4 py-3 text-[13px] leading-normal text-danger"
+        >
+          기획서 검사에 실패했어요
+          {canManage && (
+            <Button
+              variant="outline"
+              size="sm"
+              isLoading={retryRecheck.isPending}
+              onClick={handleRetry}
+            >
+              다시 시도
+            </Button>
+          )}
+        </div>
+      )}
+
       {rules.length === 0 ? (
         <p className="py-20 text-center text-sm leading-normal text-fg-sub">
           아직 등록한 규칙이 없어요. 규칙을 넣으면 기획서를 올릴 때 자동으로
@@ -187,6 +285,7 @@ const TeamRulePage = () => {
           rules={rules}
           canManage={canManage}
           isEditing={canManage && isEditing}
+          busyRuleId={togglingRuleId}
           onToggle={toggleRule}
           onEdit={(rule) => setFormTarget({ mode: 'edit', rule })}
           onDelete={setDeleteTarget}
@@ -208,6 +307,7 @@ const TeamRulePage = () => {
           rule={editingRule}
           rules={rules}
           isHidden={Boolean(pendingEdit)}
+          isSubmitting={saveRule.isPending && !pendingEdit}
           onClose={() => setFormTarget(null)}
           onSubmit={(draft) =>
             editingRule
@@ -223,24 +323,30 @@ const TeamRulePage = () => {
         description={
           pendingEdit &&
           pendingEdit.rule.violationCount > 0 &&
-          pendingEdit.rule.text !== pendingEdit.draft.text
+          pendingEdit.rule.content !== pendingEdit.draft.content
             ? '문장 변경 시 기존 기획서 재검사를 통해 위반 여부가 다시 계산됩니다.'
             : undefined
         }
         target={pendingEdit && <RuleChanges {...pendingEdit} />}
         confirmLabel="바꾸기"
+        isConfirmDisabled={saveRule.isPending}
         onConfirm={applyEdit}
-        onCancel={() => setPendingEdit(null)}
+        onCancel={() => {
+          if (!saveRule.isPending) setPendingEdit(null);
+        }}
       />
 
       <ConfirmDialog
         isOpen={Boolean(deleteTarget)}
         type="danger"
         title="규칙을 삭제할까요?"
-        target={deleteTarget?.text}
+        target={deleteTarget?.content}
         confirmLabel="삭제"
+        isConfirmDisabled={saveRule.isPending}
         onConfirm={applyDelete}
-        onCancel={() => setDeleteTarget(null)}
+        onCancel={() => {
+          if (!saveRule.isPending) setDeleteTarget(null);
+        }}
       />
     </div>
   );
