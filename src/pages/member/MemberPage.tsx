@@ -173,7 +173,7 @@ const MemberPage = () => {
       { action, memberId: member.memberId },
       {
         onSuccess: (removed) => {
-          setConfirm(null);
+          setConfirm((current) => (current === confirm ? null : current));
           if (action === 'REMOVE') {
             const unassigned = [
               removed?.unassignedIssues && `이슈 ${removed.unassignedIssues}개`,
@@ -197,7 +197,7 @@ const MemberPage = () => {
           });
         },
         onError: (error) => {
-          setConfirm(null);
+          setConfirm((current) => (current === confirm ? null : current));
           showMemberError(error);
         },
       },
@@ -208,6 +208,7 @@ const MemberPage = () => {
     values: MemberFormValues,
     via: 'LINK' | 'MAIL' | 'SAVE',
   ) => {
+    let inviteUrl = '';
     const request = createInvite.mutateAsync({
       email: values.email || undefined,
       jobs: values.jobs,
@@ -216,7 +217,12 @@ const MemberPage = () => {
     });
     const copied =
       via === 'LINK' &&
-      copyLater(request.then(({ inviteUrl }) => inviteUrl)).then(
+      copyLater(
+        request.then((created) => {
+          inviteUrl = created.inviteUrl;
+          return created.inviteUrl;
+        }),
+      ).then(
         () => true,
         () => false,
       );
@@ -224,8 +230,11 @@ const MemberPage = () => {
     try {
       await request;
     } catch (error) {
+      // 이메일 칸 오류는 이메일을 넣었을 때만 (검사 실패가 다른 칸 때문일 수 있음)
       const emailError =
-        isApiError(error) && INVITE_EMAIL_ERROR_BY_CODE[error.code];
+        values.email &&
+        isApiError(error) &&
+        INVITE_EMAIL_ERROR_BY_CODE[error.code];
       if (emailError) return emailError;
       showErrorWith(error, INVITE_ERROR_MESSAGES);
       return undefined;
@@ -241,8 +250,7 @@ const MemberPage = () => {
     } else {
       showToast({
         type: 'error',
-        message:
-          '초대는 만들었지만 링크를 복사하지 못했어요. 초대를 취소하고 다시 시도해 주세요.',
+        message: `링크를 복사하지 못했어요. 이 링크를 직접 전해 주세요: ${inviteUrl}`,
       });
     }
     return undefined;
@@ -424,7 +432,9 @@ const MemberPage = () => {
         confirmLabel={confirmText?.confirmLabel}
         isConfirmDisabled={manageMember.isPending}
         onConfirm={applyConfirm}
-        onCancel={() => setConfirm(null)}
+        onCancel={() => {
+          if (!manageMember.isPending) setConfirm(null);
+        }}
       />
 
       <ConfirmDialog

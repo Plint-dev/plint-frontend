@@ -85,8 +85,13 @@ const MemberFormModal = ({
     }
   };
 
+  // 보내는 동안에는 닫지 않음 (닫힌 뒤 결과가 와서 실패 · 저장을 놓치지 않게)
+  const close = () => {
+    if (!submittingVia) onClose();
+  };
+
   return (
-    <Modal isOpen onClose={onClose} labelledBy={titleId} className="w-[428px]">
+    <Modal isOpen onClose={close} labelledBy={titleId} className="w-[428px]">
       <div className="flex flex-col gap-5">
         <div className="flex items-start justify-between">
           <h2 id={titleId} className="text-xl leading-normal font-semibold">
@@ -95,7 +100,7 @@ const MemberFormModal = ({
           <button
             type="button"
             aria-label="닫기"
-            onClick={onClose}
+            onClick={close}
             className="flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-sub hover:bg-subtle"
           >
             ✕
@@ -177,12 +182,18 @@ const MemberFormModal = ({
             </>
           ) : (
             <>
-              <Button variant="secondary" size="md" onClick={onClose}>
+              <Button
+                variant="secondary"
+                size="md"
+                disabled={Boolean(submittingVia)}
+                onClick={close}
+              >
                 취소
               </Button>
               <Button
                 size="md"
                 isLoading={submittingVia === 'SAVE'}
+                disabled={Boolean(submittingVia)}
                 onClick={() => void submit('SAVE')}
               >
                 저장

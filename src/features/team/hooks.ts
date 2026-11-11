@@ -109,6 +109,7 @@ export const useUpdateMember = (teamId: number, myMemberId: number) => {
 
 // TEAM-05 · 06 · 07 · 08. 위임하면 나는 관리자가 되어 관리 버튼이 사라짐
 export const useManageMember = (teamId: number) => {
+  const queryClient = useQueryClient();
   const refresh = useRefreshMembers(teamId);
   return useMutation({
     mutationFn: async ({
@@ -118,16 +119,27 @@ export const useManageMember = (teamId: number) => {
       action: 'GRANT_ADMIN' | 'REVOKE_ADMIN' | 'TRANSFER_OWNER' | 'REMOVE';
       memberId: number;
     }) => {
-      if (action === 'REMOVE') return teamApi.removeMember(teamId, memberId);
-      if (action === 'GRANT_ADMIN') await teamApi.grantAdmin(teamId, memberId);
-      if (action === 'REVOKE_ADMIN')
-        await teamApi.revokeAdmin(teamId, memberId);
-      if (action === 'TRANSFER_OWNER')
-        await teamApi.transferOwner(teamId, memberId);
-      return null;
+      switch (action) {
+        case 'REMOVE':
+          return teamApi.removeMember(teamId, memberId);
+        case 'GRANT_ADMIN':
+          await teamApi.grantAdmin(teamId, memberId);
+          return null;
+        case 'REVOKE_ADMIN':
+          await teamApi.revokeAdmin(teamId, memberId);
+          return null;
+        case 'TRANSFER_OWNER':
+          await teamApi.transferOwner(teamId, memberId);
+          return null;
+      }
     },
-    onSuccess: (_, { action }) =>
-      refresh({ withMe: action === 'TRANSFER_OWNER' }),
+    onSuccess: (_, { action }) => {
+      // 내보내면 그 사람이 맡던 이슈 담당자가 비워짐 (issueKeys.all, 순환 import라 키를 직접 씀)
+      if (action === 'REMOVE') {
+        void queryClient.invalidateQueries({ queryKey: ['issue'] });
+      }
+      return refresh({ withMe: action === 'TRANSFER_OWNER' });
+    },
     onError: () => refresh(),
   });
 };
