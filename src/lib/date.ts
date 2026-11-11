@@ -1,4 +1,4 @@
-export const DAY_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 // 서버 날짜(LocalDate, YYYY-MM-DD)는 서울 기준
 const todayInSeoul = () =>
@@ -6,13 +6,13 @@ const todayInSeoul = () =>
     new Date(),
   );
 
-// 오늘부터 그 날까지 남은 날. 0이면 오늘, 음수면 지남
-// 시각(오프셋 포함)까지 남은 날. 남은 시간이 있으면 최소 1일, 읽을 수 없으면 null
+// 시각(오프셋 포함, 예: 초대 만료)까지 남은 날. 조금이라도 남으면 1 이상, 지났거나 읽을 수 없으면 null
 export const daysLeftUntil = (dateTime: string) => {
   const left = Date.parse(dateTime) - Date.now();
-  return Number.isNaN(left) ? null : Math.max(1, Math.ceil(left / DAY_MS));
+  return Number.isNaN(left) || left <= 0 ? null : Math.ceil(left / DAY_MS);
 };
 
+// 오늘부터 그 날까지 남은 날. 0이면 오늘, 음수면 지남
 export const daysUntil = (date: string) =>
   Math.round((Date.parse(date) - Date.parse(todayInSeoul())) / DAY_MS);
 

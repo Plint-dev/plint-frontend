@@ -53,8 +53,6 @@ const MemberTable = ({
       {members.map((member) => {
         const actions = member.actions ?? [];
         const can = (action: MemberAction) => actions.includes(action);
-        const hasRoleAction =
-          can('GRANT_ADMIN') || can('REVOKE_ADMIN') || can('TRANSFER_OWNER');
         // 내 줄에는 해제 · 내보내기가 원래 없어서 안내도 빼고 보여 줌
         const isLastAdmin =
           member.blocked === 'LAST_JOB_ADMIN' && member.memberId !== myMemberId;
@@ -113,7 +111,7 @@ const MemberTable = ({
                     )}
                     {can('REMOVE') && (
                       <>
-                        {(can('EDIT_JOBS') || hasRoleAction) && (
+                        {actions.some((action) => action !== 'REMOVE') && (
                           <DropdownDivider />
                         )}
                         <DropdownItem

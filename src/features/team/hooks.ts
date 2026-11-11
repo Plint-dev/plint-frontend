@@ -120,7 +120,8 @@ export const useUpdateMember = (teamId: number, myMemberId: number) => {
       teamApi.updateMember(teamId, memberId, body),
     onSuccess: (_, { memberId }) =>
       refresh({ withMe: memberId === myMemberId }),
-    onError: () => refresh(),
+    // 실패 이유가 내 역할이 바뀐 것일 수 있어서 내 정보까지
+    onError: () => refresh({ withMe: true }),
   });
 };
 
@@ -151,7 +152,8 @@ export const useManageMember = (teamId: number) => {
     },
     onSuccess: (_, { action }) =>
       refresh({ isTransfer: action === 'TRANSFER_OWNER' }),
-    onError: () => refresh(),
+    // 실패 이유가 내 역할이 바뀐 것일 수 있어서 내 정보까지
+    onError: () => refresh({ withMe: true }),
   });
 };
 

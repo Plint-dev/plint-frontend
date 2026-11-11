@@ -17,6 +17,7 @@ import { meQuery } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
 import { issueKeys } from '@/features/issue/hooks';
 import {
+  teamKeys,
   useCreateInvite,
   useLeaveTeam,
   useManageInvite,
@@ -204,7 +205,7 @@ const MemberPage = () => {
           if (action === 'REMOVE') {
             void queryClient.invalidateQueries({ queryKey: issueKeys.all });
           }
-          setConfirm((current) => (current === confirm ? null : current));
+          setConfirm(null);
           if (action === 'REMOVE') {
             const unassigned = [
               removed?.unassignedIssues && `이슈 ${removed.unassignedIssues}개`,
@@ -228,7 +229,7 @@ const MemberPage = () => {
           });
         },
         onError: (error) => {
-          setConfirm((current) => (current === confirm ? null : current));
+          setConfirm(null);
           showMemberError(error);
         },
       },
@@ -343,7 +344,9 @@ const MemberPage = () => {
         showToast({ message: '팀에서 나갔어요' });
         void navigate('/', { replace: true });
         // 이동한 뒤에 고른 팀을 비우고 내 정보를 새로 받음 (남은 팀이 없으면 첫 화면으로)
+        // 나간 팀의 멤버 · 초대 · 홈 캐시도 지움 (다시 들어올 때 옛 값이 보이지 않게)
         useTeamStore.getState().clearCurrentTeam();
+        queryClient.removeQueries({ queryKey: teamKeys.all });
         void queryClient.resetQueries({ queryKey: meQuery.queryKey });
       },
       onError: (error) => {
