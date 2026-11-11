@@ -97,12 +97,15 @@ const useRefreshMembers = (teamId: number) => {
           : prev,
       );
       queryClient.removeQueries({ queryKey: teamKeys.invites(teamId) });
+    } else {
+      void queryClient.invalidateQueries({
+        queryKey: teamKeys.invites(teamId),
+      });
     }
     if (withMe || isTransfer) {
       void queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
     }
     void queryClient.invalidateQueries({ queryKey: teamKeys.members(teamId) });
-    void queryClient.invalidateQueries({ queryKey: teamKeys.invites(teamId) });
     void queryClient.invalidateQueries({ queryKey: teamKeys.detail(teamId) });
     // 홈의 시작하기(팀원 초대) · 할 일도 멤버에 따라 바뀜
     void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
@@ -120,8 +123,8 @@ export const useUpdateMember = (teamId: number, myMemberId: number) => {
       teamApi.updateMember(teamId, memberId, body),
     onSuccess: (_, { memberId }) =>
       refresh({ withMe: memberId === myMemberId }),
-    // 실패 이유가 내 역할이 바뀐 것일 수 있어서 내 정보까지
-    onError: () => refresh({ withMe: true }),
+    // 권한이 바뀌어 실패(403)한 경우는 전체 처리(ForbiddenHandler)가 내 정보를 다시 받음
+    onError: () => refresh(),
   });
 };
 
@@ -152,8 +155,8 @@ export const useManageMember = (teamId: number) => {
     },
     onSuccess: (_, { action }) =>
       refresh({ isTransfer: action === 'TRANSFER_OWNER' }),
-    // 실패 이유가 내 역할이 바뀐 것일 수 있어서 내 정보까지
-    onError: () => refresh({ withMe: true }),
+    // 권한이 바뀌어 실패(403)한 경우는 전체 처리(ForbiddenHandler)가 내 정보를 다시 받음
+    onError: () => refresh(),
   });
 };
 

@@ -112,12 +112,15 @@ const RESEND_ERROR_MESSAGES = {
 // 이 방식이 안 되는 브라우저는 링크를 받은 뒤 writeText로 한 번 더 시도
 const copyLater = async (text: Promise<string>) => {
   if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+    const blob = text.then(
+      (value) => new Blob([value], { type: 'text/plain' }),
+    );
+    // 복사가 링크를 읽기 전에 실패하면 이 약속의 실패를 아무도 받지 않아 콘솔 오류가 남
+    blob.catch(() => {});
     try {
       await navigator.clipboard.write([
         new ClipboardItem({
-          'text/plain': text.then(
-            (value) => new Blob([value], { type: 'text/plain' }),
-          ),
+          'text/plain': blob,
         }),
       ]);
       return;
@@ -344,9 +347,16 @@ const MemberPage = () => {
         showToast({ message: '팀에서 나갔어요' });
         void navigate('/', { replace: true });
         // 이동한 뒤에 고른 팀을 비우고 내 정보를 새로 받음 (남은 팀이 없으면 첫 화면으로)
-        // 나간 팀의 멤버 · 초대 · 홈 캐시도 지움 (다시 들어올 때 옛 값이 보이지 않게)
+        // 나간 팀의 멤버 · 초대 · 팀 정보 · 프로젝트 캐시도 지움 (다시 들어올 때 옛 값이 보이지 않게)
         useTeamStore.getState().clearCurrentTeam();
-        queryClient.removeQueries({ queryKey: teamKeys.all });
+        for (const queryKey of [
+          teamKeys.members(team.teamId),
+          teamKeys.invites(team.teamId),
+          teamKeys.detail(team.teamId),
+          teamKeys.projects(team.teamId),
+        ]) {
+          queryClient.removeQueries({ queryKey });
+        }
         void queryClient.resetQueries({ queryKey: meQuery.queryKey });
       },
       onError: (error) => {

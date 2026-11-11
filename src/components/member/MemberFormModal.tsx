@@ -166,7 +166,7 @@ const MemberFormModal = ({
                 variant="secondary"
                 size="md"
                 isLoading={submittingVia === 'LINK'}
-                disabled={Boolean(submittingVia)}
+                disabled={Boolean(submittingVia) && submittingVia !== 'LINK'}
                 onClick={() => void submit('LINK')}
               >
                 링크 복사
@@ -174,7 +174,7 @@ const MemberFormModal = ({
               <Button
                 size="md"
                 isLoading={submittingVia === 'MAIL'}
-                disabled={Boolean(submittingVia)}
+                disabled={Boolean(submittingVia) && submittingVia !== 'MAIL'}
                 onClick={() => void submit('MAIL')}
               >
                 메일 보내기
@@ -193,7 +193,7 @@ const MemberFormModal = ({
               <Button
                 size="md"
                 isLoading={submittingVia === 'SAVE'}
-                disabled={Boolean(submittingVia)}
+                disabled={Boolean(submittingVia) && submittingVia !== 'SAVE'}
                 onClick={() => void submit('SAVE')}
               >
                 저장
