@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -13,6 +14,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
+import { issueKeys } from '@/features/issue/hooks';
 import {
   useCreateInvite,
   useLeaveTeam,
@@ -23,6 +25,7 @@ import {
   useUpdateMember,
 } from '@/features/team/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
+import { DAY_MS } from '@/lib/date';
 import { canManageMembers } from '@/lib/permission';
 
 import type { InviteAction } from '@/components/member/InviteTable';
@@ -91,8 +94,6 @@ const INVITE_DONE_MESSAGE: Record<InviteAction, string> = {
   REJECT: '승인 요청을 거절했어요',
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 // 서버가 주는 초대 상태만 보여 줌 (모르는 상태는 할 수 있는 일을 알 수 없음)
 const INVITE_STATUSES: readonly string[] = ['SENT', 'ACCEPTED', 'EXPIRED'];
 
@@ -114,6 +115,7 @@ const copyLater = (text: Promise<string>) => {
 const MemberPage = () => {
   const { team } = useMember();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { showToast } = useToast();
   const showApiError = useApiErrorToast();
   // 화면 문구를 먼저 쓰는 오류 알림 (권한 없음은 전체 처리가 알림)
@@ -182,6 +184,10 @@ const MemberPage = () => {
       { action, memberId: member.memberId },
       {
         onSuccess: (removed) => {
+          // 내보낸 멤버가 맡던 이슈의 담당자가 비워짐
+          if (action === 'REMOVE') {
+            void queryClient.invalidateQueries({ queryKey: issueKeys.all });
+          }
           setConfirm((current) => (current === confirm ? null : current));
           if (action === 'REMOVE') {
             const unassigned = [

@@ -111,7 +111,6 @@ export const useUpdateMember = (teamId: number, myMemberId: number) => {
 
 // TEAM-05 · 06 · 07 · 08. 위임하면 나는 관리자가 되어 관리 버튼이 사라짐
 export const useManageMember = (teamId: number) => {
-  const queryClient = useQueryClient();
   const refresh = useRefreshMembers(teamId);
   return useMutation({
     mutationFn: async ({
@@ -135,13 +134,8 @@ export const useManageMember = (teamId: number) => {
           return null;
       }
     },
-    onSuccess: (_, { action }) => {
-      // 내보내면 그 사람이 맡던 이슈 담당자가 비워짐 (issueKeys.all, 순환 import라 키를 직접 씀)
-      if (action === 'REMOVE') {
-        void queryClient.invalidateQueries({ queryKey: ['issue'] });
-      }
-      refresh({ isTransfer: action === 'TRANSFER_OWNER' });
-    },
+    onSuccess: (_, { action }) =>
+      refresh({ isTransfer: action === 'TRANSFER_OWNER' }),
     onError: () => refresh(),
   });
 };
@@ -171,8 +165,12 @@ export const useCreateInvite = (teamId: number) => {
 };
 
 // TEAM-13 · 14 · 15 · 16. 승인하면 멤버 목록에 바로 들어옴
+// 처리한 줄을 다시 누르지 못하게 초대 중 목록을 새로 받을 때까지 기다림 (멤버 · 홈은 승인 때만, 기다리지 않음)
 export const useManageInvite = (teamId: number) => {
+  const queryClient = useQueryClient();
   const refresh = useRefreshMembers(teamId);
+  const refreshInvites = () =>
+    queryClient.invalidateQueries({ queryKey: teamKeys.invites(teamId) });
   return useMutation({
     mutationFn: ({
       action,
@@ -186,8 +184,11 @@ export const useManageInvite = (teamId: number) => {
       if (action === 'APPROVE') return teamApi.approveInvite(teamId, inviteId);
       return teamApi.rejectInvite(teamId, inviteId);
     },
-    onSuccess: () => refresh(),
-    onError: () => refresh(),
+    onSuccess: (_, { action }) => {
+      if (action === 'APPROVE') refresh();
+      return refreshInvites();
+    },
+    onError: () => refreshInvites(),
   });
 };
 

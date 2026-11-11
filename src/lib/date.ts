@@ -1,4 +1,4 @@
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 // 서버 날짜(LocalDate, YYYY-MM-DD)는 서울 기준
 const todayInSeoul = () =>
