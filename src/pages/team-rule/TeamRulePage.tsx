@@ -9,9 +9,9 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
-import { useAiJob } from '@/features/document/hooks';
+import { documentKeys, useAiJob } from '@/features/document/hooks';
 import { issueKeys } from '@/features/issue/hooks';
-import { useCurrentProject } from '@/features/team/hooks';
+import { teamKeys, useCurrentProject } from '@/features/team/hooks';
 import {
   teamRuleKeys,
   useRetryRuleRecheck,
@@ -24,6 +24,7 @@ import { canManageTeamRules } from '@/lib/permission';
 import type { TeamRuleDraft } from '@/components/team-rule/TeamRuleFormModal';
 import type {
   TeamRule,
+  TeamRuleRequest,
   TeamRuleSaveResponse,
 } from '@/features/team-rule/types';
 
@@ -92,7 +93,10 @@ const TeamRulePage = () => {
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null);
   const [pendingEdit, setPendingEdit] = useState<PendingEdit | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TeamRule | null>(null);
-  const [togglingRuleId, setTogglingRuleId] = useState<number>();
+  // 켜고 끄는 중인 규칙들 (줄마다 따로 막음)
+  const [togglingRuleIds, setTogglingRuleIds] = useState<number[]>([]);
+  // 추가 · 수정 · 삭제 창의 보내는 중 (켜고 끄기와 따로)
+  const [isSubmitting, setIsSubmitting] = useState(false);
   // 헤더에서 고른 프로젝트의 재검사 작업만 진행 상태로 보여 줌
   const [recheckJobId, setRecheckJobId] = useState<number>();
   const recheckQuery = useAiJob(recheckJobId);
@@ -103,13 +107,15 @@ const TeamRulePage = () => {
     recheckStatus !== 'FAILED' &&
     !recheckQuery.isError;
 
-  // 재검사가 끝나면 위반 이슈 수 · 이슈 목록을 새로 받음
+  // 재검사가 끝나면 위반 이슈 수 · 이슈 목록 · 홈 · 원문 검토(충돌 표시)를 새로 받음
   useEffect(() => {
     if (recheckStatus !== 'DONE') return;
     void queryClient.invalidateQueries({
       queryKey: teamRuleKeys.list(team.teamId),
     });
     void queryClient.invalidateQueries({ queryKey: issueKeys.all });
+    void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
+    void queryClient.invalidateQueries({ queryKey: documentKeys.all });
     showToast({ message: '기획서 검사를 마쳤어요' });
   }, [recheckStatus, queryClient, team.teamId, showToast]);
 
@@ -142,23 +148,38 @@ const TeamRulePage = () => {
     }
   };
 
-  const handleAdd = (draft: TeamRuleDraft) => {
-    saveRule.mutate(
-      { action: 'CREATE', body: draft },
-      {
-        onSuccess: (saved) => {
-          setFormTarget(null);
-          afterSave(saved, '새 규칙을 추가했어요');
-        },
-        onError: showApiError,
-      },
-    );
+  // 동작마다 따로 결과를 받도록 mutateAsync (같은 mutate를 겹쳐 부르면 앞 요청의 처리가 빠짐)
+  const submit = async (
+    variables:
+      | { action: 'CREATE'; body: TeamRuleRequest }
+      | { action: 'UPDATE'; ruleId: number; body: TeamRuleRequest }
+      | { action: 'DELETE'; ruleId: number },
+    message: string,
+  ) => {
+    setIsSubmitting(true);
+    try {
+      afterSave(await saveRule.mutateAsync(variables), message);
+      return true;
+    } catch (error) {
+      showApiError(error);
+      return false;
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const applyEdit = () => {
+  const handleAdd = async (draft: TeamRuleDraft) => {
+    if (
+      await submit({ action: 'CREATE', body: draft }, '새 규칙을 추가했어요')
+    ) {
+      setFormTarget(null);
+    }
+  };
+
+  const applyEdit = async () => {
     if (!pendingEdit) return;
     const { rule, draft } = pendingEdit;
-    saveRule.mutate(
+    const isSaved = await submit(
       {
         action: 'UPDATE',
         ruleId: rule.ruleId,
@@ -168,52 +189,35 @@ const TeamRulePage = () => {
             draft.category !== rule.category ? draft.category : undefined,
         },
       },
-      {
-        onSuccess: (saved) => {
-          setPendingEdit(null);
-          setFormTarget(null);
-          afterSave(saved, '규칙을 바꿨어요');
-        },
-        onError: (error) => {
-          setPendingEdit(null);
-          showApiError(error);
-        },
-      },
+      '규칙을 바꿨어요',
     );
+    setPendingEdit(null);
+    if (isSaved) setFormTarget(null);
   };
 
-  const applyDelete = () => {
+  const applyDelete = async () => {
     if (!deleteTarget) return;
-    saveRule.mutate(
+    await submit(
       { action: 'DELETE', ruleId: deleteTarget.ruleId },
-      {
-        onSuccess: (saved) => {
-          setDeleteTarget(null);
-          afterSave(saved, '규칙을 삭제했어요');
-        },
-        onError: (error) => {
-          setDeleteTarget(null);
-          showApiError(error);
-        },
-      },
+      '규칙을 삭제했어요',
     );
+    setDeleteTarget(null);
   };
 
-  const toggleRule = (target: TeamRule) => {
-    setTogglingRuleId(target.ruleId);
-    saveRule.mutate(
-      {
+  const toggleRule = async (target: TeamRule) => {
+    setTogglingRuleIds((ids) => [...ids, target.ruleId]);
+    try {
+      const saved = await saveRule.mutateAsync({
         action: 'UPDATE',
         ruleId: target.ruleId,
         body: { active: !target.active },
-      },
-      {
-        onSuccess: (saved) =>
-          afterSave(saved, target.active ? '규칙을 껐어요' : '규칙을 켰어요'),
-        onError: showApiError,
-        onSettled: () => setTogglingRuleId(undefined),
-      },
-    );
+      });
+      afterSave(saved, target.active ? '규칙을 껐어요' : '규칙을 켰어요');
+    } catch (error) {
+      showApiError(error);
+    } finally {
+      setTogglingRuleIds((ids) => ids.filter((id) => id !== target.ruleId));
+    }
   };
 
   const handleRetry = () => {
@@ -256,6 +260,23 @@ const TeamRulePage = () => {
         </p>
       )}
 
+      {recheckQuery.isError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-lg bg-subtle px-4 py-3 text-[13px] leading-normal text-fg-sub"
+        >
+          기획서 검사 진행 상태를 불러오지 못했어요
+          <Button
+            variant="outline"
+            size="sm"
+            isLoading={recheckQuery.isRefetching}
+            onClick={() => void recheckQuery.refetch()}
+          >
+            다시 불러오기
+          </Button>
+        </div>
+      )}
+
       {recheckStatus === 'FAILED' && (
         <div
           role="alert"
@@ -285,8 +306,8 @@ const TeamRulePage = () => {
           rules={rules}
           canManage={canManage}
           isEditing={canManage && isEditing}
-          busyRuleId={togglingRuleId}
-          onToggle={toggleRule}
+          busyRuleIds={togglingRuleIds}
+          onToggle={(rule) => void toggleRule(rule)}
           onEdit={(rule) => setFormTarget({ mode: 'edit', rule })}
           onDelete={setDeleteTarget}
         />
@@ -307,12 +328,12 @@ const TeamRulePage = () => {
           rule={editingRule}
           rules={rules}
           isHidden={Boolean(pendingEdit)}
-          isSubmitting={saveRule.isPending && !pendingEdit}
+          isSubmitting={isSubmitting && !pendingEdit}
           onClose={() => setFormTarget(null)}
           onSubmit={(draft) =>
             editingRule
               ? setPendingEdit({ rule: editingRule, draft })
-              : handleAdd(draft)
+              : void handleAdd(draft)
           }
         />
       )}
@@ -329,10 +350,10 @@ const TeamRulePage = () => {
         }
         target={pendingEdit && <RuleChanges {...pendingEdit} />}
         confirmLabel="바꾸기"
-        isConfirmDisabled={saveRule.isPending}
-        onConfirm={applyEdit}
+        isConfirmDisabled={isSubmitting}
+        onConfirm={() => void applyEdit()}
         onCancel={() => {
-          if (!saveRule.isPending) setPendingEdit(null);
+          if (!isSubmitting) setPendingEdit(null);
         }}
       />
 
@@ -342,10 +363,10 @@ const TeamRulePage = () => {
         title="규칙을 삭제할까요?"
         target={deleteTarget?.content}
         confirmLabel="삭제"
-        isConfirmDisabled={saveRule.isPending}
-        onConfirm={applyDelete}
+        isConfirmDisabled={isSubmitting}
+        onConfirm={() => void applyDelete()}
         onCancel={() => {
-          if (!saveRule.isPending) setDeleteTarget(null);
+          if (!isSubmitting) setDeleteTarget(null);
         }}
       />
     </div>

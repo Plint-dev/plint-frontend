@@ -1,5 +1,3 @@
-import { Link } from 'react-router';
-
 import { TEAM_RULE_CATEGORY_LABEL } from '@/components/team-rule/teamRuleLabels';
 import Switch from '@/components/ui/Switch';
 import { cn } from '@/lib/cn';
@@ -10,8 +8,8 @@ interface TeamRuleTableProps {
   rules: TeamRule[];
   canManage: boolean;
   isEditing: boolean;
-  // 켜고 끄는 중인 규칙 (스위치를 막음)
-  busyRuleId?: number;
+  // 켜고 끄는 중인 규칙들 (스위치를 막음)
+  busyRuleIds: number[];
   onToggle: (rule: TeamRule) => void;
   onEdit: (rule: TeamRule) => void;
   onDelete: (rule: TeamRule) => void;
@@ -60,7 +58,7 @@ const TeamRuleTable = ({
   rules,
   canManage,
   isEditing,
-  busyRuleId,
+  busyRuleIds,
   onToggle,
   onEdit,
   onDelete,
@@ -106,17 +104,10 @@ const TeamRuleTable = ({
           </td>
           <td className="py-3.5 text-center">
             {rule.violationCount > 0 ? (
-              // 한 건이면 그 이슈로, 여러 건이면 이슈 목록으로 (규칙별로 거르는 목록은 아직 없음)
-              <Link
-                to={
-                  rule.violationCount === 1
-                    ? `/issues/${rule.violationIssueIds[0]}`
-                    : '/issues'
-                }
-                className="font-semibold text-danger hover:underline"
-              >
-                {rule.violationCount}건 ›
-              </Link>
+              // 위반 이슈는 팀의 모든 프로젝트에 걸쳐 있어서, 헤더의 프로젝트 기준인 이슈 화면으로 연결하지 않음
+              <span className="font-semibold text-danger">
+                {rule.violationCount}건
+              </span>
             ) : (
               <>
                 <span aria-hidden="true">–</span>
@@ -130,7 +121,7 @@ const TeamRuleTable = ({
                 <Switch
                   label={`${rule.content} 사용`}
                   checked={rule.active}
-                  disabled={busyRuleId === rule.ruleId}
+                  disabled={busyRuleIds.includes(rule.ruleId)}
                   onChange={() => onToggle(rule)}
                 />
               ) : (
