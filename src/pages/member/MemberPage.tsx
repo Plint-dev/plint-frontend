@@ -6,7 +6,6 @@ import MemberFormModal from '@/components/member/MemberFormModal';
 import MemberTable from '@/components/member/MemberTable';
 import {
   INVITE_EMAIL_ERROR,
-  INVITE_VALID_DAYS,
   LAST_ADMIN_REASON,
 } from '@/components/member/memberLabels';
 import Button from '@/components/ui/Button';
@@ -24,6 +23,7 @@ import {
   useUpdateMember,
 } from '@/features/team/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
+import { daysUntil } from '@/lib/date';
 import { canManageMembers } from '@/lib/permission';
 
 import type { InviteAction } from '@/components/member/InviteTable';
@@ -74,7 +74,6 @@ const MEMBER_ERROR_MESSAGES = {
 const INVITE_EMAIL_ERROR_BY_CODE: Partial<Record<string, string>> = {
   TEAM_409_ALREADY_MEMBER: INVITE_EMAIL_ERROR.ALREADY_MEMBER,
   INVITE_409_PENDING: INVITE_EMAIL_ERROR.PENDING,
-  COMMON_400_VALIDATION: INVITE_EMAIL_ERROR.INVALID,
 };
 
 const INVITE_ERROR_MESSAGES = {
@@ -136,6 +135,8 @@ const MemberPage = () => {
   const [editTarget, setEditTarget] = useState<TeamMember | null>(null);
   // 처리 중인 초대 (줄마다 따로 막음)
   const [busyInviteIds, setBusyInviteIds] = useState<number[]>([]);
+  // 링크를 복사하지 못했을 때 직접 전할 수 있게 보여 줄 링크
+  const [uncopiedUrl, setUncopiedUrl] = useState<string>();
   const [confirm, setConfirm] = useState<{
     action: ConfirmAction;
     member: TeamMember;
@@ -208,7 +209,7 @@ const MemberPage = () => {
     values: MemberFormValues,
     via: 'LINK' | 'MAIL' | 'SAVE',
   ) => {
-    let inviteUrl = '';
+    let created: { inviteUrl: string; expiresAt: string } | undefined;
     const request = createInvite.mutateAsync({
       email: values.email || undefined,
       jobs: values.jobs,
@@ -218,9 +219,9 @@ const MemberPage = () => {
     const copied =
       via === 'LINK' &&
       copyLater(
-        request.then((created) => {
-          inviteUrl = created.inviteUrl;
-          return created.inviteUrl;
+        request.then((response) => {
+          created = response;
+          return response.inviteUrl;
         }),
       ).then(
         () => true,
@@ -230,11 +231,8 @@ const MemberPage = () => {
     try {
       await request;
     } catch (error) {
-      // 이메일 칸 오류는 이메일을 넣었을 때만 (검사 실패가 다른 칸 때문일 수 있음)
       const emailError =
-        values.email &&
-        isApiError(error) &&
-        INVITE_EMAIL_ERROR_BY_CODE[error.code];
+        isApiError(error) && INVITE_EMAIL_ERROR_BY_CODE[error.code];
       if (emailError) return emailError;
       showErrorWith(error, INVITE_ERROR_MESSAGES);
       return undefined;
@@ -244,14 +242,14 @@ const MemberPage = () => {
     if (!copied) {
       showToast({ message: '초대 메일을 보냈습니다.' });
     } else if (await copied) {
+      const days = created ? Math.max(1, daysUntil(created.expiresAt)) : null;
       showToast({
-        message: `초대 링크가 복사되었습니다. (${INVITE_VALID_DAYS}일 뒤 만료)`,
+        message: days
+          ? `초대 링크가 복사되었습니다. (${days}일 뒤 만료)`
+          : '초대 링크가 복사되었습니다.',
       });
     } else {
-      showToast({
-        type: 'error',
-        message: `링크를 복사하지 못했어요. 이 링크를 직접 전해 주세요: ${inviteUrl}`,
-      });
+      setUncopiedUrl(created?.inviteUrl);
     }
     return undefined;
   };
@@ -285,7 +283,7 @@ const MemberPage = () => {
           action === 'CANCEL' && invite.status === 'EXPIRED'
             ? '초대를 삭제했어요'
             : action === 'RESEND' && !invite.email
-              ? `초대 기한을 ${INVITE_VALID_DAYS}일로 늘렸어요`
+              ? '초대 기한을 늘렸어요'
               : INVITE_DONE_MESSAGE[action],
       });
     } catch (error) {
@@ -446,7 +444,20 @@ const MemberPage = () => {
         confirmLabel="나가기"
         isConfirmDisabled={leaveTeam.isPending}
         onConfirm={handleLeave}
-        onCancel={() => setIsLeaveOpen(false)}
+        onCancel={() => {
+          if (!leaveTeam.isPending) setIsLeaveOpen(false);
+        }}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(uncopiedUrl)}
+        type="info"
+        title="링크를 복사하지 못했어요"
+        description="초대는 만들었어요. 아래 링크를 직접 복사해서 전해 주세요."
+        target={<span className="break-all select-all">{uncopiedUrl}</span>}
+        confirmLabel="닫기"
+        onConfirm={() => setUncopiedUrl(undefined)}
+        onCancel={() => setUncopiedUrl(undefined)}
       />
     </div>
   );

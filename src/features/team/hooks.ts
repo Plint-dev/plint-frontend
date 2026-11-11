@@ -88,6 +88,8 @@ const useRefreshMembers = (teamId: number) => {
         refetchType: withMe ? 'none' : 'active',
       }),
       queryClient.invalidateQueries({ queryKey: teamKeys.detail(teamId) }),
+      // 홈의 시작하기(팀원 초대) · 할 일도 멤버에 따라 바뀜
+      queryClient.invalidateQueries({ queryKey: teamKeys.homes() }),
     ]);
   };
 };
@@ -163,7 +165,9 @@ export const useCreateInvite = (teamId: number) => {
   return useMutation({
     mutationFn: (body: TeamInviteCreateRequest) =>
       teamApi.createInvite(teamId, body),
-    onSuccess: () => refresh(),
+    // 링크 복사가 응답을 기다리므로 목록 다시 받기는 기다리지 않음
+    onSuccess: () => void refresh(),
+    onError: () => void refresh(),
   });
 };
 

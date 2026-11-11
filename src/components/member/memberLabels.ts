@@ -10,9 +10,6 @@ export const ROLE_LABEL: Record<TeamRole, string> = {
   PROPOSER: '',
 };
 
-// 초대 링크 · 메일 유효 기간 (서버와 같음)
-export const INVITE_VALID_DAYS = 3;
-
 // 초대 창 이메일 칸 오류 (화면 검사 · 서버 응답 같은 문구)
 export const INVITE_EMAIL_ERROR = {
   INVALID: '올바른 이메일 주소를 입력해 주세요.',

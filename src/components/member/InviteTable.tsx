@@ -61,7 +61,7 @@ const InviteTable = ({
     </thead>
     <tbody>
       {invites.map((invite) => {
-        const style = STATUS_STYLE[invite.status];
+        const style = STATUS_STYLE[invite.status] ?? STATUS_STYLE.SENT;
         const label = invite.email ?? LINK_INVITE_LABEL;
         const isBusy = busyInviteIds.includes(invite.inviteId);
         return (
@@ -89,7 +89,7 @@ const InviteTable = ({
                   className={cn('size-1.5 rounded-full', style.dot)}
                 />
                 {statusLabel(invite)}
-                {invite.status === 'SENT' && invite.daysLeft !== null && (
+                {invite.status === 'SENT' && invite.daysLeft != null && (
                   <span className="text-xs text-fg-muted">
                     {invite.daysLeft}일 남음
                   </span>
