@@ -61,7 +61,7 @@ const InviteTable = ({
     </thead>
     <tbody>
       {invites.map((invite) => {
-        const style = STATUS_STYLE[invite.status] ?? STATUS_STYLE.SENT;
+        const style = STATUS_STYLE[invite.status];
         const label = invite.email ?? LINK_INVITE_LABEL;
         const isBusy = busyInviteIds.includes(invite.inviteId);
         return (

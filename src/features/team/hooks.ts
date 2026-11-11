@@ -74,23 +74,23 @@ export const useTeamInvites = (teamId: number, isEnabled = true) =>
     enabled: isEnabled,
   });
 
-// 멤버 · 초대를 바꾼 뒤(실패해도: 이미 처리된 줄일 수 있음) 목록을 다시 받음
-// 내 역할 · 직무가 바뀌면 메뉴도 다시 계산해야 해서 내 정보까지. 이때 초대 중 목록은 바로 다시 부르지 않음
-// (위임 직후 화면이 아직 대표 기준이라 권한 없는 요청 → 403이 나므로, 오래된 값으로 표시만 해 둠)
+// 멤버 · 초대를 바꾼 뒤(실패해도: 이미 처리된 줄일 수 있음) 목록을 다시 받음. 결과 알림이 늦지 않게 기다리지 않음
+// 내 역할 · 직무가 바뀌면 메뉴도 다시 계산해야 해서 내 정보까지
+// 위임 직후에는 화면이 아직 대표 기준이라 초대 중 목록을 부르면 403이 나서, 오래된 값으로 표시만 해 둠
 const useRefreshMembers = (teamId: number) => {
   const queryClient = useQueryClient();
-  return async ({ withMe = false } = {}) => {
-    await Promise.all([
-      withMe && queryClient.invalidateQueries({ queryKey: meQuery.queryKey }),
-      queryClient.invalidateQueries({ queryKey: teamKeys.members(teamId) }),
-      queryClient.invalidateQueries({
-        queryKey: teamKeys.invites(teamId),
-        refetchType: withMe ? 'none' : 'active',
-      }),
-      queryClient.invalidateQueries({ queryKey: teamKeys.detail(teamId) }),
-      // 홈의 시작하기(팀원 초대) · 할 일도 멤버에 따라 바뀜
-      queryClient.invalidateQueries({ queryKey: teamKeys.homes() }),
-    ]);
+  return ({ withMe = false, isTransfer = false } = {}) => {
+    if (withMe || isTransfer) {
+      void queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
+    }
+    void queryClient.invalidateQueries({ queryKey: teamKeys.members(teamId) });
+    void queryClient.invalidateQueries({
+      queryKey: teamKeys.invites(teamId),
+      refetchType: isTransfer ? 'none' : 'active',
+    });
+    void queryClient.invalidateQueries({ queryKey: teamKeys.detail(teamId) });
+    // 홈의 시작하기(팀원 초대) · 할 일도 멤버에 따라 바뀜
+    void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
   };
 };
 
@@ -140,7 +140,7 @@ export const useManageMember = (teamId: number) => {
       if (action === 'REMOVE') {
         void queryClient.invalidateQueries({ queryKey: ['issue'] });
       }
-      return refresh({ withMe: action === 'TRANSFER_OWNER' });
+      refresh({ isTransfer: action === 'TRANSFER_OWNER' });
     },
     onError: () => refresh(),
   });
@@ -165,9 +165,8 @@ export const useCreateInvite = (teamId: number) => {
   return useMutation({
     mutationFn: (body: TeamInviteCreateRequest) =>
       teamApi.createInvite(teamId, body),
-    // 링크 복사가 응답을 기다리므로 목록 다시 받기는 기다리지 않음
-    onSuccess: () => void refresh(),
-    onError: () => void refresh(),
+    onSuccess: () => refresh(),
+    onError: () => refresh(),
   });
 };
 

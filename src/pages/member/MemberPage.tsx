@@ -23,7 +23,6 @@ import {
   useUpdateMember,
 } from '@/features/team/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
-import { daysUntil } from '@/lib/date';
 import { canManageMembers } from '@/lib/permission';
 
 import type { InviteAction } from '@/components/member/InviteTable';
@@ -92,6 +91,11 @@ const INVITE_DONE_MESSAGE: Record<InviteAction, string> = {
   REJECT: '승인 요청을 거절했어요',
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// 서버가 주는 초대 상태만 보여 줌 (모르는 상태는 할 수 있는 일을 알 수 없음)
+const INVITE_STATUSES: readonly string[] = ['SENT', 'ACCEPTED', 'EXPIRED'];
+
 // 링크 복사는 누른 순간에 시작해야 브라우저가 막지 않음 (Safari). 링크는 요청이 끝나면 채움
 const copyLater = (text: Promise<string>) => {
   if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
@@ -157,7 +161,11 @@ const MemberPage = () => {
   }
 
   const members = membersQuery.data;
-  const invites = canManage ? (invitesQuery.data ?? []) : [];
+  const invites = canManage
+    ? (invitesQuery.data ?? []).filter((invite) =>
+        INVITE_STATUSES.includes(invite.status),
+      )
+    : [];
 
   const showMemberError = (error: unknown) =>
     showErrorWith(error, MEMBER_ERROR_MESSAGES);
@@ -242,7 +250,12 @@ const MemberPage = () => {
     if (!copied) {
       showToast({ message: '초대 메일을 보냈습니다.' });
     } else if (await copied) {
-      const days = created ? Math.max(1, daysUntil(created.expiresAt)) : null;
+      const days =
+        created &&
+        Math.max(
+          1,
+          Math.ceil((Date.parse(created.expiresAt) - Date.now()) / DAY_MS),
+        );
       showToast({
         message: days
           ? `초대 링크가 복사되었습니다. (${days}일 뒤 만료)`
@@ -265,6 +278,8 @@ const MemberPage = () => {
       setEditTarget(null);
       showToast({ message: '직무 · 분야를 바꿨어요' });
     } catch (error) {
+      // 이미 나간 멤버면 더 고칠 수 없어서 창을 닫음
+      if (isApiError(error, 'TEAM_404_MEMBER_NOT_FOUND')) setEditTarget(null);
       showMemberError(error);
     }
     return undefined;
