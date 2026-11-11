@@ -25,7 +25,6 @@ export type TeamRuleSaveVariables =
   | { action: 'DELETE'; ruleId: number };
 
 // RULE-02 · 03 · 04. 바뀐 뒤 목록을 다시 받음 (실패해도: 다른 곳에서 지웠을 수 있음)
-// 끄거나 지우면 위반 이슈 담당자에게 알림만 가고 재검사는 없어서, 이슈 · 홈도 여기서 새로 받음
 export const useSaveTeamRule = (teamId: number) => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -39,9 +38,15 @@ export const useSaveTeamRule = (teamId: number) => {
           return teamRuleApi.deleteRule(variables.ruleId);
       }
     },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: issueKeys.all });
-      void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
+    onSettled: (_, __, variables) => {
+      // 끄거나 지우면 재검사 없이 위반 이슈 담당자에게 알림만 가서 바로 새로 받음 (나머지는 재검사가 끝날 때)
+      const isWithoutRecheck =
+        variables.action === 'DELETE' ||
+        (variables.action === 'UPDATE' && variables.body.active === false);
+      if (isWithoutRecheck) {
+        void queryClient.invalidateQueries({ queryKey: issueKeys.all });
+        void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
+      }
       return queryClient.invalidateQueries({
         queryKey: teamRuleKeys.list(teamId),
       });

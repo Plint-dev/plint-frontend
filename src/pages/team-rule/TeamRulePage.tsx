@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import TeamRuleFormModal from '@/components/team-rule/TeamRuleFormModal';
 import TeamRuleTable from '@/components/team-rule/TeamRuleTable';
@@ -97,8 +97,16 @@ const TeamRulePage = () => {
   const [togglingRuleIds, setTogglingRuleIds] = useState<number[]>([]);
   // 추가 · 수정 · 삭제 창의 보내는 중 (켜고 끄기와 따로)
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // 헤더에서 고른 프로젝트의 재검사 작업만 진행 상태로 보여 줌
-  const [recheckJobId, setRecheckJobId] = useState<number>();
+  // 헤더에서 고른 프로젝트의 재검사 작업만 진행 상태로 보여 줌 (프로젝트를 바꾸면 안내를 숨김)
+  const [recheck, setRecheck] = useState<{
+    jobId: number;
+    projectId: number;
+  }>();
+  const isOtherProject =
+    recheck !== undefined &&
+    project !== null &&
+    recheck.projectId !== project.projectId;
+  const recheckJobId = isOtherProject ? undefined : recheck?.jobId;
   const recheckQuery = useAiJob(recheckJobId);
   const recheckStatus = recheckQuery.data?.status;
   // 볼 수 없는 작업이면(권한 없음 · 지워진 작업 등 4xx) 진행 · 오류 안내를 띄우지 않음
@@ -114,8 +122,13 @@ const TeamRulePage = () => {
     !recheckQuery.isError;
 
   // 재검사가 끝나면 위반 이슈 수 · 이슈 목록 · 홈 · 원문 검토(충돌 표시)를 새로 받음
+  // 끝난 작업마다 한 번만 (프로젝트를 바꿨다 돌아와도 다시 알리지 않게)
+  const finishedJobId = useRef<number>(undefined);
   useEffect(() => {
-    if (recheckStatus !== 'DONE') return;
+    if (recheckStatus !== 'DONE' || finishedJobId.current === recheckJobId) {
+      return;
+    }
+    finishedJobId.current = recheckJobId;
     void queryClient.invalidateQueries({
       queryKey: teamRuleKeys.list(team.teamId),
     });
@@ -129,7 +142,7 @@ const TeamRulePage = () => {
       queryKey: [...documentKeys.all, 'version'],
     });
     showToast({ message: '기획서 검사를 마쳤어요' });
-  }, [recheckStatus, queryClient, team.teamId, showToast]);
+  }, [recheckStatus, recheckJobId, queryClient, team.teamId, showToast]);
 
   if (rulesQuery.isPending) return null;
   if (rulesQuery.isError && !rulesQuery.data) {
@@ -148,31 +161,43 @@ const TeamRulePage = () => {
   const rules = rulesQuery.data;
 
   // 재검사가 돌면 고른 프로젝트의 작업을 따라가고, 안 돌면(끄기 · 삭제 · 분석한 기획서 없음) 결과만 알림
-  const afterSave = (saved: TeamRuleSaveResponse, message: string) => {
+  const afterSave = (
+    saved: TeamRuleSaveResponse,
+    message: string,
+    staleJobId: number | undefined,
+  ) => {
     // 프로젝트를 아직 못 불러왔으면 첫 작업을 따라감
     const job = project
       ? saved.recheckJobs.find((item) => item.projectId === project.projectId)
       : saved.recheckJobs[0];
     if (job) {
       // 겹쳐서 요청하면 늦게 온 응답이 아니라 가장 새 작업을 따라감
-      setRecheckJobId((current) =>
-        current === undefined ? job.jobId : Math.max(current, job.jobId),
+      setRecheck((current) =>
+        current && current.jobId > job.jobId ? current : job,
       );
       showToast({ message: `${message}. 기획서를 다시 검사해요` });
     } else {
-      // 재검사가 없는 동작이면 앞 작업의 실패 · 오류 안내를 지움
-      if (recheckStatus === 'FAILED' || recheckQuery.isError) {
-        setRecheckJobId(undefined);
+      // 재검사가 없는 동작이면 앞 작업의 실패 · 오류 안내를 지움 (그사이 새 작업을 따라가기 시작했으면 그대로)
+      if (staleJobId !== undefined) {
+        setRecheck((current) =>
+          current?.jobId === staleJobId ? undefined : current,
+        );
       }
       showToast({ message });
     }
   };
 
   // 동작마다 따로 결과를 받도록 mutateAsync (같은 mutate를 겹쳐 부르면 앞 요청의 처리가 빠짐)
+  // 요청을 보낼 때 실패 · 오류 안내 중이던 작업 (응답이 오면 지울 대상)
+  const failedJobId =
+    recheckStatus === 'FAILED' || recheckQuery.isError
+      ? recheckJobId
+      : undefined;
+
   const submit = async (variables: TeamRuleSaveVariables, message: string) => {
     setIsSubmitting(true);
     try {
-      afterSave(await saveRule.mutateAsync(variables), message);
+      afterSave(await saveRule.mutateAsync(variables), message, failedJobId);
       return true;
     } catch (error) {
       showApiError(error);
@@ -186,8 +211,7 @@ const TeamRulePage = () => {
     if (
       await submit({ action: 'CREATE', body: draft }, '새 규칙을 추가했어요')
     ) {
-      // 그사이 창을 닫고 다른 창을 열었으면 그 창은 그대로 둠
-      setFormTarget((current) => (current?.mode === 'add' ? null : current));
+      setFormTarget(null);
     }
   };
 
@@ -212,11 +236,15 @@ const TeamRulePage = () => {
 
   const applyDelete = async () => {
     if (!deleteTarget) return;
-    await submit(
-      { action: 'DELETE', ruleId: deleteTarget.ruleId },
-      '규칙을 삭제했어요',
-    );
-    setDeleteTarget(null);
+    // 실패하면 확인 창을 남겨 바로 다시 시도할 수 있게
+    if (
+      await submit(
+        { action: 'DELETE', ruleId: deleteTarget.ruleId },
+        '규칙을 삭제했어요',
+      )
+    ) {
+      setDeleteTarget(null);
+    }
   };
 
   const toggleRule = async (target: TeamRule) => {
@@ -227,7 +255,11 @@ const TeamRulePage = () => {
         ruleId: target.ruleId,
         body: { active: !target.active },
       });
-      afterSave(saved, target.active ? '규칙을 껐어요' : '규칙을 켰어요');
+      afterSave(
+        saved,
+        target.active ? '규칙을 껐어요' : '규칙을 켰어요',
+        failedJobId,
+      );
     } catch (error) {
       showApiError(error);
     } finally {
@@ -236,9 +268,10 @@ const TeamRulePage = () => {
   };
 
   const handleRetry = () => {
-    if (recheckJobId === undefined) return;
+    if (recheck === undefined || recheckJobId === undefined) return;
+    const { projectId } = recheck;
     retryRecheck.mutate(recheckJobId, {
-      onSuccess: ({ jobId }) => setRecheckJobId(jobId),
+      onSuccess: ({ jobId }) => setRecheck({ jobId, projectId }),
       onError: showApiError,
     });
   };
@@ -344,7 +377,10 @@ const TeamRulePage = () => {
           rules={rules}
           isHidden={Boolean(pendingEdit)}
           isSubmitting={isSubmitting && !pendingEdit}
-          onClose={() => setFormTarget(null)}
+          // 보내는 동안에는 닫지 않음 (닫힌 뒤 결과가 와서 다른 창을 닫지 않게)
+          onClose={() => {
+            if (!isSubmitting) setFormTarget(null);
+          }}
           onSubmit={(draft) =>
             editingRule
               ? setPendingEdit({ rule: editingRule, draft })
