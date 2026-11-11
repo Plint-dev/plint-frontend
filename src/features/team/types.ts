@@ -21,6 +21,30 @@ export interface TeamCreateResponse {
   next: TeamCreateNext;
 }
 
+// TEAM-02 팀 정보
+export interface TeamInfo {
+  teamId: number;
+  name: string;
+  logoUrl: string | null;
+  // 승인된(ACTIVE) 멤버 수
+  memberCount: number;
+}
+
+// 서버 팀 이름 길이 제한 (TeamService.MAX_NAME_LENGTH)
+export const TEAM_NAME_MAX_LENGTH = 50;
+
+// TEAM-10 팀 이름 · 로고 변경. 보낸 칸만 바뀜 (로고 파일 업로드는 서버 파일 저장소 준비 후)
+export interface TeamUpdateRequest {
+  name?: string;
+  removeLogo?: boolean;
+}
+
+export interface TeamUpdateResponse {
+  teamId: number;
+  name: string;
+  logoUrl: string | null;
+}
+
 export interface ProjectSummary {
   projectId: number;
   name: string;

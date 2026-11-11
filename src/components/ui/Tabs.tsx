@@ -12,10 +12,12 @@ interface TabsProps {
   items: TabItem[];
   value: string;
   onChange: (value: string) => void;
+  // 탭 목록 이름 (화면 읽기 프로그램용)
+  label?: string;
   className?: string;
 }
 
-const Tabs = ({ items, value, onChange, className }: TabsProps) => {
+const Tabs = ({ items, value, onChange, label, className }: TabsProps) => {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // 탭 목록은 Tab 키로 한 번만 들어가고, 안에서는 화살표 · Home · End로 이동
@@ -37,7 +39,11 @@ const Tabs = ({ items, value, onChange, className }: TabsProps) => {
   };
 
   return (
-    <div role="tablist" className={cn('flex gap-6', className)}>
+    <div
+      role="tablist"
+      aria-label={label}
+      className={cn('flex gap-6', className)}
+    >
       {items.map((item, index) => {
         const isActive = item.value === value;
 

@@ -3,13 +3,53 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { meQuery } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
 import { teamApi } from '@/features/team/api';
+import type { TeamInfo, TeamUpdateRequest } from '@/features/team/types';
 import { useTeamStore } from '@/store/teamStore';
 
 export const teamKeys = {
   all: ['team'] as const,
   projects: (teamId: number) => [...teamKeys.all, 'projects', teamId] as const,
-  home: (projectId: number) => [...teamKeys.all, 'home', projectId] as const,
+  homes: () => [...teamKeys.all, 'home'] as const,
+  home: (projectId: number) => [...teamKeys.homes(), projectId] as const,
   members: (teamId: number) => [...teamKeys.all, 'members', teamId] as const,
+  detail: (teamId: number) => [...teamKeys.all, 'detail', teamId] as const,
+};
+
+// TEAM-02
+export const useTeam = (teamId: number) =>
+  useQuery({
+    queryKey: teamKeys.detail(teamId),
+    queryFn: () => teamApi.getTeam(teamId),
+  });
+
+// TEAM-10. 팀 이름은 내 정보(상단 바 팀 목록) · 홈(시작하기)에도 나와서 함께 바꿈
+export const useUpdateTeam = (teamId: number) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (body: TeamUpdateRequest) => teamApi.updateTeam(teamId, body),
+    // 바뀐 값은 응답으로 바로 반영하고, 홈은 기다리지 않고 다시 받음
+    onSuccess: (updated) => {
+      queryClient.setQueryData<TeamInfo>(teamKeys.detail(teamId), (prev) =>
+        prev ? { ...prev, name: updated.name, logoUrl: updated.logoUrl } : prev,
+      );
+      queryClient.setQueryData(meQuery.queryKey, (prev) =>
+        prev
+          ? {
+              ...prev,
+              teams: prev.teams.map((item) =>
+                item.teamId === teamId
+                  ? { ...item, teamName: updated.name }
+                  : item,
+              ),
+            }
+          : prev,
+      );
+      void queryClient.invalidateQueries({
+        queryKey: teamKeys.homes(),
+      });
+    },
+  });
 };
 
 // TEAM-03 (이슈 담당자 고르기 등)
