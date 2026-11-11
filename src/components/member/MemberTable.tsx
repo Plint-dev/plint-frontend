@@ -76,7 +76,7 @@ const MemberTable = ({
             </td>
             {canManage && (
               <td className="py-3 text-center">
-                {actions.length > 0 && (
+                {(actions.length > 0 || isLastAdmin) && (
                   <Dropdown
                     align="right"
                     triggerLabel={`${member.name} 메뉴`}

@@ -11,6 +11,7 @@ import type {
   TeamInvite,
   TeamInviteCreateRequest,
   TeamInviteCreateResponse,
+  TeamInviteResendResponse,
   TeamMember,
   TeamUpdateRequest,
   TeamUpdateResponse,
@@ -57,7 +58,9 @@ export const teamApi = {
     http.get<TeamInvite[]>(`/teams/${teamId}/invites`),
   // TEAM-13 다시 보내기 (만료일 다시 3일, 링크만 만든 초대는 메일 없이 기한만)
   resendInvite: (teamId: number, inviteId: number) =>
-    http.post(`/teams/${teamId}/invites/${inviteId}/resend`),
+    http.post<TeamInviteResendResponse>(
+      `/teams/${teamId}/invites/${inviteId}/resend`,
+    ),
   // TEAM-14 초대 취소 · 삭제 (수락 전 · 만료)
   cancelInvite: (teamId: number, inviteId: number) =>
     http.delete(`/teams/${teamId}/invites/${inviteId}`),

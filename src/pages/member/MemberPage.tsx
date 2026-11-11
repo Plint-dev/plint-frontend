@@ -13,6 +13,7 @@ import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import { meQuery } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
 import { issueKeys } from '@/features/issue/hooks';
 import {
@@ -105,7 +106,8 @@ const RESEND_ERROR_MESSAGES = {
 };
 
 // 링크 복사는 누른 순간에 시작해야 브라우저가 막지 않음 (Safari). 링크는 요청이 끝나면 채움
-const copyLater = (text: Promise<string>) => {
+// async라서 복사가 바로 예외를 던져도(지원하지 않는 브라우저) 실패로 돌아옴
+const copyLater = async (text: Promise<string>) => {
   if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
     return navigator.clipboard.write([
       new ClipboardItem({
@@ -116,15 +118,6 @@ const copyLater = (text: Promise<string>) => {
     ]);
   }
   return text.then((value) => navigator.clipboard.writeText(value));
-};
-
-// 복사가 바로 예외를 던져도(지원하지 않는 브라우저) 초대는 만들어졌으니 실패로만 알림
-const copyLaterSafely = (text: Promise<string>) => {
-  try {
-    return copyLater(text);
-  } catch (error) {
-    return Promise.reject(error);
-  }
 };
 
 // 15a 멤버·역할 · 15b 멤버 초대 · 15d 멤버 메뉴 (대표 관리자) · 15e 보기 전용
@@ -248,7 +241,7 @@ const MemberPage = () => {
     });
     const copied =
       via === 'LINK' &&
-      copyLaterSafely(
+      copyLater(
         request.then((response) => {
           created = response;
           return response.inviteUrl;
@@ -347,6 +340,8 @@ const MemberPage = () => {
         setIsLeaveOpen(false);
         showToast({ message: '팀에서 나갔어요' });
         void navigate('/', { replace: true });
+        // 이동한 뒤에 내 정보를 새로 받음 (남은 팀이 없으면 첫 화면으로)
+        void queryClient.resetQueries({ queryKey: meQuery.queryKey });
       },
       onError: (error) => {
         setIsLeaveOpen(false);

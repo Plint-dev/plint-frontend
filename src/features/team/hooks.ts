@@ -3,9 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { meQuery } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
 import { teamApi } from '@/features/team/api';
+import { DAY_MS } from '@/lib/date';
+
 import type {
   MemberUpdateRequest,
   TeamInfo,
+  TeamInvite,
   TeamInviteCreateRequest,
   TeamUpdateRequest,
 } from '@/features/team/types';
@@ -140,60 +143,84 @@ export const useManageMember = (teamId: number) => {
   });
 };
 
-// TEAM-09. 나간 팀은 고른 팀에서 빼고 내 정보를 새로 받음 (남은 팀이 없으면 첫 화면으로)
-// 내 정보를 기다리면 그사이 화면이 내려가 mutate의 완료 처리(이동 · 알림)가 안 불려서 기다리지 않음
-export const useLeaveTeam = (teamId: number) => {
-  const queryClient = useQueryClient();
-  return useMutation({
+// TEAM-09. 나간 팀은 고른 팀에서 뺌. 내 정보는 화면이 이동한 뒤 새로 받음 (먼저 비우면 화면이 내려가 완료 처리가 안 불림)
+export const useLeaveTeam = (teamId: number) =>
+  useMutation({
     mutationFn: () => teamApi.leaveTeam(teamId),
-    onSuccess: () => {
-      useTeamStore.getState().clearCurrentTeam();
-      void queryClient.resetQueries({ queryKey: meQuery.queryKey });
-    },
+    onSuccess: () => useTeamStore.getState().clearCurrentTeam(),
   });
-};
 
-// TEAM-11
+// TEAM-11. 초대는 멤버를 바꾸지 않아서 초대 중 목록 · 홈(시작하기)만 다시 받음
 export const useCreateInvite = (teamId: number) => {
   const queryClient = useQueryClient();
-  const refresh = useRefreshMembers(teamId);
+  const refreshInvites = () =>
+    void queryClient.invalidateQueries({ queryKey: teamKeys.invites(teamId) });
   return useMutation({
     mutationFn: (body: TeamInviteCreateRequest) =>
       teamApi.createInvite(teamId, body),
-    onSuccess: () => refresh(),
-    onError: () =>
-      queryClient.invalidateQueries({ queryKey: teamKeys.invites(teamId) }),
+    onSuccess: () => {
+      refreshInvites();
+      void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
+    },
+    onError: refreshInvites,
   });
 };
 
-// TEAM-13 · 14 · 15 · 16. 승인하면 멤버 목록에 바로 들어옴
-// 처리한 줄을 다시 누르지 못하게 초대 중 목록을 새로 받을 때까지 기다림 (멤버 · 홈은 승인 때만, 기다리지 않음)
+// TEAM-13 · 14 · 15 · 16. 처리한 줄은 응답이 오면 바로 목록에서 빼거나(취소 · 승인 · 거절) 기한을 고쳐서(다시 보내기)
+// 다시 받기를 기다리지 않아도 같은 줄을 또 누르지 않게 함. 승인은 멤버 · 홈까지 (실패해도: 이미 누가 승인했을 수 있음)
 export const useManageInvite = (teamId: number) => {
   const queryClient = useQueryClient();
   const refresh = useRefreshMembers(teamId);
-  // 이미 받는 중이면 끊지 않고 그 결과를 같이 기다림 (끊으면 다른 줄의 기다림이 먼저 끝남)
-  const refreshInvites = () =>
-    queryClient.invalidateQueries(
-      { queryKey: teamKeys.invites(teamId) },
-      { cancelRefetch: false },
-    );
   return useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       action,
       inviteId,
     }: {
       action: 'RESEND' | 'CANCEL' | 'APPROVE' | 'REJECT';
       inviteId: number;
     }) => {
-      if (action === 'RESEND') return teamApi.resendInvite(teamId, inviteId);
-      if (action === 'CANCEL') return teamApi.cancelInvite(teamId, inviteId);
-      if (action === 'APPROVE') return teamApi.approveInvite(teamId, inviteId);
-      return teamApi.rejectInvite(teamId, inviteId);
+      switch (action) {
+        case 'RESEND':
+          return teamApi.resendInvite(teamId, inviteId);
+        case 'CANCEL':
+          await teamApi.cancelInvite(teamId, inviteId);
+          return null;
+        case 'APPROVE':
+          await teamApi.approveInvite(teamId, inviteId);
+          return null;
+        case 'REJECT':
+          await teamApi.rejectInvite(teamId, inviteId);
+          return null;
+      }
     },
-    // 승인은 실패해도(이미 누가 승인) 멤버가 바뀌었을 수 있어서 멤버 · 홈까지
+    onSuccess: (resent, { inviteId }) => {
+      queryClient.setQueryData<TeamInvite[]>(
+        teamKeys.invites(teamId),
+        (prev) =>
+          resent
+            ? prev?.map((invite) =>
+                invite.inviteId === inviteId
+                  ? {
+                      ...invite,
+                      status: resent.status,
+                      daysLeft: Math.max(
+                        1,
+                        Math.ceil(
+                          (Date.parse(resent.expiresAt) - Date.now()) / DAY_MS,
+                        ),
+                      ),
+                    }
+                  : invite,
+              )
+            : prev?.filter((invite) => invite.inviteId !== inviteId),
+      );
+    },
     onSettled: (_, __, { action }) => {
       if (action === 'APPROVE') refresh();
-      return refreshInvites();
+      else
+        void queryClient.invalidateQueries({
+          queryKey: teamKeys.invites(teamId),
+        });
     },
   });
 };

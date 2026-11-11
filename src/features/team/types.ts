@@ -172,6 +172,13 @@ export interface TeamInviteCreateRequest {
   sendMail: boolean;
 }
 
+// TEAM-13 다시 보내기
+export interface TeamInviteResendResponse {
+  inviteId: number;
+  status: TeamInviteStatus;
+  expiresAt: string;
+}
+
 export interface TeamInviteCreateResponse {
   inviteId: number;
   inviteUrl: string;
