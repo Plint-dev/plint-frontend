@@ -114,13 +114,66 @@ export interface HomeResponse {
   } | null;
 }
 
-// TEAM-03 멤버 목록 한 줄 (대표 관리자에게만 오는 actions · blocked는 멤버 관리 #37에서)
+// OWNER 대표 관리자 · ADMIN 관리자 · PROPOSER 그 외 멤버 (화면에는 역할 이름을 쓰지 않음)
+export type TeamRole = 'OWNER' | 'ADMIN' | 'PROPOSER';
+
+// 대표 관리자가 멤버 줄에서 할 수 있는 일
+export type MemberAction =
+  'EDIT_JOBS' | 'GRANT_ADMIN' | 'REVOKE_ADMIN' | 'TRANSFER_OWNER' | 'REMOVE';
+
+// TEAM-03 멤버 목록 한 줄. 대표 → 관리자 → 그 외 순
 export interface TeamMember {
   memberId: number;
   userId: number;
   name: string;
-  // OWNER 대표 관리자 · ADMIN 관리자 · PROPOSER 그 외 멤버
-  role: 'OWNER' | 'ADMIN' | 'PROPOSER';
+  role: TeamRole;
   jobs: Job[];
   fields: Field[];
+  // 대표 관리자에게만 옴 (아니면 null)
+  actions: MemberAction[] | null;
+  // 기획 · 개발 직무의 마지막 관리자라 해제 · 내보내기가 빠짐
+  blocked: 'LAST_JOB_ADMIN' | null;
+}
+
+// TEAM-04 직무 · 분야 수정 (보낸 칸만 바뀜)
+export interface MemberUpdateRequest {
+  jobs?: Job[];
+  fields?: Field[];
+}
+
+// TEAM-08 내보내기. 맡던 결정 전 이슈 · 진행 중 태스크의 담당자가 비워짐
+export interface MemberRemoveResponse {
+  memberId: number;
+  unassignedIssues: number;
+  unassignedTasks: number;
+}
+
+// SENT 초대 보냄 · ACCEPTED 수락해서 승인 대기 · EXPIRED 만료
+export type TeamInviteStatus = 'SENT' | 'ACCEPTED' | 'EXPIRED';
+
+// TEAM-12 초대 중 한 줄
+export interface TeamInvite {
+  inviteId: number;
+  // 링크만 만든 초대는 수락 전까지 null
+  email: string | null;
+  jobs: Job[];
+  fields: Field[];
+  status: TeamInviteStatus;
+  // SENT일 때만
+  daysLeft: number | null;
+}
+
+// TEAM-11 멤버 초대. email을 비우면 링크를 연 첫 한 사람이 수락할 수 있는 링크만 만듦
+export interface TeamInviteCreateRequest {
+  email?: string;
+  jobs: Job[];
+  fields: Field[];
+  // email이 없으면 무시
+  sendMail: boolean;
+}
+
+export interface TeamInviteCreateResponse {
+  inviteId: number;
+  inviteUrl: string;
+  expiresAt: string;
 }

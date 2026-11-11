@@ -3,7 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { meQuery } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
 import { teamApi } from '@/features/team/api';
-import type { TeamInfo, TeamUpdateRequest } from '@/features/team/types';
+import type {
+  MemberUpdateRequest,
+  TeamInfo,
+  TeamInviteCreateRequest,
+  TeamUpdateRequest,
+} from '@/features/team/types';
 import { useTeamStore } from '@/store/teamStore';
 
 export const teamKeys = {
@@ -13,6 +18,7 @@ export const teamKeys = {
   home: (projectId: number) => [...teamKeys.homes(), projectId] as const,
   members: (teamId: number) => [...teamKeys.all, 'members', teamId] as const,
   detail: (teamId: number) => [...teamKeys.all, 'detail', teamId] as const,
+  invites: (teamId: number) => [...teamKeys.all, 'invites', teamId] as const,
 };
 
 // TEAM-02
@@ -59,6 +65,110 @@ export const useTeamMembers = (teamId: number, isEnabled = true) =>
     queryFn: () => teamApi.getMembers(teamId),
     enabled: isEnabled,
   });
+
+// TEAM-12 (대표 관리자만)
+export const useTeamInvites = (teamId: number, isEnabled = true) =>
+  useQuery({
+    queryKey: teamKeys.invites(teamId),
+    queryFn: () => teamApi.getInvites(teamId),
+    enabled: isEnabled,
+  });
+
+// 멤버 · 초대를 바꾼 뒤 목록을 다시 받음. 내 역할 · 직무가 바뀌면 메뉴도 다시 계산해야 해서 내 정보까지
+// 내 정보를 먼저 받아야 위임 직후처럼 권한이 사라진 목록(초대 중)을 다시 부르지 않음 (403 방지)
+const useRefreshMembers = (teamId: number) => {
+  const queryClient = useQueryClient();
+  return async ({ withMe = false } = {}) => {
+    if (withMe) {
+      await queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
+    }
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: teamKeys.members(teamId) }),
+      queryClient.invalidateQueries({ queryKey: teamKeys.invites(teamId) }),
+      queryClient.invalidateQueries({ queryKey: teamKeys.detail(teamId) }),
+    ]);
+  };
+};
+
+// TEAM-04. 내 직무를 바꾸면 메뉴가 달라짐
+export const useUpdateMember = (teamId: number, myMemberId: number) => {
+  const refresh = useRefreshMembers(teamId);
+  return useMutation({
+    mutationFn: ({
+      memberId,
+      ...body
+    }: MemberUpdateRequest & { memberId: number }) =>
+      teamApi.updateMember(teamId, memberId, body),
+    onSuccess: (_, { memberId }) =>
+      refresh({ withMe: memberId === myMemberId }),
+  });
+};
+
+// TEAM-05 · 06 · 07 · 08. 위임하면 나는 관리자가 되어 관리 버튼이 사라짐
+export const useManageMember = (teamId: number) => {
+  const refresh = useRefreshMembers(teamId);
+  return useMutation({
+    mutationFn: async ({
+      action,
+      memberId,
+    }: {
+      action: 'GRANT_ADMIN' | 'REVOKE_ADMIN' | 'TRANSFER_OWNER' | 'REMOVE';
+      memberId: number;
+    }) => {
+      if (action === 'REMOVE') return teamApi.removeMember(teamId, memberId);
+      if (action === 'GRANT_ADMIN') await teamApi.grantAdmin(teamId, memberId);
+      if (action === 'REVOKE_ADMIN')
+        await teamApi.revokeAdmin(teamId, memberId);
+      if (action === 'TRANSFER_OWNER')
+        await teamApi.transferOwner(teamId, memberId);
+      return null;
+    },
+    onSuccess: (_, { action }) =>
+      refresh({ withMe: action === 'TRANSFER_OWNER' }),
+  });
+};
+
+// TEAM-09. 나간 팀은 고른 팀에서 빼고 내 정보를 새로 받음 (남은 팀이 없으면 첫 화면으로)
+export const useLeaveTeam = (teamId: number) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => teamApi.leaveTeam(teamId),
+    onSuccess: async () => {
+      useTeamStore.getState().clearCurrentTeam();
+      await queryClient.resetQueries({ queryKey: meQuery.queryKey });
+    },
+  });
+};
+
+// TEAM-11
+export const useCreateInvite = (teamId: number) => {
+  const refresh = useRefreshMembers(teamId);
+  return useMutation({
+    mutationFn: (body: TeamInviteCreateRequest) =>
+      teamApi.createInvite(teamId, body),
+    onSuccess: () => refresh(),
+  });
+};
+
+// TEAM-13 · 14 · 15 · 16. 승인하면 멤버 목록에 바로 들어옴
+export const useManageInvite = (teamId: number) => {
+  const refresh = useRefreshMembers(teamId);
+  return useMutation({
+    mutationFn: ({
+      action,
+      inviteId,
+    }: {
+      action: 'RESEND' | 'CANCEL' | 'APPROVE' | 'REJECT';
+      inviteId: number;
+    }) => {
+      if (action === 'RESEND') return teamApi.resendInvite(teamId, inviteId);
+      if (action === 'CANCEL') return teamApi.cancelInvite(teamId, inviteId);
+      if (action === 'APPROVE') return teamApi.approveInvite(teamId, inviteId);
+      return teamApi.rejectInvite(teamId, inviteId);
+    },
+    onSuccess: () => refresh(),
+  });
+};
 
 export const useProjects = (teamId: number) =>
   useQuery({
