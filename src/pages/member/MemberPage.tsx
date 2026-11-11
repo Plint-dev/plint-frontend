@@ -1,27 +1,39 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
 
 import InviteTable from '@/components/member/InviteTable';
 import MemberFormModal from '@/components/member/MemberFormModal';
 import MemberTable from '@/components/member/MemberTable';
-import Button from '@/components/ui/Button';
-import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import useToast from '@/components/ui/useToast';
-import { useMember } from '@/features/auth/member';
-import { canManageMembers } from '@/lib/permission';
 import {
   INVITE_VALID_DAYS,
-  MOCK_INVITES,
-  MOCK_MEMBERS,
-  MOCK_MEMBER_ME_ID,
-} from '@/mocks/member';
-import { JOB } from '@/types/code';
+  LAST_ADMIN_REASON,
+} from '@/components/member/memberLabels';
+import Button from '@/components/ui/Button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import useApiErrorToast from '@/components/ui/useApiErrorToast';
+import useToast from '@/components/ui/useToast';
+import { useMember } from '@/features/auth/member';
+import {
+  useCreateInvite,
+  useLeaveTeam,
+  useManageInvite,
+  useManageMember,
+  useTeamInvites,
+  useTeamMembers,
+  useUpdateMember,
+} from '@/features/team/hooks';
+import { getErrorMessage, isApiError } from '@/lib/apiError';
+import { canManageMembers } from '@/lib/permission';
 
 import type { InviteAction } from '@/components/member/InviteTable';
 import type { MemberFormValues } from '@/components/member/MemberFormModal';
-import type { MemberAction } from '@/components/member/MemberTable';
-import type { TeamInvite, TeamMember } from '@/mocks/member';
+import type {
+  MemberAction,
+  TeamInvite,
+  TeamMember,
+} from '@/features/team/types';
 
-type ConfirmAction = Exclude<MemberAction, 'EDIT'>;
+type ConfirmAction = Exclude<MemberAction, 'EDIT_JOBS'>;
 
 const CONFIRM_TEXT: Record<
   ConfirmAction,
@@ -38,7 +50,7 @@ const CONFIRM_TEXT: Record<
     confirmLabel: '지정',
   },
   REVOKE_ADMIN: { title: '관리자 권한을 해제할까요?', confirmLabel: '해제' },
-  TRANSFER: {
+  TRANSFER_OWNER: {
     title: '정말 대표 관리자 권한을 위임하시겠습니까?',
     description: '본인은 관리자 권한으로 변경됩니다.',
     confirmLabel: '위임',
@@ -51,157 +63,262 @@ const CONFIRM_TEXT: Record<
   },
 };
 
-const PLAN_AND_DEV = [JOB.PLANNER, JOB.FRONTEND, JOB.BACKEND] as string[];
+// 서버 문구보다 화면 문구를 먼저 씀
+const MEMBER_ERROR_MESSAGES = {
+  TEAM_409_LAST_JOB_ADMIN: LAST_ADMIN_REASON,
+  TEAM_404_MEMBER_NOT_FOUND: '이미 팀을 나간 멤버예요.',
+};
+
+const INVITE_ERROR_MESSAGES = {
+  INVITE_404_NOT_FOUND: '이미 처리된 초대예요.',
+  INVITE_409_ALREADY_ACCEPTED:
+    '이미 수락한 초대예요. 승인 · 거절로 처리해 주세요.',
+  INVITE_409_NOT_ACCEPTED: '아직 초대를 수락하지 않았어요.',
+  INVITE_503_MAIL_SEND_FAILED:
+    '초대 메일 발송 중 오류가 발생했습니다. 링크 복사를 이용하거나 잠시 후 다시 시도해 주세요.',
+};
+
+const INVITE_DONE_MESSAGE: Record<InviteAction, string> = {
+  RESEND: '초대를 다시 보냈어요',
+  CANCEL: '초대를 취소했어요',
+  APPROVE: '멤버로 승인했어요',
+  REJECT: '승인 요청을 거절했어요',
+};
+
+// 링크 복사는 누른 순간에 시작해야 브라우저가 막지 않음 (Safari). 링크는 요청이 끝나면 채움
+const copyLater = (text: Promise<string>) => {
+  if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+    return navigator.clipboard.write([
+      new ClipboardItem({
+        'text/plain': text.then(
+          (value) => new Blob([value], { type: 'text/plain' }),
+        ),
+      }),
+    ]);
+  }
+  return text.then((value) => navigator.clipboard.writeText(value));
+};
 
 // 15a 멤버·역할 · 15b 멤버 초대 · 15d 멤버 메뉴 (대표 관리자) · 15e 보기 전용
 const MemberPage = () => {
   const { team } = useMember();
+  const navigate = useNavigate();
   const { showToast } = useToast();
-  const meId = MOCK_MEMBER_ME_ID;
+  const showApiError = useApiErrorToast();
+  const canManage = canManageMembers({ isOwner: team.isOwner });
 
-  // TODO: 멤버 · 초대 API 연결 (#37)
-  const [members, setMembers] = useState(() => [...MOCK_MEMBERS]);
-  // TODO: authStore 연결 후 로그인 사용자 값으로 교체
-  // 그 전에는 화면의 멤버 목록에서 내 권한을 읽음 (대표 위임 직후 관리 버튼이 사라지게)
-  const canManage = canManageMembers({
-    isOwner:
-      team.isOwner &&
-      members.find((member) => member.id === meId)?.role === 'OWNER',
-  });
-  const [invites, setInvites] = useState(() => [...MOCK_INVITES]);
+  const membersQuery = useTeamMembers(team.teamId);
+  const invitesQuery = useTeamInvites(team.teamId, canManage);
+  const updateMember = useUpdateMember(team.teamId, team.memberId);
+  const manageMember = useManageMember(team.teamId);
+  const createInvite = useCreateInvite(team.teamId);
+  const manageInvite = useManageInvite(team.teamId);
+  const leaveTeam = useLeaveTeam(team.teamId);
+
   const [isInviteOpen, setIsInviteOpen] = useState(false);
+  const [isLeaveOpen, setIsLeaveOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<TeamMember | null>(null);
   const [confirm, setConfirm] = useState<{
     action: ConfirmAction;
     member: TeamMember;
   } | null>(null);
 
-  // 기획 · 개발 직무에 관리자가 이 사람 한 명뿐이면 해제 · 내보내기를 막음
-  const isLastAdmin = (target: TeamMember) => {
-    if (target.role === 'MEMBER') return false;
-    if (!target.jobs.some((job) => PLAN_AND_DEV.includes(job))) return false;
-    return !members.some(
-      (member) =>
-        member.id !== target.id &&
-        member.role !== 'MEMBER' &&
-        member.jobs.some((job) => PLAN_AND_DEV.includes(job)),
+  if (membersQuery.isPending) return null;
+  if (membersQuery.isError && !membersQuery.data) {
+    return (
+      <div className="flex flex-col items-start gap-3 py-16 leading-normal">
+        <p className="text-sm font-semibold">
+          {getErrorMessage(membersQuery.error)}
+        </p>
+        <Button variant="outline" onClick={() => void membersQuery.refetch()}>
+          다시 시도
+        </Button>
+      </div>
     );
+  }
+
+  const members = membersQuery.data;
+  const invites = canManage ? (invitesQuery.data ?? []) : [];
+
+  const showMemberError = (error: unknown) => {
+    if (isApiError(error, 'COMMON_403_FORBIDDEN')) return;
+    showToast({
+      type: 'error',
+      message: getErrorMessage(error, MEMBER_ERROR_MESSAGES),
+    });
   };
 
   const handleMemberAction = (action: MemberAction, member: TeamMember) => {
-    if (action === 'EDIT') setEditTarget(member);
+    if (action === 'EDIT_JOBS') setEditTarget(member);
     else setConfirm({ action, member });
   };
 
   const applyConfirm = () => {
     if (!confirm) return;
     const { action, member } = confirm;
-    if (action === 'REMOVE') {
-      setMembers(members.filter((item) => item.id !== member.id));
-      showToast({ message: `${member.name} 님을 팀에서 내보냈어요` });
-    } else {
-      setMembers(
-        members.map((item) => {
-          if (action === 'TRANSFER') {
-            if (item.id === member.id) return { ...item, role: 'OWNER' };
-            if (item.role === 'OWNER') return { ...item, role: 'ADMIN' };
-            return item;
+    manageMember.mutate(
+      { action, memberId: member.memberId },
+      {
+        onSuccess: (removed) => {
+          setConfirm(null);
+          if (action === 'REMOVE') {
+            const unassigned = [
+              removed?.unassignedIssues && `이슈 ${removed.unassignedIssues}개`,
+              removed?.unassignedTasks && `태스크 ${removed.unassignedTasks}개`,
+            ].filter(Boolean);
+            showToast({
+              message:
+                unassigned.length > 0
+                  ? `${member.name} 님을 팀에서 내보냈어요. 담당자가 비워진 ${unassigned.join(' · ')}가 있어요`
+                  : `${member.name} 님을 팀에서 내보냈어요`,
+            });
+            return;
           }
-          if (item.id !== member.id) return item;
-          return {
-            ...item,
-            role: action === 'GRANT_ADMIN' ? 'ADMIN' : 'MEMBER',
-          };
-        }),
-      );
-      showToast({
-        message:
-          action === 'TRANSFER'
-            ? `${member.name} 님에게 대표 관리자를 위임했어요`
-            : action === 'GRANT_ADMIN'
-              ? `${member.name} 님을 관리자로 지정했어요`
-              : `${member.name} 님의 관리자 권한을 해제했어요`,
-      });
-    }
-    setConfirm(null);
+          showToast({
+            message:
+              action === 'TRANSFER_OWNER'
+                ? `${member.name} 님에게 대표 관리자를 위임했어요`
+                : action === 'GRANT_ADMIN'
+                  ? `${member.name} 님을 관리자로 지정했어요`
+                  : `${member.name} 님의 관리자 권한을 해제했어요`,
+          });
+        },
+        onError: (error) => {
+          setConfirm(null);
+          showMemberError(error);
+        },
+      },
+    );
   };
 
   const handleInvite = async (
     values: MemberFormValues,
     via: 'LINK' | 'MAIL' | 'SAVE',
   ) => {
-    // TODO: 초대 API 연결. 메일 발송 실패(500)면 "초대 메일 발송 중 오류가 발생했습니다. 링크 복사를 이용하거나 잠시 후 다시 시도해 주세요."
-    if (via === 'LINK') {
-      try {
-        await navigator.clipboard.writeText(
-          `https://plint.site/invite/mock-${Date.now()}`,
-        );
-      } catch {
+    const request = createInvite.mutateAsync({
+      email: values.email || undefined,
+      jobs: values.jobs,
+      fields: values.fields,
+      sendMail: via === 'MAIL',
+    });
+    const copied =
+      via === 'LINK'
+        ? copyLater(request.then(({ inviteUrl }) => inviteUrl)).then(
+            () => true,
+            () => false,
+          )
+        : Promise.resolve(true);
+
+    try {
+      await request;
+    } catch (error) {
+      if (isApiError(error, 'TEAM_409_ALREADY_MEMBER')) {
+        return '이미 팀 멤버로 등록되어 있는 이메일입니다.';
+      }
+      if (isApiError(error, 'INVITE_409_PENDING')) {
+        return '이미 초대가 진행 중인 이메일입니다. 초대 중 표에서 재발송을 이용하세요.';
+      }
+      if (isApiError(error, 'COMMON_400_VALIDATION')) {
+        return '올바른 이메일 주소를 입력해 주세요.';
+      }
+      if (!isApiError(error, 'COMMON_403_FORBIDDEN')) {
         showToast({
           type: 'error',
-          message: '링크를 복사하지 못했어요. 메일 보내기를 이용해 주세요.',
+          message: getErrorMessage(error, INVITE_ERROR_MESSAGES),
         });
-        return;
       }
+      return undefined;
     }
-    setInvites([
-      ...invites,
-      {
-        id: Math.max(0, ...invites.map((invite) => invite.id)) + 1,
-        email: values.email,
+
+    setIsInviteOpen(false);
+    if (via === 'MAIL') {
+      showToast({ message: '초대 메일을 보냈습니다.' });
+    } else if (await copied) {
+      showToast({
+        message: `초대 링크가 복사되었습니다. (${INVITE_VALID_DAYS}일 뒤 만료)`,
+      });
+    } else {
+      showToast({
+        type: 'error',
+        message:
+          '초대는 만들었지만 링크를 복사하지 못했어요. 초대를 취소하고 다시 시도해 주세요.',
+      });
+    }
+    return undefined;
+  };
+
+  const handleEdit = async (values: MemberFormValues) => {
+    if (!editTarget) return undefined;
+    try {
+      await updateMember.mutateAsync({
+        memberId: editTarget.memberId,
         jobs: values.jobs,
         fields: values.fields,
-        status: 'SENT',
-        daysLeft: INVITE_VALID_DAYS,
-      },
-    ]);
-    setIsInviteOpen(false);
-    showToast({
-      message:
-        via === 'LINK'
-          ? `초대 링크가 복사되었습니다. (${INVITE_VALID_DAYS}일 뒤 만료)`
-          : '초대 메일을 보냈습니다.',
-    });
+      });
+      setEditTarget(null);
+      showToast({ message: '직무 · 분야를 바꿨어요' });
+    } catch (error) {
+      showMemberError(error);
+    }
+    return undefined;
   };
 
   const handleInviteAction = (action: InviteAction, invite: TeamInvite) => {
-    // TODO: 초대 다시 보내기 · 취소 · 승인 · 거절 API 연결. 승인 실패(500)면 "멤버 승인에 실패했습니다. 다시 시도해 주세요."
-    const others = invites.filter((item) => item.id !== invite.id);
-    if (action === 'RESEND') {
-      setInvites(
-        invites.map((item) =>
-          item.id === invite.id
-            ? { ...item, status: 'SENT', daysLeft: INVITE_VALID_DAYS }
-            : item,
-        ),
-      );
-      showToast({ message: '초대를 다시 보냈어요' });
-      return;
-    }
-    setInvites(others);
-    if (action === 'APPROVE') {
-      setMembers([
-        ...members,
-        {
-          id: Math.max(0, ...members.map((member) => member.id)) + 1,
-          name: invite.email.split('@')[0],
-          email: invite.email,
-          role: 'MEMBER',
-          jobs: invite.jobs,
-          fields: invite.fields,
+    manageInvite.mutate(
+      { action, inviteId: invite.inviteId },
+      {
+        onSuccess: () =>
+          showToast({
+            message:
+              action === 'CANCEL' && invite.status === 'EXPIRED'
+                ? '초대를 삭제했어요'
+                : action === 'RESEND' && !invite.email
+                  ? `초대 기한을 ${INVITE_VALID_DAYS}일로 늘렸어요`
+                  : INVITE_DONE_MESSAGE[action],
+          }),
+        onError: (error) => {
+          if (isApiError(error, 'COMMON_403_FORBIDDEN')) return;
+          showToast({
+            type: 'error',
+            message: getErrorMessage(
+              error,
+              action === 'APPROVE'
+                ? {
+                    ...INVITE_ERROR_MESSAGES,
+                    COMMON_500_INTERNAL_ERROR:
+                      '멤버 승인에 실패했습니다. 다시 시도해 주세요.',
+                  }
+                : INVITE_ERROR_MESSAGES,
+            ),
+          });
         },
-      ]);
-      showToast({ message: '멤버로 승인했어요' });
-    } else {
-      showToast({
-        message:
-          action === 'REJECT'
-            ? '승인 요청을 거절했어요'
-            : action === 'CANCEL'
-              ? '초대를 취소했어요'
-              : '초대를 삭제했어요',
-      });
-    }
+      },
+    );
+  };
+
+  const handleLeave = () => {
+    leaveTeam.mutate(undefined, {
+      onSuccess: () => {
+        setIsLeaveOpen(false);
+        showToast({ message: '팀에서 나갔어요' });
+        void navigate('/', { replace: true });
+      },
+      onError: (error) => {
+        setIsLeaveOpen(false);
+        if (isApiError(error, 'TEAM_409_OWNER_MUST_TRANSFER')) {
+          showToast({
+            type: 'error',
+            message: '대표를 넘긴 뒤 나갈 수 있어요',
+          });
+          return;
+        }
+        if (isApiError(error, 'TEAM_409_LAST_JOB_ADMIN')) {
+          showToast({ type: 'error', message: LAST_ADMIN_REASON });
+          return;
+        }
+        showApiError(error);
+      },
+    });
   };
 
   const confirmText = confirm && CONFIRM_TEXT[confirm.action];
@@ -221,9 +338,7 @@ const MemberPage = () => {
 
       <MemberTable
         members={members}
-        meId={meId}
         canManage={canManage}
-        isLastAdmin={isLastAdmin}
         onAction={handleMemberAction}
       />
 
@@ -238,20 +353,38 @@ const MemberPage = () => {
           >
             초대 중 <span className="text-fg-muted">{invites.length}</span>
           </h2>
-          <InviteTable invites={invites} onAction={handleInviteAction} />
+          <InviteTable
+            invites={invites}
+            busyInviteId={
+              manageInvite.isPending
+                ? manageInvite.variables.inviteId
+                : undefined
+            }
+            onAction={handleInviteAction}
+          />
         </section>
+      )}
+
+      {/* 대표는 위임한 뒤에 나갈 수 있음 */}
+      {!team.isOwner && (
+        <button
+          type="button"
+          onClick={() => setIsLeaveOpen(true)}
+          className="cursor-pointer self-start pt-6 text-[13px] leading-normal text-fg-sub hover:text-danger"
+        >
+          팀 나가기
+        </button>
       )}
 
       {isInviteOpen && (
         <MemberFormModal
           mode="invite"
           title="멤버 초대"
-          blockedEmails={{
-            members: members.map((member) => member.email),
-            invites: invites.map((invite) => invite.email),
-          }}
+          invitedEmails={invites.flatMap((invite) =>
+            invite.email ? [invite.email.toLowerCase()] : [],
+          )}
           onClose={() => setIsInviteOpen(false)}
-          onSubmit={(values, via) => void handleInvite(values, via)}
+          onSubmit={handleInvite}
         />
       )}
 
@@ -261,29 +394,7 @@ const MemberPage = () => {
           title={`${editTarget.name} · 직무 · 분야 수정`}
           initialValues={editTarget}
           onClose={() => setEditTarget(null)}
-          onSubmit={(values) => {
-            // 마지막 기획 · 개발 관리자의 직무를 그 밖의 직무로만 바꾸면 관리자가 0명이 됨
-            if (
-              isLastAdmin(editTarget) &&
-              !values.jobs.some((job) => PLAN_AND_DEV.includes(job))
-            ) {
-              showToast({
-                type: 'error',
-                message:
-                  '기획·개발 직무에는 최소 1명 이상의 관리자가 존재해야 합니다.',
-              });
-              return;
-            }
-            setMembers(
-              members.map((member) =>
-                member.id === editTarget.id
-                  ? { ...member, jobs: values.jobs, fields: values.fields }
-                  : member,
-              ),
-            );
-            setEditTarget(null);
-            showToast({ message: '직무 · 분야를 바꿨어요' });
-          }}
+          onSubmit={handleEdit}
         />
       )}
 
@@ -294,8 +405,21 @@ const MemberPage = () => {
         description={confirmText?.description}
         target={confirm?.member.name}
         confirmLabel={confirmText?.confirmLabel}
+        isConfirmDisabled={manageMember.isPending}
         onConfirm={applyConfirm}
         onCancel={() => setConfirm(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={isLeaveOpen}
+        type="danger"
+        title="팀에서 나갈까요?"
+        description="나가면 이 팀의 기획서 · 이슈를 볼 수 없어요. 다시 들어오려면 초대를 받아야 해요."
+        target={team.teamName}
+        confirmLabel="나가기"
+        isConfirmDisabled={leaveTeam.isPending}
+        onConfirm={handleLeave}
+        onCancel={() => setIsLeaveOpen(false)}
       />
     </div>
   );

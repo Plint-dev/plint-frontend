@@ -19,10 +19,14 @@ interface MemberFormModalProps {
   mode: 'invite' | 'edit';
   title: string;
   initialValues?: Partial<MemberFormValues>;
-  // 이미 멤버 · 초대 중인 이메일
-  blockedEmails?: { members: string[]; invites: string[] };
+  // 이미 초대 중인 이메일 (이미 멤버인지는 서버가 알려 줌)
+  invitedEmails?: string[];
   onClose: () => void;
-  onSubmit: (values: MemberFormValues, via: 'LINK' | 'MAIL' | 'SAVE') => void;
+  // 끝날 때까지 버튼을 막음. 이메일 칸에 보여 줄 오류가 있으면 돌려줌
+  onSubmit: (
+    values: MemberFormValues,
+    via: 'LINK' | 'MAIL' | 'SAVE',
+  ) => Promise<string | undefined>;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -34,7 +38,7 @@ const MemberFormModal = ({
   mode,
   title,
   initialValues,
-  blockedEmails,
+  invitedEmails,
   onClose,
   onSubmit,
 }: MemberFormModalProps) => {
@@ -44,20 +48,21 @@ const MemberFormModal = ({
   const [fields, setFields] = useState<Field[]>(initialValues?.fields ?? []);
   const [emailError, setEmailError] = useState<string>();
   const [choiceError, setChoiceError] = useState<string>();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submittingVia, setSubmittingVia] = useState<
+    'LINK' | 'MAIL' | 'SAVE'
+  >();
 
-  const submit = (via: 'LINK' | 'MAIL' | 'SAVE') => {
-    if (isSubmitting) return;
+  const submit = async (via: 'LINK' | 'MAIL' | 'SAVE') => {
+    if (submittingVia) return;
     const trimmed = email.trim().toLowerCase();
     let isValid = true;
-    if (mode === 'invite') {
+    // 링크 복사는 이메일을 비워도 됨 (링크를 연 첫 한 사람이 수락)
+    const isEmailOptional = via === 'LINK' && trimmed === '';
+    if (mode === 'invite' && !isEmailOptional) {
       if (!EMAIL_PATTERN.test(trimmed)) {
         setEmailError('올바른 이메일 주소를 입력해 주세요.');
         isValid = false;
-      } else if (blockedEmails?.members.includes(trimmed)) {
-        setEmailError('이미 팀 멤버로 등록되어 있는 이메일입니다.');
-        isValid = false;
-      } else if (blockedEmails?.invites.includes(trimmed)) {
+      } else if (invitedEmails?.includes(trimmed)) {
         setEmailError(
           '이미 초대가 진행 중인 이메일입니다. 초대 중 표에서 재발송을 이용하세요.',
         );
@@ -69,9 +74,13 @@ const MemberFormModal = ({
       isValid = false;
     }
     if (!isValid) return;
-    // 메일 보내기는 보내는 동안 다시 못 누르게 (링크 복사는 바로 끝남)
-    if (via === 'MAIL') setIsSubmitting(true);
-    onSubmit({ email: trimmed, jobs, fields }, via);
+    setSubmittingVia(via);
+    try {
+      const error = await onSubmit({ email: trimmed, jobs, fields }, via);
+      if (error) setEmailError(error);
+    } finally {
+      setSubmittingVia(undefined);
+    }
   };
 
   return (
@@ -97,6 +106,7 @@ const MemberFormModal = ({
             type="email"
             label="이메일"
             placeholder="jiwoo@groserylab.kr"
+            hint="비워 두고 링크를 복사하면, 링크를 연 첫 한 사람이 들어올 수 있어요"
             value={email}
             error={emailError}
             onChange={(event) => {
@@ -148,14 +158,17 @@ const MemberFormModal = ({
               <Button
                 variant="secondary"
                 size="md"
-                onClick={() => submit('LINK')}
+                isLoading={submittingVia === 'LINK'}
+                disabled={Boolean(submittingVia)}
+                onClick={() => void submit('LINK')}
               >
                 링크 복사
               </Button>
               <Button
                 size="md"
-                isLoading={isSubmitting}
-                onClick={() => submit('MAIL')}
+                isLoading={submittingVia === 'MAIL'}
+                disabled={Boolean(submittingVia)}
+                onClick={() => void submit('MAIL')}
               >
                 메일 보내기
               </Button>
@@ -165,7 +178,11 @@ const MemberFormModal = ({
               <Button variant="secondary" size="md" onClick={onClose}>
                 취소
               </Button>
-              <Button size="md" onClick={() => submit('SAVE')}>
+              <Button
+                size="md"
+                isLoading={submittingVia === 'SAVE'}
+                onClick={() => void submit('SAVE')}
+              >
                 저장
               </Button>
             </>
