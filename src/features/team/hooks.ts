@@ -3,7 +3,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { meQuery } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
 import { teamApi } from '@/features/team/api';
-import type { TeamInfo, TeamUpdateRequest } from '@/features/team/types';
+import { daysLeftUntil } from '@/lib/date';
+
+import type {
+  MemberUpdateRequest,
+  TeamInfo,
+  TeamInvite,
+  TeamInviteCreateRequest,
+  TeamUpdateRequest,
+} from '@/features/team/types';
 import { useTeamStore } from '@/store/teamStore';
 
 export const teamKeys = {
@@ -13,6 +21,7 @@ export const teamKeys = {
   home: (projectId: number) => [...teamKeys.homes(), projectId] as const,
   members: (teamId: number) => [...teamKeys.all, 'members', teamId] as const,
   detail: (teamId: number) => [...teamKeys.all, 'detail', teamId] as const,
+  invites: (teamId: number) => [...teamKeys.all, 'invites', teamId] as const,
 };
 
 // TEAM-02
@@ -59,6 +68,175 @@ export const useTeamMembers = (teamId: number, isEnabled = true) =>
     queryFn: () => teamApi.getMembers(teamId),
     enabled: isEnabled,
   });
+
+// TEAM-12 (대표 관리자만)
+export const useTeamInvites = (teamId: number, isEnabled = true) =>
+  useQuery({
+    queryKey: teamKeys.invites(teamId),
+    queryFn: () => teamApi.getInvites(teamId),
+    enabled: isEnabled,
+  });
+
+// 멤버 · 초대를 바꾼 뒤(실패해도: 이미 처리된 줄일 수 있음) 목록을 다시 받음. 결과 알림이 늦지 않게 기다리지 않음
+// 내 역할 · 직무가 바뀌면 메뉴도 다시 계산해야 해서 내 정보까지
+// 위임하면 내 정보의 대표 표시를 바로 내려서, 관리 버튼 · 초대 중 목록(대표 전용)이 즉시 사라지게 함 (403 방지)
+const useRefreshMembers = (teamId: number) => {
+  const queryClient = useQueryClient();
+  return ({ withMe = false, isTransfer = false } = {}) => {
+    if (isTransfer) {
+      queryClient.setQueryData(meQuery.queryKey, (prev) =>
+        prev
+          ? {
+              ...prev,
+              teams: prev.teams.map((item) =>
+                item.teamId === teamId
+                  ? { ...item, isOwner: false, isAdmin: true }
+                  : item,
+              ),
+            }
+          : prev,
+      );
+      queryClient.removeQueries({ queryKey: teamKeys.invites(teamId) });
+    } else {
+      void queryClient.invalidateQueries({
+        queryKey: teamKeys.invites(teamId),
+      });
+    }
+    if (withMe || isTransfer) {
+      void queryClient.invalidateQueries({ queryKey: meQuery.queryKey });
+    }
+    void queryClient.invalidateQueries({ queryKey: teamKeys.members(teamId) });
+    void queryClient.invalidateQueries({ queryKey: teamKeys.detail(teamId) });
+    // 홈의 시작하기(팀원 초대) · 할 일도 멤버에 따라 바뀜
+    void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
+  };
+};
+
+// TEAM-04. 내 직무를 바꾸면 메뉴가 달라짐
+export const useUpdateMember = (teamId: number, myMemberId: number) => {
+  const refresh = useRefreshMembers(teamId);
+  return useMutation({
+    mutationFn: ({
+      memberId,
+      ...body
+    }: MemberUpdateRequest & { memberId: number }) =>
+      teamApi.updateMember(teamId, memberId, body),
+    onSuccess: (_, { memberId }) =>
+      refresh({ withMe: memberId === myMemberId }),
+    // 권한이 바뀌어 실패(403)한 경우는 전체 처리(ForbiddenHandler)가 내 정보를 다시 받음
+    onError: () => refresh(),
+  });
+};
+
+// TEAM-05 · 06 · 07 · 08. 위임하면 나는 관리자가 되어 관리 버튼이 사라짐
+export const useManageMember = (teamId: number) => {
+  const refresh = useRefreshMembers(teamId);
+  return useMutation({
+    mutationFn: async ({
+      action,
+      memberId,
+    }: {
+      action: 'GRANT_ADMIN' | 'REVOKE_ADMIN' | 'TRANSFER_OWNER' | 'REMOVE';
+      memberId: number;
+    }) => {
+      switch (action) {
+        case 'REMOVE':
+          return teamApi.removeMember(teamId, memberId);
+        case 'GRANT_ADMIN':
+          await teamApi.grantAdmin(teamId, memberId);
+          return null;
+        case 'REVOKE_ADMIN':
+          await teamApi.revokeAdmin(teamId, memberId);
+          return null;
+        case 'TRANSFER_OWNER':
+          await teamApi.transferOwner(teamId, memberId);
+          return null;
+      }
+    },
+    onSuccess: (_, { action }) =>
+      refresh({ isTransfer: action === 'TRANSFER_OWNER' }),
+    // 권한이 바뀌어 실패(403)한 경우는 전체 처리(ForbiddenHandler)가 내 정보를 다시 받음
+    onError: () => refresh(),
+  });
+};
+
+// TEAM-09. 고른 팀 비우기 · 이동 · 내 정보 새로 받기는 화면에서 순서대로 함 (먼저 비우면 화면이 내려가 완료 처리가 안 불림)
+export const useLeaveTeam = (teamId: number) =>
+  useMutation({ mutationFn: () => teamApi.leaveTeam(teamId) });
+
+// TEAM-11. 초대는 멤버를 바꾸지 않아서 초대 중 목록 · 홈(시작하기)만 다시 받음
+export const useCreateInvite = (teamId: number) => {
+  const queryClient = useQueryClient();
+  const refreshInvites = () =>
+    void queryClient.invalidateQueries({ queryKey: teamKeys.invites(teamId) });
+  return useMutation({
+    mutationFn: (body: TeamInviteCreateRequest) =>
+      teamApi.createInvite(teamId, body),
+    onSuccess: () => {
+      refreshInvites();
+      void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
+    },
+    onError: refreshInvites,
+  });
+};
+
+// TEAM-13 · 14 · 15 · 16. 처리한 줄은 응답이 오면 바로 목록에서 빼거나(취소 · 승인 · 거절) 기한을 고쳐서(다시 보내기)
+// 다시 받기를 기다리지 않아도 같은 줄을 또 누르지 않게 함. 승인은 멤버 · 홈까지 (실패해도: 이미 누가 승인했을 수 있음)
+export const useManageInvite = (teamId: number) => {
+  const queryClient = useQueryClient();
+  const refresh = useRefreshMembers(teamId);
+  return useMutation({
+    mutationFn: async ({
+      action,
+      inviteId,
+    }: {
+      action: 'RESEND' | 'CANCEL' | 'APPROVE' | 'REJECT';
+      inviteId: number;
+    }) => {
+      switch (action) {
+        case 'RESEND':
+          return teamApi.resendInvite(teamId, inviteId);
+        case 'CANCEL':
+          await teamApi.cancelInvite(teamId, inviteId);
+          return null;
+        case 'APPROVE':
+          await teamApi.approveInvite(teamId, inviteId);
+          return null;
+        case 'REJECT':
+          await teamApi.rejectInvite(teamId, inviteId);
+          return null;
+      }
+    },
+    onSuccess: (resent, { inviteId }) => {
+      queryClient.setQueryData<TeamInvite[]>(
+        teamKeys.invites(teamId),
+        (prev) =>
+          resent
+            ? prev?.map((invite) =>
+                invite.inviteId === inviteId
+                  ? {
+                      ...invite,
+                      status: resent.status,
+                      daysLeft: daysLeftUntil(resent.expiresAt),
+                    }
+                  : invite,
+              )
+            : prev?.filter((invite) => invite.inviteId !== inviteId),
+      );
+    },
+    onSettled: (_, __, { action }) => {
+      if (action === 'APPROVE') {
+        refresh();
+        return;
+      }
+      void queryClient.invalidateQueries({
+        queryKey: teamKeys.invites(teamId),
+      });
+      // 홈 시작하기의 팀원 초대 단계가 초대 수에 따라 바뀜
+      void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
+    },
+  });
+};
 
 export const useProjects = (teamId: number) =>
   useQuery({

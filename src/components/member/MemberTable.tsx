@@ -1,6 +1,7 @@
 import ChipToggleGroup from '@/components/member/ChipToggleGroup';
 import {
   FIELD_OPTIONS,
+  LAST_ADMIN_REASON,
   ROLE_LABEL,
   jobsLabel,
 } from '@/components/member/memberLabels';
@@ -9,30 +10,21 @@ import DropdownDivider from '@/components/ui/DropdownDivider';
 import DropdownItem from '@/components/ui/DropdownItem';
 import { cn } from '@/lib/cn';
 
-import type { TeamMember } from '@/mocks/member';
-
-export type MemberAction =
-  'EDIT' | 'GRANT_ADMIN' | 'REVOKE_ADMIN' | 'TRANSFER' | 'REMOVE';
+import type { MemberAction, TeamMember } from '@/features/team/types';
 
 interface MemberTableProps {
   members: TeamMember[];
-  meId: number;
-  // 대표 관리자만 줄 끝 … 메뉴
+  myMemberId: number;
+  // 서버가 준 actions가 있는 줄만 끝에 … 메뉴 (대표 관리자에게만 옴)
   canManage: boolean;
-  // 기획 · 개발 직무의 마지막 관리자라 관리자 해제 · 내보내기를 막을 멤버
-  isLastAdmin: (member: TeamMember) => boolean;
   onAction: (action: MemberAction, member: TeamMember) => void;
 }
-
-const LAST_ADMIN_REASON =
-  '기획·개발 직무에는 최소 1명 이상의 관리자가 존재해야 합니다.';
 
 // 15a 멤버 목록 · 15d 멤버 메뉴 · 15e 보기 전용
 const MemberTable = ({
   members,
-  meId,
+  myMemberId,
   canManage,
-  isLastAdmin,
   onAction,
 }: MemberTableProps) => (
   <table className="w-full table-fixed text-[13px] leading-normal">
@@ -59,13 +51,17 @@ const MemberTable = ({
     </thead>
     <tbody>
       {members.map((member) => {
-        const isMe = member.id === meId;
-        const isOwner = member.role === 'OWNER';
-        const lastAdmin = isLastAdmin(member);
+        const actions = member.actions ?? [];
+        const can = (action: MemberAction) => actions.includes(action);
+        // 내 줄에는 해제 · 내보내기가 원래 없어서 안내도 빼고 보여 줌
+        const isLastAdmin =
+          member.blocked === 'LAST_JOB_ADMIN' && member.memberId !== myMemberId;
         return (
-          <tr key={member.id} className="border-b border-line">
+          <tr key={member.memberId} className="border-b border-line">
             <td className="truncate px-4 py-3">{member.name}</td>
-            <td className={cn('py-3', isOwner && 'font-semibold')}>
+            <td
+              className={cn('py-3', member.role === 'OWNER' && 'font-semibold')}
+            >
               {ROLE_LABEL[member.role]}
             </td>
             <td className="truncate py-3">{jobsLabel(member.jobs)}</td>
@@ -78,57 +74,62 @@ const MemberTable = ({
             </td>
             {canManage && (
               <td className="py-3 text-center">
-                <Dropdown
-                  align="right"
-                  triggerLabel={`${member.name} 메뉴`}
-                  triggerClassName="flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-sub hover:bg-subtle"
-                  trigger={<span aria-hidden="true">···</span>}
-                >
-                  <DropdownItem onClick={() => onAction('EDIT', member)}>
-                    직무 · 분야 수정
-                  </DropdownItem>
-                  {!isMe && member.role === 'ADMIN' && (
-                    <>
+                {(actions.length > 0 || isLastAdmin) && (
+                  <Dropdown
+                    align="right"
+                    triggerLabel={`${member.name} 메뉴`}
+                    triggerClassName="flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-sub hover:bg-subtle"
+                    trigger={<span aria-hidden="true">···</span>}
+                  >
+                    {can('EDIT_JOBS') && (
                       <DropdownItem
-                        disabled={lastAdmin}
-                        title={lastAdmin ? LAST_ADMIN_REASON : undefined}
+                        onClick={() => onAction('EDIT_JOBS', member)}
+                      >
+                        직무 · 분야 수정
+                      </DropdownItem>
+                    )}
+                    {can('REVOKE_ADMIN') && (
+                      <DropdownItem
                         onClick={() => onAction('REVOKE_ADMIN', member)}
                       >
                         관리자 해제
                       </DropdownItem>
+                    )}
+                    {can('TRANSFER_OWNER') && (
                       <DropdownItem
-                        onClick={() => onAction('TRANSFER', member)}
+                        onClick={() => onAction('TRANSFER_OWNER', member)}
                       >
                         대표 관리자 위임
                       </DropdownItem>
-                    </>
-                  )}
-                  {!isMe && member.role === 'MEMBER' && (
-                    <DropdownItem
-                      onClick={() => onAction('GRANT_ADMIN', member)}
-                    >
-                      관리자로 지정
-                    </DropdownItem>
-                  )}
-                  {!isMe && (
-                    <>
-                      <DropdownDivider />
+                    )}
+                    {can('GRANT_ADMIN') && (
                       <DropdownItem
-                        tone="danger"
-                        disabled={lastAdmin}
-                        title={lastAdmin ? LAST_ADMIN_REASON : undefined}
-                        onClick={() => onAction('REMOVE', member)}
+                        onClick={() => onAction('GRANT_ADMIN', member)}
                       >
-                        팀에서 내보내기
+                        관리자로 지정
                       </DropdownItem>
-                    </>
-                  )}
-                  {lastAdmin && !isMe && (
-                    <p className="max-w-[220px] px-2.5 pt-1 pb-1.5 text-[11px] leading-normal text-fg-muted">
-                      {LAST_ADMIN_REASON}
-                    </p>
-                  )}
-                </Dropdown>
+                    )}
+                    {can('REMOVE') && (
+                      <>
+                        {actions.some((action) => action !== 'REMOVE') && (
+                          <DropdownDivider />
+                        )}
+                        <DropdownItem
+                          tone="danger"
+                          onClick={() => onAction('REMOVE', member)}
+                        >
+                          팀에서 내보내기
+                        </DropdownItem>
+                      </>
+                    )}
+                    {/* 마지막 관리자는 서버가 해제 · 내보내기를 빼고 줌 */}
+                    {isLastAdmin && (
+                      <p className="max-w-[220px] px-2.5 pt-1 pb-1.5 text-[11px] leading-normal text-fg-muted">
+                        {LAST_ADMIN_REASON}
+                      </p>
+                    )}
+                  </Dropdown>
+                )}
               </td>
             )}
           </tr>

@@ -5,7 +5,13 @@ import type {
   ProjectSummary,
   TeamCreateRequest,
   TeamCreateResponse,
+  MemberRemoveResponse,
+  MemberUpdateRequest,
   TeamInfo,
+  TeamInvite,
+  TeamInviteCreateRequest,
+  TeamInviteCreateResponse,
+  TeamInviteResendResponse,
   TeamMember,
   TeamUpdateRequest,
   TeamUpdateResponse,
@@ -27,6 +33,43 @@ export const teamApi = {
   // TEAM-03 멤버 목록 조회
   getMembers: (teamId: number) =>
     http.get<TeamMember[]>(`/teams/${teamId}/members`),
+  // TEAM-04 직무 · 분야 수정
+  updateMember: (teamId: number, memberId: number, body: MemberUpdateRequest) =>
+    http.patch(`/teams/${teamId}/members/${memberId}`, body),
+  // TEAM-05 관리자로 지정
+  grantAdmin: (teamId: number, memberId: number) =>
+    http.put(`/teams/${teamId}/members/${memberId}/admin`),
+  // TEAM-06 관리자 해제
+  revokeAdmin: (teamId: number, memberId: number) =>
+    http.delete(`/teams/${teamId}/members/${memberId}/admin`),
+  // TEAM-07 대표 관리자 위임 (관리자에게만)
+  transferOwner: (teamId: number, memberId: number) =>
+    http.post(`/teams/${teamId}/owner`, { memberId }),
+  // TEAM-08 팀에서 내보내기
+  removeMember: (teamId: number, memberId: number) =>
+    http.delete<MemberRemoveResponse>(`/teams/${teamId}/members/${memberId}`),
+  // TEAM-09 팀 나가기
+  leaveTeam: (teamId: number) => http.delete(`/teams/${teamId}/members/me`),
+  // TEAM-11 멤버 초대
+  createInvite: (teamId: number, body: TeamInviteCreateRequest) =>
+    http.post<TeamInviteCreateResponse>(`/teams/${teamId}/invites`, body),
+  // TEAM-12 초대 중 목록
+  getInvites: (teamId: number) =>
+    http.get<TeamInvite[]>(`/teams/${teamId}/invites`),
+  // TEAM-13 다시 보내기 (만료일 다시 3일, 링크만 만든 초대는 메일 없이 기한만)
+  resendInvite: (teamId: number, inviteId: number) =>
+    http.post<TeamInviteResendResponse>(
+      `/teams/${teamId}/invites/${inviteId}/resend`,
+    ),
+  // TEAM-14 초대 취소 · 삭제 (수락 전 · 만료)
+  cancelInvite: (teamId: number, inviteId: number) =>
+    http.delete(`/teams/${teamId}/invites/${inviteId}`),
+  // TEAM-15 승인 대기 멤버 승인
+  approveInvite: (teamId: number, inviteId: number) =>
+    http.post(`/teams/${teamId}/invites/${inviteId}/approve`),
+  // TEAM-16 승인 대기 멤버 거절
+  rejectInvite: (teamId: number, inviteId: number) =>
+    http.post(`/teams/${teamId}/invites/${inviteId}/reject`),
   // TEAM-19 프로젝트 목록 조회
   getProjects: (teamId: number) =>
     http.get<ProjectSummary[]>(`/teams/${teamId}/projects`),

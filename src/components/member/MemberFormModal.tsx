@@ -1,7 +1,11 @@
 import { useId, useState } from 'react';
 
 import ChipToggleGroup from '@/components/member/ChipToggleGroup';
-import { FIELD_OPTIONS, JOB_OPTIONS } from '@/components/member/memberLabels';
+import {
+  FIELD_OPTIONS,
+  INVITE_EMAIL_ERROR,
+  JOB_OPTIONS,
+} from '@/components/member/memberLabels';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
@@ -19,10 +23,14 @@ interface MemberFormModalProps {
   mode: 'invite' | 'edit';
   title: string;
   initialValues?: Partial<MemberFormValues>;
-  // 이미 멤버 · 초대 중인 이메일
-  blockedEmails?: { members: string[]; invites: string[] };
+  // 이미 초대 중(초대 보냄 · 승인 대기)인 이메일. 이미 멤버인지는 서버가 알려 줌
+  invitedEmails?: string[];
   onClose: () => void;
-  onSubmit: (values: MemberFormValues, via: 'LINK' | 'MAIL' | 'SAVE') => void;
+  // 끝날 때까지 버튼을 막음. 이메일 칸에 보여 줄 오류가 있으면 돌려줌
+  onSubmit: (
+    values: MemberFormValues,
+    via: 'LINK' | 'MAIL' | 'SAVE',
+  ) => Promise<string | undefined>;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -34,7 +42,7 @@ const MemberFormModal = ({
   mode,
   title,
   initialValues,
-  blockedEmails,
+  invitedEmails,
   onClose,
   onSubmit,
 }: MemberFormModalProps) => {
@@ -44,23 +52,22 @@ const MemberFormModal = ({
   const [fields, setFields] = useState<Field[]>(initialValues?.fields ?? []);
   const [emailError, setEmailError] = useState<string>();
   const [choiceError, setChoiceError] = useState<string>();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submittingVia, setSubmittingVia] = useState<
+    'LINK' | 'MAIL' | 'SAVE'
+  >();
 
-  const submit = (via: 'LINK' | 'MAIL' | 'SAVE') => {
-    if (isSubmitting) return;
+  const submit = async (via: 'LINK' | 'MAIL' | 'SAVE') => {
+    if (submittingVia) return;
     const trimmed = email.trim().toLowerCase();
     let isValid = true;
-    if (mode === 'invite') {
+    // 링크 복사는 이메일을 비워도 됨 (링크를 연 첫 한 사람이 수락)
+    const isEmailOptional = via === 'LINK' && trimmed === '';
+    if (mode === 'invite' && !isEmailOptional) {
       if (!EMAIL_PATTERN.test(trimmed)) {
-        setEmailError('올바른 이메일 주소를 입력해 주세요.');
+        setEmailError(INVITE_EMAIL_ERROR.INVALID);
         isValid = false;
-      } else if (blockedEmails?.members.includes(trimmed)) {
-        setEmailError('이미 팀 멤버로 등록되어 있는 이메일입니다.');
-        isValid = false;
-      } else if (blockedEmails?.invites.includes(trimmed)) {
-        setEmailError(
-          '이미 초대가 진행 중인 이메일입니다. 초대 중 표에서 재발송을 이용하세요.',
-        );
+      } else if (invitedEmails?.includes(trimmed)) {
+        setEmailError(INVITE_EMAIL_ERROR.PENDING);
         isValid = false;
       }
     }
@@ -69,13 +76,22 @@ const MemberFormModal = ({
       isValid = false;
     }
     if (!isValid) return;
-    // 메일 보내기는 보내는 동안 다시 못 누르게 (링크 복사는 바로 끝남)
-    if (via === 'MAIL') setIsSubmitting(true);
-    onSubmit({ email: trimmed, jobs, fields }, via);
+    setSubmittingVia(via);
+    try {
+      const error = await onSubmit({ email: trimmed, jobs, fields }, via);
+      if (error) setEmailError(error);
+    } finally {
+      setSubmittingVia(undefined);
+    }
+  };
+
+  // 보내는 동안에는 닫지 않음 (닫힌 뒤 결과가 와서 실패 · 저장을 놓치지 않게)
+  const close = () => {
+    if (!submittingVia) onClose();
   };
 
   return (
-    <Modal isOpen onClose={onClose} labelledBy={titleId} className="w-[428px]">
+    <Modal isOpen onClose={close} labelledBy={titleId} className="w-[428px]">
       <div className="flex flex-col gap-5">
         <div className="flex items-start justify-between">
           <h2 id={titleId} className="text-xl leading-normal font-semibold">
@@ -84,7 +100,7 @@ const MemberFormModal = ({
           <button
             type="button"
             aria-label="닫기"
-            onClick={onClose}
+            onClick={close}
             className="flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-sub hover:bg-subtle"
           >
             ✕
@@ -97,6 +113,7 @@ const MemberFormModal = ({
             type="email"
             label="이메일"
             placeholder="jiwoo@groserylab.kr"
+            hint="비워 두고 링크를 복사하면, 링크를 연 첫 한 사람이 들어올 수 있어요"
             value={email}
             error={emailError}
             onChange={(event) => {
@@ -148,24 +165,37 @@ const MemberFormModal = ({
               <Button
                 variant="secondary"
                 size="md"
-                onClick={() => submit('LINK')}
+                isLoading={submittingVia === 'LINK'}
+                disabled={Boolean(submittingVia) && submittingVia !== 'LINK'}
+                onClick={() => void submit('LINK')}
               >
                 링크 복사
               </Button>
               <Button
                 size="md"
-                isLoading={isSubmitting}
-                onClick={() => submit('MAIL')}
+                isLoading={submittingVia === 'MAIL'}
+                disabled={Boolean(submittingVia) && submittingVia !== 'MAIL'}
+                onClick={() => void submit('MAIL')}
               >
                 메일 보내기
               </Button>
             </>
           ) : (
             <>
-              <Button variant="secondary" size="md" onClick={onClose}>
+              <Button
+                variant="secondary"
+                size="md"
+                disabled={Boolean(submittingVia)}
+                onClick={close}
+              >
                 취소
               </Button>
-              <Button size="md" onClick={() => submit('SAVE')}>
+              <Button
+                size="md"
+                isLoading={submittingVia === 'SAVE'}
+                disabled={Boolean(submittingVia) && submittingVia !== 'SAVE'}
+                onClick={() => void submit('SAVE')}
+              >
                 저장
               </Button>
             </>
