@@ -13,18 +13,18 @@ import { documentKeys, useAiJob } from '@/features/document/hooks';
 import { issueKeys } from '@/features/issue/hooks';
 import { teamKeys, useCurrentProject } from '@/features/team/hooks';
 import {
+  type TeamRuleSaveVariables,
   teamRuleKeys,
   useRetryRuleRecheck,
   useSaveTeamRule,
   useTeamRules,
 } from '@/features/team-rule/hooks';
-import { getErrorMessage } from '@/lib/apiError';
+import { getErrorMessage, toApiError } from '@/lib/apiError';
 import { canManageTeamRules } from '@/lib/permission';
 
 import type { TeamRuleDraft } from '@/components/team-rule/TeamRuleFormModal';
 import type {
   TeamRule,
-  TeamRuleRequest,
   TeamRuleSaveResponse,
 } from '@/features/team-rule/types';
 
@@ -101,6 +101,12 @@ const TeamRulePage = () => {
   const [recheckJobId, setRecheckJobId] = useState<number>();
   const recheckQuery = useAiJob(recheckJobId);
   const recheckStatus = recheckQuery.data?.status;
+  // 볼 수 없는 작업이면(권한 없음 · 지워진 작업 등 4xx) 진행 · 오류 안내를 띄우지 않음
+  const recheckErrorStatus = recheckQuery.isError
+    ? toApiError(recheckQuery.error).status
+    : 0;
+  const isRecheckUnavailable =
+    recheckErrorStatus >= 400 && recheckErrorStatus < 500;
   const isRechecking =
     recheckJobId !== undefined &&
     recheckStatus !== 'DONE' &&
@@ -115,7 +121,13 @@ const TeamRulePage = () => {
     });
     void queryClient.invalidateQueries({ queryKey: issueKeys.all });
     void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
-    void queryClient.invalidateQueries({ queryKey: documentKeys.all });
+    // 원문 검토의 충돌 표시 (끝난 작업 상태는 다시 받지 않게 버전 · 검토만)
+    void queryClient.invalidateQueries({
+      queryKey: [...documentKeys.all, 'review'],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: [...documentKeys.all, 'version'],
+    });
     showToast({ message: '기획서 검사를 마쳤어요' });
   }, [recheckStatus, queryClient, team.teamId, showToast]);
 
@@ -137,25 +149,27 @@ const TeamRulePage = () => {
 
   // 재검사가 돌면 고른 프로젝트의 작업을 따라가고, 안 돌면(끄기 · 삭제 · 분석한 기획서 없음) 결과만 알림
   const afterSave = (saved: TeamRuleSaveResponse, message: string) => {
-    const job = saved.recheckJobs.find(
-      (item) => item.projectId === project?.projectId,
-    );
+    // 프로젝트를 아직 못 불러왔으면 첫 작업을 따라감
+    const job = project
+      ? saved.recheckJobs.find((item) => item.projectId === project.projectId)
+      : saved.recheckJobs[0];
     if (job) {
-      setRecheckJobId(job.jobId);
+      // 겹쳐서 요청하면 늦게 온 응답이 아니라 가장 새 작업을 따라감
+      setRecheckJobId((current) =>
+        current === undefined ? job.jobId : Math.max(current, job.jobId),
+      );
       showToast({ message: `${message}. 기획서를 다시 검사해요` });
     } else {
+      // 재검사가 없는 동작이면 앞 작업의 실패 · 오류 안내를 지움
+      if (recheckStatus === 'FAILED' || recheckQuery.isError) {
+        setRecheckJobId(undefined);
+      }
       showToast({ message });
     }
   };
 
   // 동작마다 따로 결과를 받도록 mutateAsync (같은 mutate를 겹쳐 부르면 앞 요청의 처리가 빠짐)
-  const submit = async (
-    variables:
-      | { action: 'CREATE'; body: TeamRuleRequest }
-      | { action: 'UPDATE'; ruleId: number; body: TeamRuleRequest }
-      | { action: 'DELETE'; ruleId: number },
-    message: string,
-  ) => {
+  const submit = async (variables: TeamRuleSaveVariables, message: string) => {
     setIsSubmitting(true);
     try {
       afterSave(await saveRule.mutateAsync(variables), message);
@@ -172,7 +186,8 @@ const TeamRulePage = () => {
     if (
       await submit({ action: 'CREATE', body: draft }, '새 규칙을 추가했어요')
     ) {
-      setFormTarget(null);
+      // 그사이 창을 닫고 다른 창을 열었으면 그 창은 그대로 둠
+      setFormTarget((current) => (current?.mode === 'add' ? null : current));
     }
   };
 
@@ -260,7 +275,7 @@ const TeamRulePage = () => {
         </p>
       )}
 
-      {recheckQuery.isError && (
+      {recheckQuery.isError && !isRecheckUnavailable && (
         <div
           role="alert"
           className="flex items-center justify-between gap-3 rounded-lg bg-subtle px-4 py-3 text-[13px] leading-normal text-fg-sub"
