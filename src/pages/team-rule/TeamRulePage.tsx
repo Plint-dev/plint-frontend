@@ -19,7 +19,7 @@ import {
   useSaveTeamRule,
   useTeamRules,
 } from '@/features/team-rule/hooks';
-import { getErrorMessage, toApiError } from '@/lib/apiError';
+import { getErrorMessage, isApiError, toApiError } from '@/lib/apiError';
 import { canManageTeamRules } from '@/lib/permission';
 
 import type { TeamRuleDraft } from '@/components/team-rule/TeamRuleFormModal';
@@ -101,6 +101,8 @@ const TeamRulePage = () => {
   const [recheck, setRecheck] = useState<{
     jobId: number;
     projectId: number;
+    // 이 작업을 만든 규칙 (그 규칙을 끄거나 지우면 실패 안내도 지움)
+    ruleId: number;
   }>();
   const isOtherProject =
     recheck !== undefined &&
@@ -161,11 +163,7 @@ const TeamRulePage = () => {
   const rules = rulesQuery.data;
 
   // 재검사가 돌면 고른 프로젝트의 작업을 따라가고, 안 돌면(끄기 · 삭제 · 분석한 기획서 없음) 결과만 알림
-  const afterSave = (
-    saved: TeamRuleSaveResponse,
-    message: string,
-    staleJobId: number | undefined,
-  ) => {
+  const afterSave = (saved: TeamRuleSaveResponse, message: string) => {
     // 프로젝트를 아직 못 불러왔으면 첫 작업을 따라감
     const job = project
       ? saved.recheckJobs.find((item) => item.projectId === project.projectId)
@@ -173,33 +171,33 @@ const TeamRulePage = () => {
     if (job) {
       // 겹쳐서 요청하면 늦게 온 응답이 아니라 가장 새 작업을 따라감
       setRecheck((current) =>
-        current && current.jobId > job.jobId ? current : job,
+        current && current.jobId > job.jobId
+          ? current
+          : { ...job, ruleId: saved.ruleId },
       );
       showToast({ message: `${message}. 기획서를 다시 검사해요` });
     } else {
-      // 재검사가 없는 동작이면 앞 작업의 실패 · 오류 안내를 지움 (그사이 새 작업을 따라가기 시작했으면 그대로)
-      if (staleJobId !== undefined) {
-        setRecheck((current) =>
-          current?.jobId === staleJobId ? undefined : current,
-        );
-      }
+      // 따라가던 작업의 규칙을 끄거나 지웠으면 그 작업 안내를 지움 (다른 규칙이면 실패 · 다시 시도를 남김)
+      setRecheck((current) =>
+        current?.ruleId === saved.ruleId ? undefined : current,
+      );
       showToast({ message });
     }
   };
 
   // 동작마다 따로 결과를 받도록 mutateAsync (같은 mutate를 겹쳐 부르면 앞 요청의 처리가 빠짐)
-  // 요청을 보낼 때 실패 · 오류 안내 중이던 작업 (응답이 오면 지울 대상)
-  const failedJobId =
-    recheckStatus === 'FAILED' || recheckQuery.isError
-      ? recheckJobId
-      : undefined;
-
   const submit = async (variables: TeamRuleSaveVariables, message: string) => {
     setIsSubmitting(true);
     try {
-      afterSave(await saveRule.mutateAsync(variables), message, failedJobId);
+      afterSave(await saveRule.mutateAsync(variables), message);
       return true;
     } catch (error) {
+      // 이미 지워진 규칙이면 확인 창을 닫음 (다시 눌러도 같은 오류라서)
+      if (isApiError(error, 'RULE_404_NOT_FOUND')) {
+        setDeleteTarget(null);
+        setPendingEdit(null);
+        setFormTarget(null);
+      }
       showApiError(error);
       return false;
     } finally {
@@ -255,11 +253,7 @@ const TeamRulePage = () => {
         ruleId: target.ruleId,
         body: { active: !target.active },
       });
-      afterSave(
-        saved,
-        target.active ? '규칙을 껐어요' : '규칙을 켰어요',
-        failedJobId,
-      );
+      afterSave(saved, target.active ? '규칙을 껐어요' : '규칙을 켰어요');
     } catch (error) {
       showApiError(error);
     } finally {
@@ -269,9 +263,15 @@ const TeamRulePage = () => {
 
   const handleRetry = () => {
     if (recheck === undefined || recheckJobId === undefined) return;
-    const { projectId } = recheck;
+    const { projectId, ruleId } = recheck;
     retryRecheck.mutate(recheckJobId, {
-      onSuccess: ({ jobId }) => setRecheck({ jobId, projectId }),
+      // 그사이 더 새 작업을 따라가기 시작했으면 그대로
+      onSuccess: ({ jobId }) =>
+        setRecheck((current) =>
+          current && current.jobId > jobId
+            ? current
+            : { jobId, projectId, ruleId },
+        ),
       onError: showApiError,
     });
   };
@@ -393,10 +393,8 @@ const TeamRulePage = () => {
         isOpen={Boolean(pendingEdit)}
         title="규칙을 바꿀까요?"
         description={
-          pendingEdit &&
-          pendingEdit.rule.violationCount > 0 &&
-          pendingEdit.rule.content !== pendingEdit.draft.content
-            ? '문장 변경 시 기존 기획서 재검사를 통해 위반 여부가 다시 계산됩니다.'
+          pendingEdit && pendingEdit.rule.violationCount > 0
+            ? '바꾸면 기존 기획서 재검사를 통해 위반 여부가 다시 계산됩니다.'
             : undefined
         }
         target={pendingEdit && <RuleChanges {...pendingEdit} />}

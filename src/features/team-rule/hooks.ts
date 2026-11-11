@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { documentApi } from '@/features/document/api';
+import { documentKeys } from '@/features/document/hooks';
 import { issueKeys } from '@/features/issue/hooks';
 import { teamKeys } from '@/features/team/hooks';
 import { teamRuleApi } from '@/features/team-rule/api';
@@ -46,6 +47,9 @@ export const useSaveTeamRule = (teamId: number) => {
       if (isWithoutRecheck) {
         void queryClient.invalidateQueries({ queryKey: issueKeys.all });
         void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
+        void queryClient.invalidateQueries({
+          queryKey: [...documentKeys.all, 'review'],
+        });
       }
       return queryClient.invalidateQueries({
         queryKey: teamRuleKeys.list(teamId),
