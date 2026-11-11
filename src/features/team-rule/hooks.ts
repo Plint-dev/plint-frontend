@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { documentApi } from '@/features/document/api';
 import { documentKeys } from '@/features/document/hooks';
@@ -19,6 +24,16 @@ export const useTeamRules = (teamId: number) =>
     queryKey: teamRuleKeys.list(teamId),
     queryFn: () => teamRuleApi.getRules(teamId),
   });
+
+// 규칙 위반이 바뀌면 이슈 · 홈 · 원문 검토(충돌 표시)를 새로 받음
+export const refreshRuleViolations = (queryClient: QueryClient) => {
+  void queryClient.invalidateQueries({ queryKey: issueKeys.all });
+  void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
+  void queryClient.invalidateQueries({ queryKey: documentKeys.reviews() });
+  void queryClient.invalidateQueries({
+    queryKey: documentKeys.versionDetails(),
+  });
+};
 
 export type TeamRuleSaveVariables =
   | { action: 'CREATE'; body: TeamRuleRequest }
@@ -45,11 +60,7 @@ export const useSaveTeamRule = (teamId: number) => {
         variables.action === 'DELETE' ||
         (variables.action === 'UPDATE' && variables.body.active === false);
       if (isWithoutRecheck) {
-        void queryClient.invalidateQueries({ queryKey: issueKeys.all });
-        void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
-        void queryClient.invalidateQueries({
-          queryKey: [...documentKeys.all, 'review'],
-        });
+        refreshRuleViolations(queryClient);
       }
       return queryClient.invalidateQueries({
         queryKey: teamRuleKeys.list(teamId),

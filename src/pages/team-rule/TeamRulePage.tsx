@@ -9,10 +9,10 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
-import { documentKeys, useAiJob } from '@/features/document/hooks';
-import { issueKeys } from '@/features/issue/hooks';
-import { teamKeys, useCurrentProject } from '@/features/team/hooks';
+import { useAiJob } from '@/features/document/hooks';
+import { useCurrentProject } from '@/features/team/hooks';
 import {
+  refreshRuleViolations,
   type TeamRuleSaveVariables,
   teamRuleKeys,
   useRetryRuleRecheck,
@@ -134,15 +134,7 @@ const TeamRulePage = () => {
     void queryClient.invalidateQueries({
       queryKey: teamRuleKeys.list(team.teamId),
     });
-    void queryClient.invalidateQueries({ queryKey: issueKeys.all });
-    void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
-    // 원문 검토의 충돌 표시 (끝난 작업 상태는 다시 받지 않게 버전 · 검토만)
-    void queryClient.invalidateQueries({
-      queryKey: [...documentKeys.all, 'review'],
-    });
-    void queryClient.invalidateQueries({
-      queryKey: [...documentKeys.all, 'version'],
-    });
+    refreshRuleViolations(queryClient);
     showToast({ message: '기획서 검사를 마쳤어요' });
   }, [recheckStatus, recheckJobId, queryClient, team.teamId, showToast]);
 
@@ -161,6 +153,10 @@ const TeamRulePage = () => {
   }
 
   const rules = rulesQuery.data;
+  // 다시 시도는 규칙이 아직 켜져 있을 때만 (꺼지거나 지워진 규칙은 서버가 막음)
+  const isRecheckRuleActive = rules.some(
+    (rule) => rule.ruleId === recheck?.ruleId && rule.active,
+  );
 
   // 재검사가 돌면 고른 프로젝트의 작업을 따라가고, 안 돌면(끄기 · 삭제 · 분석한 기획서 없음) 결과만 알림
   const afterSave = (saved: TeamRuleSaveResponse, message: string) => {
@@ -331,7 +327,7 @@ const TeamRulePage = () => {
           className="flex items-center justify-between gap-3 rounded-lg bg-danger-soft px-4 py-3 text-[13px] leading-normal text-danger"
         >
           기획서 검사에 실패했어요
-          {canManage && (
+          {canManage && isRecheckRuleActive && (
             <Button
               variant="outline"
               size="sm"
