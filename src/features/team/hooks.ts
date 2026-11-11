@@ -155,12 +155,14 @@ export const useLeaveTeam = (teamId: number) => {
 
 // TEAM-11
 export const useCreateInvite = (teamId: number) => {
+  const queryClient = useQueryClient();
   const refresh = useRefreshMembers(teamId);
   return useMutation({
     mutationFn: (body: TeamInviteCreateRequest) =>
       teamApi.createInvite(teamId, body),
     onSuccess: () => refresh(),
-    onError: () => refresh(),
+    onError: () =>
+      queryClient.invalidateQueries({ queryKey: teamKeys.invites(teamId) }),
   });
 };
 
@@ -169,8 +171,12 @@ export const useCreateInvite = (teamId: number) => {
 export const useManageInvite = (teamId: number) => {
   const queryClient = useQueryClient();
   const refresh = useRefreshMembers(teamId);
+  // 이미 받는 중이면 끊지 않고 그 결과를 같이 기다림 (끊으면 다른 줄의 기다림이 먼저 끝남)
   const refreshInvites = () =>
-    queryClient.invalidateQueries({ queryKey: teamKeys.invites(teamId) });
+    queryClient.invalidateQueries(
+      { queryKey: teamKeys.invites(teamId) },
+      { cancelRefetch: false },
+    );
   return useMutation({
     mutationFn: ({
       action,
@@ -184,11 +190,11 @@ export const useManageInvite = (teamId: number) => {
       if (action === 'APPROVE') return teamApi.approveInvite(teamId, inviteId);
       return teamApi.rejectInvite(teamId, inviteId);
     },
-    onSuccess: (_, { action }) => {
+    // 승인은 실패해도(이미 누가 승인) 멤버가 바뀌었을 수 있어서 멤버 · 홈까지
+    onSettled: (_, __, { action }) => {
       if (action === 'APPROVE') refresh();
       return refreshInvites();
     },
-    onError: () => refreshInvites(),
   });
 };
 

@@ -97,6 +97,13 @@ const INVITE_DONE_MESSAGE: Record<InviteAction, string> = {
 // 서버가 주는 초대 상태만 보여 줌 (모르는 상태는 할 수 있는 일을 알 수 없음)
 const INVITE_STATUSES: readonly string[] = ['SENT', 'ACCEPTED', 'EXPIRED'];
 
+// 다시 보내기 메일 실패에는 링크 복사 안내를 빼고 씀 (표에 링크 복사가 없음)
+const RESEND_ERROR_MESSAGES = {
+  ...INVITE_ERROR_MESSAGES,
+  INVITE_503_MAIL_SEND_FAILED:
+    '초대 메일 발송 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',
+};
+
 // 링크 복사는 누른 순간에 시작해야 브라우저가 막지 않음 (Safari). 링크는 요청이 끝나면 채움
 const copyLater = (text: Promise<string>) => {
   if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
@@ -109,6 +116,15 @@ const copyLater = (text: Promise<string>) => {
     ]);
   }
   return text.then((value) => navigator.clipboard.writeText(value));
+};
+
+// 복사가 바로 예외를 던져도(지원하지 않는 브라우저) 초대는 만들어졌으니 실패로만 알림
+const copyLaterSafely = (text: Promise<string>) => {
+  try {
+    return copyLater(text);
+  } catch (error) {
+    return Promise.reject(error);
+  }
 };
 
 // 15a 멤버·역할 · 15b 멤버 초대 · 15d 멤버 메뉴 (대표 관리자) · 15e 보기 전용
@@ -232,7 +248,7 @@ const MemberPage = () => {
     });
     const copied =
       via === 'LINK' &&
-      copyLater(
+      copyLaterSafely(
         request.then((response) => {
           created = response;
           return response.inviteUrl;
@@ -316,7 +332,9 @@ const MemberPage = () => {
               COMMON_500_INTERNAL_ERROR:
                 '멤버 승인에 실패했습니다. 다시 시도해 주세요.',
             }
-          : INVITE_ERROR_MESSAGES,
+          : action === 'RESEND'
+            ? RESEND_ERROR_MESSAGES
+            : INVITE_ERROR_MESSAGES,
       );
     } finally {
       setBusyInviteIds((ids) => ids.filter((id) => id !== invite.inviteId));
