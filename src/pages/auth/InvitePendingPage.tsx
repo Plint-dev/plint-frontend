@@ -14,6 +14,14 @@ const REMIND_ERROR_MESSAGES = {
   INVITE_429_TOO_MANY_REQUESTS: '승인 요청은 1시간에 한 번 보낼 수 있어요.',
 };
 
+// 잠금이 풀릴 때까지 남은 시간 안내 (1분 미만은 '곧')
+const getRemindWaitHint = (remainingMs: number) => {
+  const minutes = Math.ceil(remainingMs / (60 * 1000));
+  return remainingMs < 60 * 1000
+    ? '곧 다시 보낼 수 있어요'
+    : `${minutes}분 뒤 다시 보낼 수 있어요`;
+};
+
 // 01e 초대 수락 · 관리자 승인 대기 (초대 수락 뒤, 또는 로그인 결과가 PENDING_APPROVAL일 때)
 // 초대 토큰이 없으면(다른 기기 등) 승인 요청 다시 보내기만 숨김
 const InvitePendingPage = () => {
@@ -44,6 +52,7 @@ const InvitePendingPage = () => {
         setNow(Date.now());
         showToast({ message: '승인 요청을 다시 보냈어요.' });
       },
+      // TODO: 429 응답에 nextAvailableAt이 오면 그 시각까지 잠금 (plint-backend#92)
       onError: (remindError) =>
         showToast({
           type: 'error',
@@ -69,16 +78,23 @@ const InvitePendingPage = () => {
         ]}
       />
       {inviteToken && (
-        <Button
-          variant="secondary"
-          size="lg"
-          className="w-full"
-          isLoading={remindInvite.isPending}
-          disabled={isRemindLocked}
-          onClick={handleRemind}
-        >
-          승인 요청 다시 보내기
-        </Button>
+        <div className="flex flex-col items-center gap-1.5">
+          <Button
+            variant="secondary"
+            size="lg"
+            className="w-full"
+            isLoading={remindInvite.isPending}
+            disabled={isRemindLocked}
+            onClick={handleRemind}
+          >
+            승인 요청 다시 보내기
+          </Button>
+          {isRemindLocked && (
+            <p className="text-xs leading-normal text-fg-sub">
+              {getRemindWaitHint(nextAvailableAt - now)}
+            </p>
+          )}
+        </div>
       )}
     </AuthCard>
   );
