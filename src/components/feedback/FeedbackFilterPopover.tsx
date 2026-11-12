@@ -6,7 +6,8 @@ import type { ReactNode } from 'react';
 interface FilterOption<T extends string> {
   value: T;
   label: ReactNode;
-  count: number;
+  // 모르면 숫자를 빼고 보여 줌
+  count?: number;
 }
 
 interface FeedbackFilterPopoverProps<T extends string> {
@@ -73,7 +74,9 @@ const FeedbackFilterPopover = <T extends string>({
             className="size-4 shrink-0 cursor-pointer accent-primary"
           />
           <span className="flex-1">{option.label}</span>
-          <span className="text-xs text-fg-sub">{option.count}</span>
+          {option.count !== undefined && (
+            <span className="text-xs text-fg-sub">{option.count}</span>
+          )}
         </label>
       ))}
     </Popover>

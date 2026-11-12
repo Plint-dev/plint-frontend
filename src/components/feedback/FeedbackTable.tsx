@@ -1,19 +1,18 @@
 import {
   FEEDBACK_CATEGORY,
   FEEDBACK_SOURCE_LABEL,
+  FEEDBACK_UNCLASSIFIED,
 } from '@/components/feedback/feedbackLabels';
 import { cn } from '@/lib/cn';
+import { formatMonthDay, toSeoulDate } from '@/lib/date';
 
-import type { FeedbackItem } from '@/mocks/feedback';
+import type { FeedbackItem } from '@/features/feedback/types';
 
 interface FeedbackTableProps {
   items: FeedbackItem[];
   actionLabel: string;
   onAction: (item: FeedbackItem) => void;
 }
-
-const formatDate = (value: string) =>
-  `${value.slice(5, 7)}/${value.slice(8, 10)}`;
 
 // 피드백 목록: 내용 · 분류 · 출처 · 날짜 · 이슈로 올리기
 const FeedbackTable = ({
@@ -43,9 +42,11 @@ const FeedbackTable = ({
     </thead>
     <tbody>
       {items.map((item) => {
-        const category = FEEDBACK_CATEGORY[item.category];
+        const category = item.category
+          ? FEEDBACK_CATEGORY[item.category]
+          : FEEDBACK_UNCLASSIFIED;
         return (
-          <tr key={item.id} className="border-b border-line">
+          <tr key={item.feedbackId} className="border-b border-line">
             <td className="truncate px-4 py-3.5" title={item.content}>
               {item.content}
             </td>
@@ -64,15 +65,22 @@ const FeedbackTable = ({
               </span>
             </td>
             <td className="py-3.5">{FEEDBACK_SOURCE_LABEL[item.source]}</td>
-            <td className="py-3.5">{formatDate(item.receivedAt)}</td>
+            <td className="py-3.5">
+              {formatMonthDay(toSeoulDate(item.writtenAt))}
+            </td>
             <td className="py-3.5 pr-4 text-right">
-              <button
-                type="button"
-                onClick={() => onAction(item)}
-                className="cursor-pointer font-medium text-primary"
-              >
-                {actionLabel}
-              </button>
+              {/* 이미 이슈로 올린 피드백은 그 이슈 번호만 보여 줌 */}
+              {item.issueLabel ? (
+                <span className="text-fg-sub">{item.issueLabel} 올림</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onAction(item)}
+                  className="cursor-pointer font-medium text-primary"
+                >
+                  {actionLabel}
+                </button>
+              )}
             </td>
           </tr>
         );

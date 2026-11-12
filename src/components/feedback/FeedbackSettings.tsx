@@ -6,6 +6,8 @@ interface FeedbackSettingsProps {
   formUrl: string;
   isFormOpen: boolean;
   isAutoCollect: boolean;
+  // 저장하는 동안 같은 스위치를 다시 누르지 않게
+  isSaving?: boolean;
   onFormOpenChange: (value: boolean) => void;
   onAutoCollectChange: (value: boolean) => void;
 }
@@ -15,6 +17,7 @@ const FeedbackSettings = ({
   formUrl,
   isFormOpen,
   isAutoCollect,
+  isSaving = false,
   onFormOpenChange,
   onAutoCollectChange,
 }: FeedbackSettingsProps) => {
@@ -55,6 +58,7 @@ const FeedbackSettings = ({
         <Switch
           label="공개 폼으로 피드백 받기"
           checked={isFormOpen}
+          disabled={isSaving}
           onChange={onFormOpenChange}
         />
       </div>
@@ -68,6 +72,7 @@ const FeedbackSettings = ({
         <Switch
           label="앱스토어 · 플레이스토어 리뷰 자동 수집"
           checked={isAutoCollect}
+          disabled={isSaving}
           onChange={onAutoCollectChange}
         />
       </div>
