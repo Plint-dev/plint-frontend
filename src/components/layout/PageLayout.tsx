@@ -59,6 +59,7 @@ const PageLayout = () => {
         jobs={team.jobs}
         menus={team.menus}
         isOwner={team.isOwner}
+        isAdmin={team.isAdmin}
         badges={{
           issue: { label: '3', tone: 'conflict' },
           task: { label: '갱신', tone: 'warning' },

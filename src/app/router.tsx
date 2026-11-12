@@ -155,11 +155,16 @@ const router = createBrowserRouter([
             children: [{ path: '/members', element: <MemberPage /> }],
           },
 
-          // 15 팀 설정 · 17 팀원 모집 (대표 관리자만)
+          // 15 팀 설정 (관리자. 팀 정보 탭은 화면 안에서 대표 관리자만)
+          {
+            element: <RequireMenu isAdminOnly />,
+            children: [{ path: '/settings', element: <TeamSettingPage /> }],
+          },
+
+          // 17 팀원 모집 (대표 관리자만)
           {
             element: <RequireMenu isOwnerOnly />,
             children: [
-              { path: '/settings', element: <TeamSettingPage /> },
               { path: '/recruit', element: <RecruitPage /> },
               { path: '/recruit/new', element: <RecruitPostPage /> },
               {
