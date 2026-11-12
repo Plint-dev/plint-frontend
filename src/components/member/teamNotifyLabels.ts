@@ -29,7 +29,6 @@ export const NOTIFY_TYPE_LABEL: Record<string, string> = {
   TASK_UNBLOCKED: '막힌 태스크 풀림',
   FEEDBACK_SURGE: '피드백 급증',
   AUTO_COLLECT_FAILED: '자동 수집 실패',
-  MEMBER_PENDING: '멤버 승인 대기',
   INVITE_EXPIRED: '초대 만료',
   ADMIN_CHANGED: '관리자 권한 받음 · 해제됨',
   OWNER_TRANSFERRED: '대표 위임받음',
