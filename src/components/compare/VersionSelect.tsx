@@ -3,7 +3,7 @@ import Dropdown from '@/components/ui/Dropdown';
 import DropdownItem from '@/components/ui/DropdownItem';
 import { cn } from '@/lib/cn';
 
-import type { CompareVersion } from '@/mocks/compare';
+import type { CompareVersion } from '@/components/compare/types';
 
 interface VersionSelectProps {
   label: string;

@@ -8,6 +8,7 @@ import { useTeamStore } from '@/store/teamStore';
 
 import type { ExtractResult } from '@/components/document/ExtractReview';
 import type {
+  CompareParams,
   MatchChoice,
   ReviewParams,
   VersionDetail,
@@ -25,6 +26,8 @@ export const documentKeys = {
   review: (versionId: number, params: ReviewParams) =>
     [...documentKeys.all, 'review', versionId, params] as const,
   aiJob: (jobId: number) => [...documentKeys.all, 'aiJob', jobId] as const,
+  compare: (projectId: number, params: CompareParams) =>
+    [...documentKeys.all, 'compare', projectId, params] as const,
   matches: (versionId: number) =>
     [...documentKeys.all, 'matches', versionId] as const,
   // 모든 버전의 원문 검토 · 버전 상세 (팀 규칙 재검사처럼 충돌 표시가 바뀔 때)
@@ -38,6 +41,21 @@ export const useVersions = (projectId: number | undefined) =>
     queryKey: documentKeys.versions(projectId ?? 0),
     queryFn: () => documentApi.getVersions(projectId ?? 0),
     enabled: projectId !== undefined,
+  });
+
+// DOC-14. 앞 · 뒤 버전을 다 골랐을 때만 부름
+export const useVersionCompare = (
+  projectId: number | undefined,
+  params: CompareParams | null,
+) =>
+  useQuery({
+    queryKey: documentKeys.compare(
+      projectId ?? 0,
+      params ?? { from: 0, to: 0 },
+    ),
+    queryFn: () =>
+      documentApi.compare(projectId ?? 0, params ?? { from: 0, to: 0 }),
+    enabled: projectId !== undefined && params !== null,
   });
 
 // DOC-10. 분석이 끝난(READY) 버전만 부름. 같은 버전에서 필터를 바꾸는 동안만 이전 결과를 보여 줌
