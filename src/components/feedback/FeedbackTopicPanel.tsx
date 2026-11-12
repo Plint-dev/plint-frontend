@@ -1,6 +1,6 @@
 import { cn } from '@/lib/cn';
 
-import type { FeedbackTopic } from '@/mocks/feedback';
+import type { FeedbackTopic } from '@/features/feedback/types';
 
 interface FeedbackTopicPanelProps {
   topics: FeedbackTopic[];
@@ -30,13 +30,16 @@ const FeedbackTopicPanel = ({
       {[...topics]
         .sort((a, b) => b.count - a.count)
         .map((topic, index) => {
-          const isSelected = topic.id === selectedId;
+          const isSelected = topic.topicId === selectedId;
           return (
-            <li key={topic.id} className="border-b border-line last:border-b-0">
+            <li
+              key={topic.topicId}
+              className="border-b border-line last:border-b-0"
+            >
               <button
                 type="button"
                 aria-pressed={isSelected}
-                onClick={() => onSelect(isSelected ? null : topic.id)}
+                onClick={() => onSelect(isSelected ? null : topic.topicId)}
                 className={cn(
                   'flex h-[50px] w-full cursor-pointer items-center gap-3.5 text-left text-sm leading-normal',
                   isSelected && 'font-semibold',
@@ -44,7 +47,7 @@ const FeedbackTopicPanel = ({
               >
                 <span className="w-3 text-[13px] text-fg-sub">{index + 1}</span>
                 <span className="min-w-0 flex-1 truncate">{topic.name}</span>
-                {topic.isSurging && (
+                {topic.surge && (
                   <span className="flex items-center gap-1 text-xs font-medium text-conflict">
                     <span
                       aria-hidden="true"

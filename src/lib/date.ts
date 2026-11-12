@@ -1,9 +1,15 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // 서버 날짜(LocalDate, YYYY-MM-DD)는 서울 기준
-const todayInSeoul = () =>
+export const todayInSeoul = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(
     new Date(),
+  );
+
+// 시각(오프셋 포함)을 서울 기준 날짜(YYYY-MM-DD)로
+export const toSeoulDate = (dateTime: string) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(
+    new Date(dateTime),
   );
 
 // 시각(오프셋 포함, 예: 초대 만료)까지 남은 날. 조금이라도 남으면 1 이상, 지났거나 읽을 수 없으면 null

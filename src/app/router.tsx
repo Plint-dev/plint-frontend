@@ -15,6 +15,7 @@ import DocumentReviewPage from '@/pages/document/DocumentReviewPage';
 import DocumentUploadPage from '@/pages/document/DocumentUploadPage';
 import FeedbackPage from '@/pages/feedback/FeedbackPage';
 import FeedbackUploadPage from '@/pages/feedback/FeedbackUploadPage';
+import PublicFeedbackFormPage from '@/pages/feedback/PublicFeedbackFormPage';
 import FindTeamLayout from '@/components/find-team/FindTeamLayout';
 import ApplyPage from '@/pages/find-team/ApplyPage';
 import FindTeamPage from '@/pages/find-team/FindTeamPage';
@@ -49,6 +50,8 @@ const router = createBrowserRouter([
   { path: '/signup', element: <SignupPage /> },
   { path: '/signup/verify', element: <EmailVerifyPage /> },
   { path: '/invite/:inviteCode', element: <InviteAcceptPage /> },
+  // 공개 피드백 폼 (로그인 없이, 서버가 만든 링크 /f/{slug})
+  { path: '/f/:slug', element: <PublicFeedbackFormPage /> },
   { path: '/invite-waiting', element: <InviteWaitingPage /> },
   { path: '/auth/callback', element: <AuthCallbackPage /> },
 
