@@ -6,6 +6,12 @@ export const todayInSeoul = () =>
     new Date(),
   );
 
+// 시각(오프셋 포함)을 서울 기준 날짜(YYYY-MM-DD)로
+export const toSeoulDate = (dateTime: string) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(
+    new Date(dateTime),
+  );
+
 // 시각(오프셋 포함, 예: 초대 만료)까지 남은 날. 조금이라도 남으면 1 이상, 지났거나 읽을 수 없으면 null
 export const daysLeftUntil = (dateTime: string) => {
   const left = Date.parse(dateTime) - Date.now();
