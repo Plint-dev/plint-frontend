@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import ExtractReview from '@/components/document/ExtractReview';
 import UploadForm from '@/components/document/UploadForm';
 import Button from '@/components/ui/Button';
@@ -6,7 +6,6 @@ import useToast from '@/components/ui/useToast';
 import { toExtractChecks } from '@/features/document/extraction';
 import { useVersion } from '@/features/document/hooks';
 import { getErrorMessage, toApiError } from '@/lib/apiError';
-import { MOCK_ANALYZE_DELAY_MS, MOCK_EXTRACT_CHECKS } from '@/mocks/document';
 
 import type {
   ExtractResult,
@@ -38,9 +37,9 @@ export interface UploadResult {
   next: ProjectCreateNext;
 }
 
-// 서버 연동. 새 버전 올리기는 #49 전까지 없음 (목업으로 동작)
+// 서버 연동
 export interface UploadServer {
-  // 올리기 (DOC-01). 추출 확인에서 다시 올리면 그 버전에 다시 올리기 (DOC-06)
+  // 올리기 (DOC-01 · 새 버전은 DOC-02). 추출 확인에서 다시 올리면 그 버전에 다시 올리기 (DOC-06)
   upload: (
     input: UploadInput,
     versionId: number | null,
@@ -66,7 +65,7 @@ const findTextChecks = (text: string): TextCheck[] =>
 interface UploadFlowProps {
   // 06a 새 버전 올리기면 버전 · 취소
   newVersion?: { fromLabel: string; toLabel: string; onCancel: () => void };
-  server?: UploadServer;
+  server: UploadServer;
   // AI 분석 요청을 마치면 원문 검토로 이동
   onAnalyzed: () => void;
 }
@@ -85,20 +84,13 @@ const UploadFlow = ({ newVersion, server, onAnalyzed }: UploadFlowProps) => {
   // 서버에 올린 버전. 추출 확인에서 다시 올리면 같은 버전에 올림
   const [versionId, setVersionId] = useState<number | null>(null);
   const versionQuery = useVersion(
-    server && step === 'review' && mode === 'pdf' ? versionId : null,
+    step === 'review' && mode === 'pdf' ? versionId : null,
   );
 
   const textChecks = useMemo(
     () => (mode === 'text' ? findTextChecks(text) : []),
     [mode, text],
   );
-
-  // 새 버전(목업): 일정 시간 뒤 분석 요청을 마친 것으로 봄
-  useEffect(() => {
-    if (server || !isAnalyzing) return;
-    const timer = window.setTimeout(onAnalyzed, MOCK_ANALYZE_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [server, isAnalyzing, onAnalyzed]);
 
   const showError = (error: unknown) => {
     if (isForbidden(error)) return;
@@ -123,16 +115,9 @@ const UploadFlow = ({ newVersion, server, onAnalyzed }: UploadFlowProps) => {
   };
 
   const handleAnalyze = (extractResult: ExtractResult) => {
-    if (server && versionId !== null) {
-      // 붙여넣은 글의 확인 항목은 화면에서만 찾은 것이라 서버에 보내지 않음
-      void analyze(
-        server,
-        versionId,
-        mode === 'pdf' ? extractResult : undefined,
-      );
-      return;
-    }
-    setIsAnalyzing(true);
+    if (versionId === null) return;
+    // 붙여넣은 글의 확인 항목은 화면에서만 찾은 것이라 서버에 보내지 않음
+    void analyze(server, versionId, mode === 'pdf' ? extractResult : undefined);
   };
 
   const upload = async (target: UploadServer) => {
@@ -162,23 +147,7 @@ const UploadFlow = ({ newVersion, server, onAnalyzed }: UploadFlowProps) => {
     }
   };
 
-  const goNext = (next: ProjectCreateNext) => {
-    if (next === 'ANALYZE') setIsAnalyzing(true);
-    else setStep('review');
-  };
-
-  const handleSubmit = () => {
-    if (server) {
-      void upload(server);
-      return;
-    }
-    // 새 버전: 붙여넣은 글에 표로 보이는 곳이 없으면 확인 없이 바로 분석
-    goNext(
-      mode === 'text' && textChecks.length === 0
-        ? 'ANALYZE'
-        : 'EXTRACTION_CHECK',
-    );
-  };
+  const handleSubmit = () => void upload(server);
 
   // 서버에 올린 뒤면 다음 올리기는 같은 버전에 다시 올리기 (DOC-06)
   const handleReupload = () => {
@@ -193,7 +162,7 @@ const UploadFlow = ({ newVersion, server, onAnalyzed }: UploadFlowProps) => {
 
   const handlePickFileHandled = useCallback(() => setShouldPickFile(false), []);
 
-  if (step === 'review' && mode === 'pdf' && server) {
+  if (step === 'review' && mode === 'pdf') {
     if (versionQuery.isPending) {
       return (
         <p role="status" className="py-20 text-center text-sm text-fg-sub">
@@ -221,11 +190,7 @@ const UploadFlow = ({ newVersion, server, onAnalyzed }: UploadFlowProps) => {
         mode="pdf"
         fileName={file?.name ?? ''}
         originalFileUrl={versionQuery.data?.originalFileUrl ?? null}
-        checks={
-          versionQuery.data
-            ? toExtractChecks(versionQuery.data)
-            : MOCK_EXTRACT_CHECKS
-        }
+        checks={versionQuery.data ? toExtractChecks(versionQuery.data) : []}
         isAnalyzing={isAnalyzing}
         onReupload={handleReupload}
         onAnalyze={handleAnalyze}

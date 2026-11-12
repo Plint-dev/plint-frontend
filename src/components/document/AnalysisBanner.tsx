@@ -35,6 +35,10 @@ const AnalysisBanner = ({ projectId, canRetry }: AnalysisBannerProps) => {
     void queryClient.invalidateQueries({
       queryKey: documentKeys.version(job.versionId),
     });
+    // 새 버전은 분석 뒤 확인할 항목이 있으면 고를 수 없는 버전이 됨
+    void queryClient.invalidateQueries({
+      queryKey: documentKeys.versions(projectId),
+    });
     void queryClient.invalidateQueries({ queryKey: teamKeys.home(projectId) });
     showToast({ message: 'AI 분석이 끝났어요.' });
   }, [job, status, projectId, clearJob, queryClient, showToast]);
