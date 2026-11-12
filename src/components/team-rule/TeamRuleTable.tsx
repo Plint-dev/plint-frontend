@@ -1,15 +1,15 @@
-import { Link } from 'react-router';
-
 import { TEAM_RULE_CATEGORY_LABEL } from '@/components/team-rule/teamRuleLabels';
 import Switch from '@/components/ui/Switch';
 import { cn } from '@/lib/cn';
 
-import type { TeamRule } from '@/mocks/teamRule';
+import type { TeamRule } from '@/features/team-rule/types';
 
 interface TeamRuleTableProps {
   rules: TeamRule[];
   canManage: boolean;
   isEditing: boolean;
+  // 켜고 끄는 중인 규칙들 (스위치를 막음)
+  busyRuleIds: number[];
   onToggle: (rule: TeamRule) => void;
   onEdit: (rule: TeamRule) => void;
   onDelete: (rule: TeamRule) => void;
@@ -58,6 +58,7 @@ const TeamRuleTable = ({
   rules,
   canManage,
   isEditing,
+  busyRuleIds,
   onToggle,
   onEdit,
   onDelete,
@@ -87,15 +88,15 @@ const TeamRuleTable = ({
     <tbody>
       {rules.map((rule) => (
         <tr
-          key={rule.id}
+          key={rule.ruleId}
           className={cn(
             'border-b border-line',
-            !rule.isEnabled && 'text-fg-faint',
+            !rule.active && 'text-fg-faint',
           )}
         >
           <td className="px-4 py-3.5">
-            <span className="block truncate" title={rule.text}>
-              {rule.text}
+            <span className="block truncate" title={rule.content}>
+              {rule.content}
             </span>
           </td>
           <td className="py-3.5 text-center">
@@ -103,13 +104,10 @@ const TeamRuleTable = ({
           </td>
           <td className="py-3.5 text-center">
             {rule.violationCount > 0 ? (
-              // TODO: 위반 이슈 API 연결 후 그 규칙의 이슈만 거른 목록으로
-              <Link
-                to="/issues"
-                className="font-semibold text-danger hover:underline"
-              >
-                {rule.violationCount}건 ›
-              </Link>
+              // 위반 이슈는 팀의 모든 프로젝트에 걸쳐 있어서, 헤더의 프로젝트 기준인 이슈 화면으로 연결하지 않음
+              <span className="font-semibold text-danger">
+                {rule.violationCount}건
+              </span>
             ) : (
               <>
                 <span aria-hidden="true">–</span>
@@ -121,13 +119,14 @@ const TeamRuleTable = ({
             <span className="flex justify-center">
               {canManage ? (
                 <Switch
-                  label={`${rule.text} 사용`}
-                  checked={rule.isEnabled}
+                  label={`${rule.content} 사용`}
+                  checked={rule.active}
+                  disabled={busyRuleIds.includes(rule.ruleId)}
                   onChange={() => onToggle(rule)}
                 />
               ) : (
-                <span className={rule.isEnabled ? 'text-fg' : undefined}>
-                  {rule.isEnabled ? '사용 중' : '꺼짐'}
+                <span className={rule.active ? 'text-fg' : undefined}>
+                  {rule.active ? '사용 중' : '꺼짐'}
                 </span>
               )}
             </span>
@@ -137,7 +136,7 @@ const TeamRuleTable = ({
               <span className="flex justify-center gap-1">
                 <button
                   type="button"
-                  aria-label={`${rule.text} 수정`}
+                  aria-label={`${rule.content} 수정`}
                   onClick={() => onEdit(rule)}
                   className={ICON_BUTTON_CLASS}
                 >
@@ -145,7 +144,7 @@ const TeamRuleTable = ({
                 </button>
                 <button
                   type="button"
-                  aria-label={`${rule.text} 삭제`}
+                  aria-label={`${rule.content} 삭제`}
                   onClick={() => onDelete(rule)}
                   className={ICON_BUTTON_CLASS}
                 >
