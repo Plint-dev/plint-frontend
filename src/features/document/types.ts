@@ -273,3 +273,48 @@ export interface MatchCompleteResponse {
   // 바뀐 요구사항으로 생긴 태스크 갱신안 (태스크 기능 전이라 지금은 늘 null)
   taskUpdateBatchId: number | null;
 }
+
+// DOC-14 버전 비교. kind와 관계없이 단계별 counts는 전체, all=true면 rows를 자르지 않음
+export type CompareChangeType = 'MODIFIED' | 'ADDED' | 'DELETED';
+
+export interface CompareParams {
+  from: number;
+  to: number;
+}
+
+export interface CompareRow {
+  type: CompareChangeType;
+  requirementId: number;
+  label: string;
+  section: string | null;
+  oldText: string | null;
+  newText: string | null;
+  // 결정으로 바뀌었으면 그 이슈 번호 (예: I-04)
+  decisionLabel: string | null;
+}
+
+export interface CompareStep {
+  versionId: number;
+  version: string;
+  date: string;
+  reason: DocumentSource;
+  counts: { modified: number; added: number; deleted: number };
+  rows: CompareRow[];
+  more: number;
+}
+
+export interface CompareNewIssue {
+  issueId: number;
+  label: string;
+  title: string;
+  detectType: DetectType | null;
+  severity: IssueSeverity;
+  version: string;
+}
+
+export interface CompareResponse {
+  from: { versionId: number; version: string };
+  to: { versionId: number; version: string };
+  steps: CompareStep[];
+  newIssues: CompareNewIssue[];
+}

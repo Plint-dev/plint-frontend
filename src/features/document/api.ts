@@ -3,6 +3,8 @@ import { http } from '@/lib/axios';
 import type {
   AiJob,
   AnalyzeResponse,
+  CompareParams,
+  CompareResponse,
   MatchChoice,
   MatchChoiceResponse,
   MatchCompleteResponse,
@@ -75,6 +77,11 @@ export const documentApi = {
   chooseMatch: (matchId: number, finalChoice: MatchChoice) =>
     http.patch<MatchChoiceResponse>(`/version-matches/${matchId}`, {
       finalChoice,
+    }),
+  // DOC-14 버전 비교. 화면에서 종류를 거르고 '더 보기'로 펼치므로 모든 줄을 한 번에 받음
+  compare: (projectId: number, { from, to }: CompareParams) =>
+    http.get<CompareResponse>(`/projects/${projectId}/compare`, {
+      params: { from, to, all: true },
     }),
   // DOC-13 새 버전 확인 완료. 요구사항 번호를 확정하고 재검사 시작
   completeMatches: (versionId: number) =>
