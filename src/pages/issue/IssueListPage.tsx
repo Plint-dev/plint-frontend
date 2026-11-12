@@ -20,7 +20,6 @@ import type {
   IssueSource,
 } from '@/features/issue/types';
 
-// TODO: 관리자 '의견 요청 중' 탭은 ISS-01에 없어 뺌 (백엔드 이슈 요청)
 type IssueTab = Exclude<IssueListTab, 'MINE'>;
 
 const PAGE_SIZE = 10;
@@ -32,6 +31,7 @@ const SOURCES: Array<IssueSource | 'ALL'> = ['ALL', 'AI', 'FEEDBACK', 'MANUAL'];
 const TAB_LABEL: Record<IssueTab, string> = {
   REQUESTED_TO_ME: '받은 요청',
   PENDING: '결정 대기',
+  REQUESTING: '의견 요청 중',
   ALL: '전체',
 };
 
@@ -79,7 +79,7 @@ const IssueListPage = () => {
   }
 
   const tabs: IssueTab[] = team.isAdmin
-    ? ['PENDING', 'ALL']
+    ? ['PENDING', 'REQUESTING', 'ALL']
     : ['REQUESTED_TO_ME', 'PENDING', 'ALL'];
 
   // 새 이슈는 결정 대기에 보이도록 첫 페이지 · 조건 없이
@@ -103,7 +103,9 @@ const IssueListPage = () => {
     ? `'${searchQuery}'에 맞는 이슈가 없어요`
     : tab === 'REQUESTED_TO_ME'
       ? '나에게 도착한 의견 요청이 없어요'
-      : '이슈가 없어요';
+      : tab === 'REQUESTING'
+        ? '의견을 요청한 이슈가 없어요'
+        : '이슈가 없어요';
 
   return (
     <div className="flex flex-col gap-6">

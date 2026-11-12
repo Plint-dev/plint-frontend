@@ -30,7 +30,9 @@ export type IssueStatus =
 export type IssueSource = 'AI' | 'FEEDBACK' | 'MANUAL';
 // 서버 탐지 유형 (화면에서는 toConflictType으로 바꿔 보여 줌)
 export type IssueDetectType = string;
-export type IssueListTab = 'PENDING' | 'MINE' | 'REQUESTED_TO_ME' | 'ALL';
+// REQUESTING: 의견 요청 중 (관리자 탭)
+export type IssueListTab =
+  'PENDING' | 'REQUESTING' | 'MINE' | 'REQUESTED_TO_ME' | 'ALL';
 
 export interface IssuePerson {
   userId: number;
