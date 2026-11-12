@@ -11,11 +11,14 @@ export interface TeamCreateRequest {
   // 비우면 PLANNER
   jobs?: Job[];
   next?: TeamCreateNext;
+  // 팀 도메인 (예: company.com). 비우면 없음, 공용 메일 도메인은 안 됨
+  emailDomain?: string;
 }
 
 export interface TeamCreateResponse {
   teamId: number;
   name: string;
+  emailDomain: string | null;
   memberId: number;
   role: string;
   next: TeamCreateNext;
@@ -26,23 +29,28 @@ export interface TeamInfo {
   teamId: number;
   name: string;
   logoUrl: string | null;
-  // 승인된(ACTIVE) 멤버 수
+  // 팀 도메인, 없으면 null. 있으면 그 도메인 메일만 초대 · 합류
+  emailDomain: string | null;
+  // 합류한(ACTIVE) 멤버 수
   memberCount: number;
 }
 
 // 서버 팀 이름 길이 제한 (TeamService.MAX_NAME_LENGTH)
 export const TEAM_NAME_MAX_LENGTH = 50;
 
-// TEAM-10 팀 이름 · 로고 변경. 보낸 칸만 바뀜 (로고 파일 업로드는 서버 파일 저장소 준비 후)
+// TEAM-10 팀 이름 · 로고 · 도메인 변경. 보낸 칸만 바뀜 (로고 파일 업로드는 서버 파일 저장소 준비 후)
 export interface TeamUpdateRequest {
   name?: string;
   removeLogo?: boolean;
+  // 빈 값이면 도메인을 비움 (서버가 메일 없이 만든 링크 초대를 취소)
+  emailDomain?: string;
 }
 
 export interface TeamUpdateResponse {
   teamId: number;
   name: string;
   logoUrl: string | null;
+  emailDomain: string | null;
 }
 
 export interface ProjectSummary {
@@ -148,9 +156,8 @@ export interface MemberRemoveResponse {
   unassignedTasks: number;
 }
 
-// SENT 초대 보냄 · EXPIRED 만료 · ACCEPTED 수락함 (수락하면 바로 멤버라 초대 중 표에는 안 보임)
-// TODO: 승인 대기 흐름 제거. 백엔드가 ACCEPTED 초대를 목록에서 빼면 지움
-export type TeamInviteStatus = 'SENT' | 'ACCEPTED' | 'EXPIRED';
+// SENT 초대 보냄 · EXPIRED 만료 (수락하면 바로 멤버라 초대 중 목록에 안 나옴)
+export type TeamInviteStatus = 'SENT' | 'EXPIRED';
 
 // TEAM-12 초대 중 한 줄
 export interface TeamInvite {
@@ -164,7 +171,8 @@ export interface TeamInvite {
   daysLeft: number | null;
 }
 
-// TEAM-11 멤버 초대. email을 비우면 링크를 연 첫 한 사람이 수락할 수 있는 링크만 만듦
+// TEAM-11 멤버 초대. 팀 도메인이 없으면 email 필수, 있으면 그 도메인 메일만
+// email을 비우면(도메인 있는 팀만) 그 도메인 메일로 링크를 연 첫 한 사람이 수락할 수 있는 링크만 만듦
 export interface TeamInviteCreateRequest {
   email?: string;
   jobs: Job[];

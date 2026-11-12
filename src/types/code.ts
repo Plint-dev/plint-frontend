@@ -35,7 +35,6 @@ export const FIELD_LABEL: Record<Field, string> = {
 export const NEXT_STEP = {
   VERIFY_EMAIL: 'VERIFY_EMAIL',
   HOME: 'HOME',
-  PENDING_APPROVAL: 'PENDING_APPROVAL',
   WAITING_INVITE: 'WAITING_INVITE',
   ONBOARDING: 'ONBOARDING',
 } as const;

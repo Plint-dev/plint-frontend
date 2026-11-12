@@ -23,11 +23,15 @@ export const teamApi = {
     http.post<TeamCreateResponse>('/teams', body),
   // TEAM-02 팀 정보 조회
   getTeam: (teamId: number) => http.get<TeamInfo>(`/teams/${teamId}`),
-  // TEAM-10 팀 이름 · 로고 변경 (form-data)
-  updateTeam: (teamId: number, { name, removeLogo }: TeamUpdateRequest) => {
+  // TEAM-10 팀 이름 · 로고 · 도메인 변경 (form-data)
+  updateTeam: (
+    teamId: number,
+    { name, removeLogo, emailDomain }: TeamUpdateRequest,
+  ) => {
     const form = new FormData();
     if (name !== undefined) form.append('name', name);
     if (removeLogo) form.append('removeLogo', 'true');
+    if (emailDomain !== undefined) form.append('emailDomain', emailDomain);
     return http.patch<TeamUpdateResponse>(`/teams/${teamId}`, form);
   },
   // TEAM-03 멤버 목록 조회
