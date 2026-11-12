@@ -7,7 +7,6 @@ import Button from '@/components/ui/Button';
 import useToast from '@/components/ui/useToast';
 import { useAcceptInvite, useInvite } from '@/features/auth/hooks';
 import { inviteTokenStorage } from '@/features/auth/session';
-import { MOCK_TEAM_EMAIL_DOMAIN } from '@/mocks/teamDomain';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
 import { useAuthStore } from '@/store/authStore';
 import { JOB_LABEL } from '@/types/code';
@@ -19,7 +18,7 @@ const INVITE_ERROR_MESSAGES = {
 };
 
 // 01e 초대 수락 · 합류 불가: 팀 도메인이 있으면 내 메일 도메인, 없으면 초대 메일과 비교해서 서버가 막음
-// TODO: 팀 도메인 API 연결 후 서버 코드 확정 (INVITE_403_DOMAIN_MISMATCH는 백엔드 준비 전 가정)
+// 메일을 정한 초대는 도메인이 있어도 그 메일 계정만
 const getJoinBlocked = (
   error: unknown,
   invitedEmail: string | null,
@@ -53,8 +52,6 @@ const InviteAcceptPage = () => {
   const isLoggedIn = useAuthStore((state) => Boolean(state.accessToken));
   const { data: invite, error, isPending } = useInvite(inviteCode);
   const acceptInvite = useAcceptInvite();
-  // TODO: 팀 도메인 API 연결 (초대 정보 조회 값으로)
-  const teamDomain = MOCK_TEAM_EMAIL_DOMAIN;
 
   // 초대 토큰을 먼저 남겨 두고(로그인 · 가입 뒤 돌아와 수락), 잘못된 · 만료된 초대일 때만 지움
   // 네트워크 · 서버 오류는 링크 문제가 아니라서 토큰을 남김
@@ -106,7 +103,6 @@ const InviteAcceptPage = () => {
     navigate(path, { replace: true });
   };
 
-  // TODO: 백엔드가 아직 승인 대기(PENDING_APPROVAL)를 돌려줄 수 있음. 도메인 확인 합류로 바뀌면 항상 ACTIVE
   const handleAccept = () => {
     acceptInvite.mutate(inviteCode, {
       onSuccess: () => leaveInvite('/welcome'),
@@ -127,6 +123,7 @@ const InviteAcceptPage = () => {
     });
   };
 
+  const teamDomain = invite.teamEmailDomain;
   const blocked = getJoinBlocked(acceptInvite.error, invite.email, teamDomain);
   if (blocked) {
     return (
@@ -154,11 +151,11 @@ const InviteAcceptPage = () => {
             label: '이 팀 직무',
             value: invite.jobs.map((job) => JOB_LABEL[job]).join(' · '),
           },
-          ...(teamDomain || invite.email
+          ...(invite.email || teamDomain
             ? [
                 {
                   label: '합류 조건',
-                  value: teamDomain ? `@${teamDomain} 메일` : invite.email,
+                  value: invite.email ?? `@${teamDomain} 메일`,
                 },
               ]
             : []),

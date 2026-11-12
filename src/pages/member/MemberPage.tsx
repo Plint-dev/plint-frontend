@@ -15,7 +15,6 @@ import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { meQuery } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
-import { MOCK_TEAM_EMAIL_DOMAIN } from '@/mocks/teamDomain';
 import { issueKeys } from '@/features/issue/hooks';
 import {
   teamKeys,
@@ -23,6 +22,7 @@ import {
   useLeaveTeam,
   useManageInvite,
   useManageMember,
+  useTeam,
   useTeamInvites,
   useTeamMembers,
   useUpdateMember,
@@ -80,6 +80,7 @@ const MEMBER_ERROR_MESSAGES = {
 const INVITE_EMAIL_ERROR_BY_CODE: Partial<Record<string, string>> = {
   TEAM_409_ALREADY_MEMBER: INVITE_EMAIL_ERROR.ALREADY_MEMBER,
   INVITE_409_PENDING: INVITE_EMAIL_ERROR.PENDING,
+  INVITE_400_EMAIL_REQUIRED: INVITE_EMAIL_ERROR.REQUIRED,
 };
 
 const INVITE_ERROR_MESSAGES = {
@@ -144,8 +145,8 @@ const MemberPage = () => {
     showToast({ type: 'error', message: getErrorMessage(error, messages) });
   };
   const canManage = canManageMembers({ isOwner: team.isOwner });
-  // TODO: 팀 도메인 API 연결 (팀 정보 조회 값으로)
-  const teamDomain = MOCK_TEAM_EMAIL_DOMAIN;
+  // 못 받았으면 도메인 없음(메일 지정 초대만)으로 봄. 서버도 같은 규칙으로 막음
+  const teamDomain = useTeam(team.teamId).data?.emailDomain ?? null;
 
   const membersQuery = useTeamMembers(team.teamId);
   const invitesQuery = useTeamInvites(team.teamId, canManage);
@@ -264,6 +265,10 @@ const MemberPage = () => {
     try {
       await request;
     } catch (error) {
+      // 화면이 알던 팀 도메인이 바뀐 것이라 서버 문구로 (바뀐 도메인은 훅이 다시 받아 안내 문구에 나옴)
+      if (isApiError(error, 'INVITE_400_EMAIL_DOMAIN_MISMATCH')) {
+        return getErrorMessage(error);
+      }
       const emailError =
         isApiError(error) && INVITE_EMAIL_ERROR_BY_CODE[error.code];
       if (emailError) return emailError;
