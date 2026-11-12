@@ -21,17 +21,25 @@ import StatusDot from '@/components/ui/StatusDot';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
-import { useReview, useVersion, useVersions } from '@/features/document/hooks';
-import { toIssueListItems, toReviewBlocks } from '@/features/document/review';
+import {
+  useChooseMatch,
+  useCompleteMatches,
+  useReview,
+  useVersion,
+  useVersionMatches,
+  useVersions,
+} from '@/features/document/hooks';
+import {
+  findTextRange,
+  toIssueListItems,
+  toReviewBlocks,
+} from '@/features/document/review';
 import { useCurrentProject } from '@/features/team/hooks';
 import { useCreateIssue } from '@/features/issue/hooks';
 import { getErrorMessage } from '@/lib/apiError';
 import { canAddRequirement, canUploadDocument } from '@/lib/permission';
 import {
-  MOCK_NEW_VERSION,
-  MOCK_NEW_VERSION_CHECKS,
   MOCK_NEXT_REQUIREMENT_LABEL,
-  MOCK_REVIEW_DOCUMENT,
   REVIEW_FIELD_LABEL,
 } from '@/mocks/review';
 import { useTeamStore } from '@/store/teamStore';
@@ -42,12 +50,12 @@ import type { RequirementDraft } from '@/components/review/RequirementForm';
 import type { SentenceOverride } from '@/components/review/ReviewDocument';
 import type {
   ConflictType,
-  NewVersionMatch,
   ReviewBlock,
   ReviewField,
   ReviewSentence,
   ReviewVersion,
 } from '@/mocks/review';
+import type { MatchChoice } from '@/features/document/types';
 import type { IssueType } from '@/features/issue/types';
 import type { Job } from '@/types/code';
 
@@ -74,10 +82,9 @@ const JOB_FIELD: Record<Job, ReviewField> = {
   [JOB.QA]: 'TECH',
 };
 
-// 06a 새 버전 올리기에서 넘어온 경우 · 요구사항(08) · 버전 비교(05)에서 R-번호로 넘어온 경우
+// 요구사항(08) · 버전 비교(05)에서 R-번호로 넘어온 경우
 // versionId: 버전 ID 또는 버전 이름(v1.1)
 interface ReviewLocationState {
-  isNewVersion?: boolean;
   requirement?: string;
   versionId?: string;
 }
@@ -86,30 +93,6 @@ const findSentenceId = (blocks: ReviewBlock[], label: string) =>
   blocks
     .flatMap((block) => (block.type === 'paragraph' ? block.sentences : []))
     .find((sentence) => sentence.requirementLabel === label)?.id ?? null;
-
-// 새 버전 원문: 확인할 문장은 새 문장으로, 확인을 마친 문장은 고른 결과대로 바꿈
-const toNewVersionBlocks = (
-  matches: Record<string, NewVersionMatch>,
-): ReviewBlock[] =>
-  MOCK_REVIEW_DOCUMENT.map((block) => {
-    if (block.type !== 'paragraph') return block;
-    return {
-      ...block,
-      sentences: block.sentences.map((sentence) => {
-        const check = MOCK_NEW_VERSION_CHECKS.find(
-          (item) => item.sentenceId === sentence.id,
-        );
-        if (!check) return sentence;
-        const match = matches[sentence.id];
-        return {
-          ...sentence,
-          text: check.after,
-          isChanged: Boolean(match),
-          requirementLabel: match === 'NEW' ? check.newLabel : check.label,
-        };
-      }),
-    };
-  });
 
 const GUIDE_HIDDEN_KEY = 'plint:review-guide-hidden';
 
@@ -167,36 +150,23 @@ const DocumentReviewPage = () => {
   // 고칠 수 있는 기획은 '원문 검토', 그 외는 읽고 제안만 하므로 '원문 확인'
   const pageTitle = canAdd ? '원문 검토' : '원문 확인';
 
+  const canCheckVersion = canUploadDocument(viewer);
   const locationState = location.state as ReviewLocationState | null;
-  // TODO: 새 버전 확인 목록(DOC-12) API 연결. 지금은 06a에서 넘어오면 확인을 시작함
-  const [isNewVersion] = useState(() => Boolean(locationState?.isNewVersion));
   // R-번호로 넘어오면 그 요구사항 문장을 강조 (문장을 고르면 강조를 풂)
   const [focusLabel, setFocusLabel] = useState(
     () => locationState?.requirement ?? null,
   );
   const scrolledLabelRef = useRef<string | null>(null);
-  const [matches, setMatches] = useState<Record<string, NewVersionMatch>>({});
-  const [activeCheckId, setActiveCheckId] = useState<string | null>(null);
+  const [activeCheckId, setActiveCheckId] = useState<number | null>(null);
   const versionsQuery = useVersions(project?.projectId);
-  // 새 버전 확인이 남은 버전은 고를 수 없음
-  const serverVersions: ReviewVersion[] = (versionsQuery.data ?? [])
-    .filter((item) => item.selectable)
+  // 새 버전 확인이 남은 버전은 확인할 수 있는 관리자 기획자만 고름 (그 외에는 앞 버전부터 보임)
+  const versions: ReviewVersion[] = (versionsQuery.data ?? [])
+    .filter((item) => item.selectable || (canCheckVersion && item.latest))
     .map((item) => ({
       id: String(item.versionId),
       label: item.version,
       isLatest: item.latest,
     }));
-  // TODO: #49 새 버전 확인(DOC-12 · 13) 연결 전까지 06a에서 넘어오면 목업 새 버전을 맨 앞에 둠
-  const versions: ReviewVersion[] = isNewVersion
-    ? [
-        {
-          id: MOCK_NEW_VERSION.toLabel,
-          label: MOCK_NEW_VERSION.toLabel,
-          isLatest: true,
-        },
-        ...serverVersions.map((item) => ({ ...item, isLatest: false })),
-      ]
-    : serverVersions;
   // 삭제된 요구사항처럼 앞 버전에서 봐야 하면 그 버전으로 시작 (없으면 최신)
   const [versionId, setVersionId] = useState<string | null>(null);
   const version =
@@ -207,11 +177,22 @@ const DocumentReviewPage = () => {
         item.label === locationState?.versionId,
     ) ??
     versions[0];
-  const isMockVersion =
-    isNewVersion && version?.id === MOCK_NEW_VERSION.toLabel;
-  const serverVersionId = version && !isMockVersion ? Number(version.id) : null;
+  const serverVersionId = version ? Number(version.id) : null;
   const detailQuery = useVersion(serverVersionId);
   const isAnalyzed = detailQuery.data?.status === 'READY';
+  // 06b~06e 새 버전 확인 중 (분석 뒤 AI가 확실하지 않은 짝이 남음)
+  const isCheckingNewVersion =
+    canCheckVersion && detailQuery.data?.status === 'MATCHING';
+  const matchesQuery = useVersionMatches(
+    isCheckingNewVersion ? serverVersionId : null,
+  );
+  const matchData = isCheckingNewVersion ? matchesQuery.data : undefined;
+  const matchChecks = useMemo(() => matchData?.items ?? [], [matchData]);
+  const chooseMatch = useChooseMatch(serverVersionId ?? 0);
+  const completeMatches = useCompleteMatches(
+    project?.projectId ?? 0,
+    serverVersionId ?? 0,
+  );
   // 관리자는 전체로, 그 외는 내 담당 분야로 시작
   const [fieldFilter, setFieldFilter] = useState<FieldFilter>(
     isAdmin ? 'ALL' : myField,
@@ -238,26 +219,57 @@ const DocumentReviewPage = () => {
   );
 
   const isReadOnly = !version?.isLatest;
-  const isNewVersionShown = isMockVersion;
-  const confirmedCheckIds = new Set(Object.keys(matches));
-  const pendingChecks = MOCK_NEW_VERSION_CHECKS.filter(
-    (check) => !confirmedCheckIds.has(check.sentenceId),
+  const pendingChecks = matchChecks.filter(
+    (check) => check.finalChoice === null,
   );
-  const isCheckingNewVersion = isNewVersionShown && pendingChecks.length > 0;
-  const activeCheck = isCheckingNewVersion
-    ? MOCK_NEW_VERSION_CHECKS.find(
-        (check) => check.sentenceId === activeCheckId,
-      )
-    : undefined;
+  const activeCheck = matchChecks.find(
+    (check) => check.matchId === activeCheckId,
+  );
   const projectName = project?.name ?? '';
   const detail = detailQuery.data;
-  const serverBlocks = useMemo(
-    () => (detail ? toReviewBlocks(projectName, detail.content, review) : []),
-    [projectName, detail, review],
+  // 확인할 새 문장의 원문 위치 (원문에서 못 찾으면 표시 없이 목록에만)
+  const checkMarks = useMemo(
+    () =>
+      detail
+        ? matchChecks.flatMap((check) => {
+            const range = check.newText
+              ? findTextRange(detail.content, check.newText)
+              : null;
+            return range
+              ? [
+                  {
+                    ...range,
+                    matchId: check.matchId,
+                    label: check.label,
+                    isChanged: check.finalChoice !== null,
+                  },
+                ]
+              : [];
+          })
+        : [],
+    [detail, matchChecks],
   );
-  const documentBlocks = isNewVersionShown
-    ? toNewVersionBlocks(matches)
-    : serverBlocks;
+  const serverBlocks = useMemo(
+    () =>
+      detail
+        ? toReviewBlocks(projectName, detail.content, review, checkMarks)
+        : [],
+    [projectName, detail, review, checkMarks],
+  );
+  const documentBlocks = serverBlocks;
+  const checkSentenceId = (matchId: number) => {
+    const mark = checkMarks.find((item) => item.matchId === matchId);
+    if (!mark) return null;
+    return (
+      serverBlocks
+        .flatMap((block) => (block.type === 'paragraph' ? block.sentences : []))
+        .find((sentence) => sentence.start === mark.start)?.id ?? null
+    );
+  };
+  const scrollToCheck = (matchId: number) => {
+    const sentenceId = checkSentenceId(matchId);
+    if (sentenceId) scrollToSentence(sentenceId);
+  };
 
   // 밑줄(요구사항 번호)은 분석 결과가 와야 생기므로 그때 문장을 찾음
   const focusedSentenceId =
@@ -373,41 +385,56 @@ const DocumentReviewPage = () => {
     );
   };
 
-  // TODO: 새 버전 확인 결과(DOC-13) API 연결. 다 마치면 새 버전 기준으로 문제를 다시 찾음
-  const handleMatchConfirm = (sentenceId: string, match: NewVersionMatch) => {
-    const nextMatches = { ...matches, [sentenceId]: match };
-    setMatches(nextMatches);
-    // 새로 생긴 문장으로 처리하면 앞 문장의 제안은 종료됨
-    const check = MOCK_NEW_VERSION_CHECKS.find(
-      (item) => item.sentenceId === sentenceId,
-    );
-    setProposalCounts((prev) => ({
-      ...prev,
-      [sentenceId]: match === 'NEW' ? 0 : (check?.proposalCount ?? 0),
-    }));
-    const nextCheck = MOCK_NEW_VERSION_CHECKS.find(
-      (check) => !(check.sentenceId in nextMatches),
-    );
-    setActiveCheckId(nextCheck?.sentenceId ?? null);
-    if (nextCheck) {
-      scrollToSentence(nextCheck.sentenceId);
-      return;
-    }
-    showToast({
-      message: `새 버전 확인을 마쳤어요. ${MOCK_NEW_VERSION.toLabel} 기준으로 문제를 다시 찾았어요.`,
-      action: {
-        label: '버전 비교 보기',
-        onClick: () =>
-          navigate('/documents/compare', {
-            state: {
-              fromId: MOCK_NEW_VERSION.fromLabel,
-              toId: MOCK_NEW_VERSION.toLabel,
-              isNewVersionChecked: true,
-            },
-          }),
+  // 06e 새 버전 확인 마치기 (DOC-13). 새 버전 기준으로 문제를 다시 찾음 (재검사는 위 배너에서 이어 봄)
+  const finishCheck = () => {
+    const fromLabel = matchData?.from;
+    const toLabel = matchData?.to;
+    completeMatches.mutate(undefined, {
+      onSuccess: ({ closedIssues, taskUpdateBatchId }) => {
+        setActiveCheckId(null);
+        showToast({
+          message: `새 버전 확인을 마쳤어요. ${toLabel ?? '새 버전'} 기준으로 문제를 다시 찾고 있어요.${
+            closedIssues > 0 ? ` 이슈 ${closedIssues}개를 닫았어요.` : ''
+          }`,
+          action:
+            taskUpdateBatchId !== null
+              ? {
+                  label: '태스크 갱신안 보기',
+                  onClick: () => navigate('/tasks/updates'),
+                }
+              : {
+                  label: '버전 비교 보기',
+                  onClick: () =>
+                    navigate('/documents/compare', {
+                      state: {
+                        fromId: fromLabel,
+                        toId: toLabel,
+                        isNewVersionChecked: true,
+                      },
+                    }),
+                },
+        });
       },
+      onError: showApiError,
     });
   };
+
+  // 06c 고친 문장인지 새로 생긴 문장인지 고르기 (DOC-12). 다 고르면 바로 확인을 마침
+  const handleMatchConfirm = (matchId: number, choice: MatchChoice) =>
+    chooseMatch.mutate(
+      { matchId, finalChoice: choice },
+      {
+        onSuccess: ({ nextMatchId, remaining }) => {
+          setActiveCheckId(nextMatchId);
+          if (nextMatchId !== null) {
+            scrollToCheck(nextMatchId);
+            return;
+          }
+          if (remaining === 0) finishCheck();
+        },
+        onError: showApiError,
+      },
+    );
 
   if (
     projectsQuery.isPending ||
@@ -512,18 +539,16 @@ const DocumentReviewPage = () => {
             <StatusDot color="green" label="최신 버전" />
           )}
           <span className="flex-1" />
-          {!isReadOnly &&
-            !isCheckingNewVersion &&
-            canUploadDocument(viewer) && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-auto px-3.5 py-[9px]"
-                onClick={() => navigate('/documents/new-version')}
-              >
-                새 버전 올리기
-              </Button>
-            )}
+          {!isReadOnly && !isCheckingNewVersion && canCheckVersion && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-auto px-3.5 py-[9px]"
+              onClick={() => navigate('/documents/new-version')}
+            >
+              새 버전 올리기
+            </Button>
+          )}
         </div>
 
         {project && (
@@ -594,6 +619,21 @@ const DocumentReviewPage = () => {
             </Button>
           </div>
         )}
+        {matchesQuery.isError && isCheckingNewVersion && (
+          <div className="flex items-center gap-3">
+            <p role="alert" className="text-[13px] text-danger">
+              새 버전 확인 항목을 불러오지 못했어요.{' '}
+              {getErrorMessage(matchesQuery.error)}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void matchesQuery.refetch()}
+            >
+              다시 시도
+            </Button>
+          </div>
+        )}
         {reviewQuery.isError && (
           <p role="alert" className="text-[13px] text-danger">
             확인할 문제를 불러오지 못했어요.{' '}
@@ -632,24 +672,29 @@ const DocumentReviewPage = () => {
             })
           }
           banner={
-            isCheckingNewVersion && (
+            matchData && (
               <NewVersionBanner
-                fromLabel={MOCK_NEW_VERSION.fromLabel}
-                toLabel={MOCK_NEW_VERSION.toLabel}
-                checks={MOCK_NEW_VERSION_CHECKS}
-                confirmedIds={confirmedCheckIds}
+                fromLabel={matchData.from ?? ''}
+                toLabel={matchData.to}
+                checks={matchChecks}
                 activeId={activeCheckId}
-                onSelect={(sentenceId) => {
-                  setActiveCheckId(sentenceId);
+                isCompleting={completeMatches.isPending}
+                onSelect={(matchId) => {
+                  setActiveCheckId(matchId);
                   setIsPanelCollapsed(false);
-                  scrollToSentence(sentenceId);
+                  scrollToCheck(matchId);
                 }}
+                onComplete={finishCheck}
               />
             )
           }
           newVersionCheck={
             isCheckingNewVersion
-              ? { activeSentenceId: activeCheckId }
+              ? {
+                  activeSentenceId: activeCheck
+                    ? checkSentenceId(activeCheck.matchId)
+                    : null,
+                }
               : undefined
           }
         />
@@ -666,21 +711,19 @@ const DocumentReviewPage = () => {
         onWidthChange={setPanelWidth}
         onCollapsedChange={setIsPanelCollapsed}
       >
-        {activeCheck ? (
+        {activeCheck && matchData ? (
           <NewVersionMatchForm
-            key={activeCheck.sentenceId}
+            key={activeCheck.matchId}
             check={activeCheck}
-            fromLabel={MOCK_NEW_VERSION.fromLabel}
-            toLabel={MOCK_NEW_VERSION.toLabel}
+            fromLabel={matchData.from ?? ''}
+            toLabel={matchData.to}
             position={{
-              index: MOCK_NEW_VERSION_CHECKS.indexOf(activeCheck) + 1,
-              total: MOCK_NEW_VERSION_CHECKS.length,
+              index: matchChecks.indexOf(activeCheck) + 1,
+              total: matchChecks.length,
             }}
-            initialMatch={
-              matches[activeCheck.sentenceId] ?? activeCheck.recommended
-            }
-            onConfirm={(match) =>
-              handleMatchConfirm(activeCheck.sentenceId, match)
+            isSubmitting={chooseMatch.isPending || completeMatches.isPending}
+            onConfirm={(choice) =>
+              handleMatchConfirm(activeCheck.matchId, choice)
             }
           />
         ) : isCheckingNewVersion ? (
@@ -700,8 +743,9 @@ const DocumentReviewPage = () => {
                 새 버전 확인을 마치면 보여요
               </p>
               <p className="text-xs text-fg-sub">
-                원문 위의 새 버전 확인 {pendingChecks.length}개를 먼저 끝내
-                주세요.
+                {pendingChecks.length > 0
+                  ? `원문 위의 새 버전 확인 ${pendingChecks.length}개를 먼저 끝내 주세요.`
+                  : '원문 위에서 확인 마치기를 눌러 주세요.'}
               </p>
             </div>
           </div>

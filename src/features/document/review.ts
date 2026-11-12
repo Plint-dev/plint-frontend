@@ -94,11 +94,52 @@ const toSentences = (
   return sentences;
 };
 
+// 새 버전 확인 항목의 새 문장 위치 (06b~06d 원문에서 확인할 문장 표시)
+export interface CheckMark {
+  start: number;
+  end: number;
+  label: string;
+  // 고른 항목이면 바뀐 문장 점선
+  isChanged: boolean;
+}
+
+// 단어가 이만큼 겹치는 문단이면 같은 문장으로 봄 (AI가 요구사항 문장을 다듬어 원문과 글자가 다를 수 있음)
+const MIN_WORD_OVERLAP = 0.5;
+
+const toWords = (text: string) =>
+  text.split(/[\s.,·]+/).filter((word) => word.length > 1);
+
+// 원문에서 문장 위치를 찾음 (서버 위치 기준과 같은 글). 그대로 없으면 단어가 가장 많이 겹치는 문단, 그것도 없으면 null
+export const findTextRange = (content: EditorDoc, text: string) => {
+  const target = text.trim();
+  if (!target) return null;
+  const blocks = toTextBlocks(content).filter((block) => block.level === 0);
+  const exact = blocks.find((block) => block.text.includes(target));
+  if (exact) {
+    const start = exact.start + exact.text.indexOf(target);
+    return { start, end: start + target.length };
+  }
+  const words = toWords(target);
+  if (words.length === 0) return null;
+  const scored = blocks
+    .map((block) => ({
+      block,
+      score:
+        words.filter((word) => block.text.includes(word)).length / words.length,
+    }))
+    .filter(({ score }) => score >= MIN_WORD_OVERLAP)
+    .sort((a, b) => b.score - a.score);
+  const best = scored[0]?.block;
+  return best ? { start: best.start, end: best.end } : null;
+};
+
 // 원문(DOC-04) + 검토 표시(DOC-10) → 원문 화면 블록. 검토가 없으면(분석 전) 밑줄 없이
+// 새 버전 확인 중이면 검토 대신 확인할 문장(checkMarks)에 번호를 붙임
 export const toReviewBlocks = (
   title: string,
   content: EditorDoc,
   review: ReviewResponse | undefined,
+  checkMarks: CheckMark[] = [],
 ): ReviewBlock[] => {
   const noByIssueId = new Map(
     review?.issues.map((issue) => [issue.issueId, issue.no]) ?? [],
@@ -121,6 +162,16 @@ export const toReviewBlocks = (
       end: quote.end,
       sentence: {
         issueNo: noByIssueId.get(quote.issueId),
+        isDimmed: false,
+        fields: [],
+      },
+    })),
+    ...checkMarks.map((mark) => ({
+      start: mark.start,
+      end: mark.end,
+      sentence: {
+        requirementLabel: mark.label,
+        isChanged: mark.isChanged,
         isDimmed: false,
         fields: [],
       },

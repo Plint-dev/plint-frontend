@@ -1,20 +1,23 @@
 import { useState } from 'react';
 
+import Button from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 
-import type { NewVersionCheck } from '@/mocks/review';
+import type { VersionMatchItem } from '@/features/document/types';
 
 interface NewVersionBannerProps {
   fromLabel: string;
   toLabel: string;
-  checks: NewVersionCheck[];
-  confirmedIds: Set<string>;
-  activeId: string | null;
-  onSelect: (sentenceId: string) => void;
+  checks: VersionMatchItem[];
+  activeId: number | null;
+  // 다 고르면 확인 마치기 (DOC-13)
+  isCompleting: boolean;
+  onSelect: (matchId: number) => void;
+  onComplete: () => void;
 }
 
 interface CheckItemProps {
-  check: NewVersionCheck;
+  check: VersionMatchItem;
   isActive: boolean;
   onSelect: () => void;
 }
@@ -31,8 +34,9 @@ const CheckItem = ({ check, isActive, onSelect }: CheckItemProps) => (
       )}
     >
       <span className="font-mono text-xs text-primary">{check.label}</span>
-      <span className="text-xs text-fg-muted">{check.section}</span>
-      <span className="min-w-0 flex-1 truncate text-[13px]">{check.after}</span>
+      <span className="min-w-0 flex-1 truncate text-[13px]">
+        {check.newText ?? check.oldText}
+      </span>
       <span
         className={cn(
           'text-xs font-medium',
@@ -50,17 +54,14 @@ const NewVersionBanner = ({
   fromLabel,
   toLabel,
   checks,
-  confirmedIds,
   activeId,
+  isCompleting,
   onSelect,
+  onComplete,
 }: NewVersionBannerProps) => {
   const [isConfirmedOpen, setIsConfirmedOpen] = useState(false);
-  const pendingChecks = checks.filter(
-    (check) => !confirmedIds.has(check.sentenceId),
-  );
-  const confirmedChecks = checks.filter((check) =>
-    confirmedIds.has(check.sentenceId),
-  );
+  const pendingChecks = checks.filter((check) => check.finalChoice === null);
+  const confirmedChecks = checks.filter((check) => check.finalChoice !== null);
 
   return (
     <section
@@ -75,20 +76,33 @@ const NewVersionBanner = ({
           {fromLabel} → {toLabel}
         </p>
       </div>
-      <p className="text-[13px] text-fg-sub">
-        AI가 새 버전을 확인하다가 확실하지 않은 곳이 {checks.length}개 있어요.
-        원문 검토를 시작하기 전에 확인해 주세요.
-      </p>
+      {checks.length > 0 && (
+        <p className="text-[13px] text-fg-sub">
+          AI가 새 버전을 확인하다가 확실하지 않은 곳이 {checks.length}개 있어요.
+          원문 검토를 시작하기 전에 확인해 주세요.
+        </p>
+      )}
       <ul className="flex flex-col gap-2">
         {pendingChecks.map((check) => (
           <CheckItem
-            key={check.sentenceId}
+            key={check.matchId}
             check={check}
-            isActive={check.sentenceId === activeId}
-            onSelect={() => onSelect(check.sentenceId)}
+            isActive={check.matchId === activeId}
+            onSelect={() => onSelect(check.matchId)}
           />
         ))}
       </ul>
+      {pendingChecks.length === 0 && (
+        <div className="flex items-center gap-3 rounded-lg bg-surface px-3.5 py-2.5">
+          <p className="min-w-0 flex-1 text-[13px]">
+            모두 확인했어요. 확인을 마치면 {toLabel} 기준으로 문제를 다시
+            찾아요.
+          </p>
+          <Button size="sm" isLoading={isCompleting} onClick={onComplete}>
+            확인 마치기
+          </Button>
+        </div>
+      )}
       {confirmedChecks.length > 0 && (
         <div className="flex flex-col gap-2">
           <button
@@ -113,10 +127,10 @@ const NewVersionBanner = ({
             <ul className="flex flex-col gap-2">
               {confirmedChecks.map((check) => (
                 <CheckItem
-                  key={check.sentenceId}
+                  key={check.matchId}
                   check={check}
-                  isActive={check.sentenceId === activeId}
-                  onSelect={() => onSelect(check.sentenceId)}
+                  isActive={check.matchId === activeId}
+                  onSelect={() => onSelect(check.matchId)}
                 />
               ))}
             </ul>
