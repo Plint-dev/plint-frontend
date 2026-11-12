@@ -19,14 +19,15 @@ import { useAiJob } from '@/features/document/hooks';
 import {
   useCreateTask,
   useGenerateTasks,
+  useLinkPullRequest,
   usePendingUpdates,
   useRefreshTasks,
   useTasks,
   useUndoUpdate,
+  useUnlinkedPullRequests,
 } from '@/features/task/hooks';
 import { useCurrentProject, useTeamMembers } from '@/features/team/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
-import { MOCK_GITHUB_CONNECTED, MOCK_UNLINKED_PRS } from '@/mocks/task';
 
 import type { TaskMemberOption } from '@/components/task/TaskCreatePanel';
 import type { TaskFilterValues } from '@/components/task/taskLabels';
@@ -138,7 +139,6 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
   } | null>(null);
   const [highlightId, setHighlightId] = useState<number>();
   // TODO: #54 번호 없는 PR 목록(TSK-15) · 직접 연결(TSK-16) 연결
-  const [unlinkedPrs, setUnlinkedPrs] = useState(MOCK_UNLINKED_PRS);
 
   // AI 첫 태스크: 시작하며 받은 작업 · 이미 만드는 중이라 jobId를 모를 때 목록으로 기다림
   const [jobId, setJobId] = useState<number>();
@@ -164,6 +164,12 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
   const aiJob = useAiJob(jobId).data;
   const refreshTasks = useRefreshTasks(projectId);
   const createTask = useCreateTask(projectId);
+  // 번호 없는 PR이 있을 때만 목록을 받음 (GitHub 연결 전이면 0개)
+  const unlinkedQuery = useUnlinkedPullRequests(
+    projectId,
+    (allQuery.data?.unlinkedPrCount ?? 0) > 0,
+  );
+  const linkPullRequest = useLinkPullRequest(projectId);
   const undoUpdate = useUndoUpdate(projectId);
 
   // AI 작업이 끝나면 목록을 다시 불러옴. 실패하면 다시 시도 버튼
@@ -407,20 +413,23 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
           }}
           onChange={setFilters}
         />
-        {MOCK_GITHUB_CONNECTED &&
-          allQuery.data.unlinkedPrCount > 0 &&
-          unlinkedPrs.length > 0 && (
+        {allQuery.data.unlinkedPrCount > 0 &&
+          (unlinkedQuery.data ?? []).length > 0 && (
             <UnlinkedPrPopover
-              pullRequests={unlinkedPrs}
+              pullRequests={unlinkedQuery.data ?? []}
               tasks={allTasks}
-              onLink={(pr, taskLabel) => {
-                setUnlinkedPrs(
-                  unlinkedPrs.filter((item) => item.number !== pr.number),
-                );
-                showToast({
-                  message: `PR #${pr.number}을 ${taskLabel}에 연결했어요`,
-                });
-              }}
+              onLink={(pr, task) =>
+                linkPullRequest.mutate(
+                  { taskId: task.taskId, prId: pr.prId, link: true },
+                  {
+                    onSuccess: () =>
+                      showToast({
+                        message: `PR #${pr.number}을 ${task.label}에 연결했어요`,
+                      }),
+                    onError: showApiError,
+                  },
+                )
+              }
             />
           )}
         <span className="flex-1" />

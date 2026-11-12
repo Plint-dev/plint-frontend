@@ -3,13 +3,19 @@ import { useCallback, useState } from 'react';
 import Button from '@/components/ui/Button';
 import Popover from '@/components/ui/Popover';
 
-import type { UnlinkedPullRequest } from '@/mocks/task';
+import type { ProjectPullRequest } from '@/features/task/types';
+
+interface LinkTarget {
+  taskId: number;
+  label: string;
+  title: string;
+}
 
 interface UnlinkedPrPopoverProps {
-  pullRequests: UnlinkedPullRequest[];
+  pullRequests: ProjectPullRequest[];
   // 연결할 수 있는 태스크 (번호 · 제목)
-  tasks: { label: string; title: string }[];
-  onLink: (pr: UnlinkedPullRequest, taskLabel: string) => void;
+  tasks: LinkTarget[];
+  onLink: (pr: ProjectPullRequest, task: LinkTarget) => void;
 }
 
 // 10f 번호 없는 PR: 커밋 · PR 제목에 T-번호가 없어 자동으로 못 묶은 PR
@@ -55,8 +61,10 @@ const UnlinkedPrPopover = ({
                   </span>
                   {pr.title}
                 </p>
-                <p className="text-[11px] text-fg-muted">
-                  태스크 번호가 없어요
+                <p className="truncate text-[11px] text-fg-muted">
+                  {pr.suggestedTask
+                    ? `추천 ${pr.suggestedTask.label} ${pr.suggestedTask.title}`
+                    : '태스크 번호가 없어요'}
                 </p>
               </div>
               <Button
@@ -74,12 +82,20 @@ const UnlinkedPrPopover = ({
             </div>
             {pickingNumber === pr.number && (
               <ul className="flex max-h-[200px] flex-col overflow-y-auto rounded-lg bg-subtle p-1">
-                {tasks.map((task) => (
-                  <li key={task.label}>
+                {[
+                  // 추천 태스크를 맨 위로
+                  ...tasks.filter(
+                    (task) => task.taskId === pr.suggestedTask?.taskId,
+                  ),
+                  ...tasks.filter(
+                    (task) => task.taskId !== pr.suggestedTask?.taskId,
+                  ),
+                ].map((task) => (
+                  <li key={task.taskId}>
                     <button
                       type="button"
                       onClick={() => {
-                        onLink(pr, task.label);
+                        onLink(pr, task);
                         close();
                       }}
                       className="w-full cursor-pointer truncate rounded-md px-2 py-1.5 text-left text-[13px] leading-normal hover:bg-surface"

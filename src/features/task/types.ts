@@ -227,3 +227,111 @@ export interface TaskUpdateUndoResponse {
   batchId: number;
   status: TaskUpdateBatchStatus;
 }
+
+// TSK-04 태스크 상세
+export type PullRequestState = 'OPEN' | 'CLOSED' | 'MERGED';
+
+export interface TaskCommit {
+  sha: string;
+  message: string;
+  committedAt: string;
+}
+
+export interface TaskPullRequest {
+  prId: number;
+  number: number;
+  title: string;
+  state: PullRequestState;
+  // 작성자 GitHub 아이디
+  author: string | null;
+  // APPROVED · CHANGES_REQUESTED 등 (없으면 null)
+  review: string | null;
+  // SUCCESS · FAILURE · PENDING (없으면 null)
+  checks: string | null;
+  url: string;
+  linkType: 'AUTO' | 'MANUAL';
+  commits: TaskCommit[];
+}
+
+export interface TaskDetail {
+  taskId: number;
+  label: string;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  blocked: boolean;
+  changedByDecision: boolean;
+  requirement: TaskRequirement | null;
+  decision: { issueId: number; label: string; title: string } | null;
+  assignee: TaskPerson | null;
+  role: Job | null;
+  startDate: string | null;
+  endDate: string | null;
+  periodConfirmed: boolean;
+  parent: { taskId: number; label: string; title: string } | null;
+  children: TaskListChild[];
+  github: {
+    connected: boolean;
+    // 가장 최근에 바뀐 연결 PR의 브랜치 (없으면 null)
+    branch: string | null;
+    pullRequests: TaskPullRequest[];
+  };
+  // 연결 PR이 모두 머지됐으면 true (연결 PR이 없어도 true)
+  canComplete: boolean;
+}
+
+// TSK-05 보낸 칸만 바뀜. parentId에 null을 보내면 상위 태스크 해제
+export interface TaskPatchRequest {
+  status?: TaskStatus;
+  assigneeId?: number;
+  role?: Job;
+  startDate?: string;
+  endDate?: string;
+  parentId?: number | null;
+}
+
+export interface TaskPatchResponse {
+  taskId: number;
+  // 상위 태스크를 바꾸면 번호도 바뀜
+  label: string;
+  title: string;
+  status: TaskStatus;
+  assignee: TaskPerson | null;
+  role: Job | null;
+  startDate: string | null;
+  endDate: string | null;
+  periodConfirmed: boolean;
+}
+
+// TSK-12 GitHub 연결 상태 (연결 안 됐으면 나머지는 null)
+export interface GithubStatus {
+  connected: boolean;
+  owner: string | null;
+  name: string | null;
+  connectedAt: string | null;
+  // 웹훅 등록 결과
+  webhookStatus: 'OK' | 'FAILED' | null;
+}
+
+// TSK-13 저장소 연결. 토큰은 서버가 암호화해 저장하고 돌려주지 않음
+export interface GithubConnectRequest {
+  owner: string;
+  name: string;
+  accessToken: string;
+}
+
+// TSK-15 PR 목록
+export interface ProjectPullRequest {
+  prId: number;
+  number: number;
+  title: string;
+  branch: string;
+  author: string | null;
+  state: PullRequestState;
+  review: string | null;
+  checks: string | null;
+  url: string;
+  linked: boolean;
+  // 연결 안 된 PR에 추천하는 태스크 (없으면 null)
+  suggestedTask: { taskId: number; label: string; title: string } | null;
+}
