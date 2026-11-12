@@ -118,8 +118,13 @@ const NewVersionMatchForm = ({
                 className="mt-0.5 size-[18px] shrink-0 cursor-pointer accent-primary"
               />
               <span className="flex flex-col gap-1">
-                <span className="text-sm font-semibold">
+                <span className="flex items-center gap-1.5 text-sm font-semibold">
                   {MATCH_TITLE[value]}
+                  {check.aiChoice === value && (
+                    <span className="rounded bg-surface px-1.5 py-0.5 text-[11px] font-medium text-primary">
+                      AI 추천
+                    </span>
+                  )}
                 </span>
                 <span className="text-xs text-fg-sub">
                   {describe(check.label, value)}

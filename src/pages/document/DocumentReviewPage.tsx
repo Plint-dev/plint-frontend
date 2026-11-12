@@ -14,6 +14,7 @@ import ReviewSidePanel, {
 } from '@/components/review/ReviewSidePanel';
 import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Button from '@/components/ui/Button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Dropdown from '@/components/ui/Dropdown';
 import DropdownItem from '@/components/ui/DropdownItem';
 import SegmentedControl from '@/components/ui/SegmentedControl';
@@ -22,6 +23,7 @@ import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
 import {
+  useAcceptAiMatches,
   useChooseMatch,
   useCompleteMatches,
   useReview,
@@ -196,6 +198,11 @@ const DocumentReviewPage = () => {
     project?.projectId ?? 0,
     serverVersionId ?? 0,
   );
+  const acceptAiMatches = useAcceptAiMatches(
+    project?.projectId ?? 0,
+    serverVersionId ?? 0,
+  );
+  const [isAcceptAllOpen, setIsAcceptAllOpen] = useState(false);
   // 관리자는 전체로, 그 외는 내 담당 분야로 시작
   const [fieldFilter, setFieldFilter] = useState<FieldFilter>(
     isAdmin ? 'ALL' : myField,
@@ -446,6 +453,19 @@ const DocumentReviewPage = () => {
       onError: showApiError,
     });
   };
+
+  // 남은 항목을 AI 추천대로 한 번에 확인하고 바로 확인을 마침
+  const acceptAllChecks = () =>
+    acceptAiMatches.mutate(undefined, {
+      onSuccess: () => {
+        setIsAcceptAllOpen(false);
+        finishCheck();
+      },
+      onError: (error) => {
+        setIsAcceptAllOpen(false);
+        showApiError(error);
+      },
+    });
 
   // 06c 고친 문장인지 새로 생긴 문장인지 고르기 (DOC-12). 다 고르면 바로 확인을 마침
   const handleMatchConfirm = (matchId: number, choice: MatchChoice) =>
@@ -701,19 +721,35 @@ const DocumentReviewPage = () => {
           }
           banner={
             matchData && (
-              <NewVersionBanner
-                fromLabel={matchData.from ?? ''}
-                toLabel={matchData.to}
-                checks={matchChecks}
-                activeId={activeCheckId}
-                isCompleting={completeMatches.isPending}
-                onSelect={(matchId) => {
-                  setActiveCheckId(matchId);
-                  setIsPanelCollapsed(false);
-                  scrollToCheck(matchId);
-                }}
-                onComplete={finishCheck}
-              />
+              <>
+                <NewVersionBanner
+                  fromLabel={matchData.from ?? ''}
+                  toLabel={matchData.to}
+                  checks={matchChecks}
+                  activeId={activeCheckId}
+                  isCompleting={
+                    completeMatches.isPending || acceptAiMatches.isPending
+                  }
+                  onSelect={(matchId) => {
+                    setActiveCheckId(matchId);
+                    setIsPanelCollapsed(false);
+                    scrollToCheck(matchId);
+                  }}
+                  onComplete={finishCheck}
+                  onAcceptAll={() => setIsAcceptAllOpen(true)}
+                />
+                <ConfirmDialog
+                  isOpen={isAcceptAllOpen}
+                  title={`남은 ${matchData.remaining}개를 AI 추천대로 확인할까요?`}
+                  description={`확인을 마치면 ${matchData.to} 기준으로 문제를 다시 찾아요. 새로 생긴 문장으로 정해진 요구사항의 열린 이슈는 닫혀요.`}
+                  confirmLabel="모두 확인"
+                  isConfirmDisabled={
+                    acceptAiMatches.isPending || completeMatches.isPending
+                  }
+                  onConfirm={acceptAllChecks}
+                  onCancel={() => setIsAcceptAllOpen(false)}
+                />
+              </>
             )
           }
           newVersionCheck={
