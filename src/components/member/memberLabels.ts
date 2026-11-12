@@ -13,6 +13,9 @@ export const ROLE_LABEL: Record<TeamRole, string> = {
 // 초대 창 이메일 칸 오류 (화면 검사 · 서버 응답 같은 문구)
 export const INVITE_EMAIL_ERROR = {
   INVALID: '올바른 이메일 주소를 입력해 주세요.',
+  REQUIRED: '초대할 사람의 이메일을 입력해 주세요.',
+  domainMismatch: (domain: string) =>
+    `팀 도메인(@${domain}) 메일만 초대할 수 있어요.`,
   ALREADY_MEMBER: '이미 팀 멤버로 등록되어 있는 이메일입니다.',
   PENDING: '이미 초대가 진행 중인 이메일입니다. 초대 중 표를 확인해 주세요.',
 };

@@ -9,6 +9,7 @@ import {
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
+import { getEmailDomain } from '@/features/team/emailDomain';
 
 import type { Field, Job } from '@/types/code';
 
@@ -23,8 +24,10 @@ interface MemberFormModalProps {
   mode: 'invite' | 'edit';
   title: string;
   initialValues?: Partial<MemberFormValues>;
-  // 이미 초대 중(초대 보냄 · 승인 대기)인 이메일. 이미 멤버인지는 서버가 알려 줌
+  // 이미 초대 중(초대 보냄)인 이메일. 이미 멤버인지는 서버가 알려 줌
   invitedEmails?: string[];
+  // 팀 도메인 (없으면 null). 있으면 그 도메인 메일만, 없으면 메일 지정 초대만
+  teamDomain?: string | null;
   onClose: () => void;
   // 끝날 때까지 버튼을 막음. 이메일 칸에 보여 줄 오류가 있으면 돌려줌
   onSubmit: (
@@ -43,6 +46,7 @@ const MemberFormModal = ({
   title,
   initialValues,
   invitedEmails,
+  teamDomain = null,
   onClose,
   onSubmit,
 }: MemberFormModalProps) => {
@@ -60,11 +64,18 @@ const MemberFormModal = ({
     if (submittingVia) return;
     const trimmed = email.trim().toLowerCase();
     let isValid = true;
-    // 링크 복사는 이메일을 비워도 됨 (링크를 연 첫 한 사람이 수락)
-    const isEmailOptional = via === 'LINK' && trimmed === '';
+    // 도메인 있는 팀만 링크 복사에 이메일을 비워도 됨 (그 도메인 메일로 링크를 연 첫 한 사람이 수락)
+    const isEmailOptional =
+      via === 'LINK' && trimmed === '' && teamDomain !== null;
     if (mode === 'invite' && !isEmailOptional) {
-      if (!EMAIL_PATTERN.test(trimmed)) {
+      if (trimmed === '' && teamDomain === null) {
+        setEmailError(INVITE_EMAIL_ERROR.REQUIRED);
+        isValid = false;
+      } else if (!EMAIL_PATTERN.test(trimmed)) {
         setEmailError(INVITE_EMAIL_ERROR.INVALID);
+        isValid = false;
+      } else if (teamDomain && getEmailDomain(trimmed) !== teamDomain) {
+        setEmailError(INVITE_EMAIL_ERROR.domainMismatch(teamDomain));
         isValid = false;
       } else if (invitedEmails?.includes(trimmed)) {
         setEmailError(INVITE_EMAIL_ERROR.PENDING);
@@ -112,8 +123,12 @@ const MemberFormModal = ({
             variant="dialog"
             type="email"
             label="이메일"
-            placeholder="jiwoo@groserylab.kr"
-            hint="비워 두고 링크를 복사하면, 링크를 연 첫 한 사람이 들어올 수 있어요"
+            placeholder={`jiwoo@${teamDomain ?? 'groserylab.kr'}`}
+            hint={
+              teamDomain
+                ? `@${teamDomain} 메일만 초대할 수 있어요. 비워 두고 링크를 복사하면, 이 도메인 메일로 링크를 연 첫 한 사람이 들어올 수 있어요`
+                : '팀 도메인이 없어서 초대할 사람의 메일을 꼭 입력해야 해요. 이 메일로 가입한 사람만 들어올 수 있어요'
+            }
             value={email}
             error={emailError}
             onChange={(event) => {

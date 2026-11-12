@@ -180,17 +180,16 @@ export const useCreateInvite = (teamId: number) => {
   });
 };
 
-// TEAM-13 · 14 · 15 · 16. 처리한 줄은 응답이 오면 바로 목록에서 빼거나(취소 · 승인 · 거절) 기한을 고쳐서(다시 보내기)
-// 다시 받기를 기다리지 않아도 같은 줄을 또 누르지 않게 함. 승인은 멤버 · 홈까지 (실패해도: 이미 누가 승인했을 수 있음)
+// TEAM-13 · 14. 처리한 줄은 응답이 오면 바로 목록에서 빼거나(취소) 기한을 고쳐서(다시 보내기)
+// 다시 받기를 기다리지 않아도 같은 줄을 또 누르지 않게 함
 export const useManageInvite = (teamId: number) => {
   const queryClient = useQueryClient();
-  const refresh = useRefreshMembers(teamId);
   return useMutation({
     mutationFn: async ({
       action,
       inviteId,
     }: {
-      action: 'RESEND' | 'CANCEL' | 'APPROVE' | 'REJECT';
+      action: 'RESEND' | 'CANCEL';
       inviteId: number;
     }) => {
       switch (action) {
@@ -198,12 +197,6 @@ export const useManageInvite = (teamId: number) => {
           return teamApi.resendInvite(teamId, inviteId);
         case 'CANCEL':
           await teamApi.cancelInvite(teamId, inviteId);
-          return null;
-        case 'APPROVE':
-          await teamApi.approveInvite(teamId, inviteId);
-          return null;
-        case 'REJECT':
-          await teamApi.rejectInvite(teamId, inviteId);
           return null;
       }
     },
@@ -224,11 +217,7 @@ export const useManageInvite = (teamId: number) => {
             : prev?.filter((invite) => invite.inviteId !== inviteId),
       );
     },
-    onSettled: (_, __, { action }) => {
-      if (action === 'APPROVE') {
-        refresh();
-        return;
-      }
+    onSettled: () => {
       void queryClient.invalidateQueries({
         queryKey: teamKeys.invites(teamId),
       });

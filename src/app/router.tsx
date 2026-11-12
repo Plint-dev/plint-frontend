@@ -6,7 +6,6 @@ import PageLayout from '@/components/layout/PageLayout';
 import AuthCallbackPage from '@/pages/auth/AuthCallbackPage';
 import EmailVerifyPage from '@/pages/auth/EmailVerifyPage';
 import InviteAcceptPage from '@/pages/auth/InviteAcceptPage';
-import InvitePendingPage from '@/pages/auth/InvitePendingPage';
 import InviteWaitingPage from '@/pages/auth/InviteWaitingPage';
 import LoginPage from '@/pages/auth/LoginPage';
 import SignupPage from '@/pages/auth/SignupPage';
@@ -54,7 +53,6 @@ const router = createBrowserRouter([
   // 공개 피드백 폼 (로그인 없이, 서버가 만든 링크 /f/{slug})
   { path: '/f/:slug', element: <PublicFeedbackFormPage /> },
   { path: '/invite-waiting', element: <InviteWaitingPage /> },
-  { path: '/invite-pending', element: <InvitePendingPage /> },
   { path: '/auth/callback', element: <AuthCallbackPage /> },
 
   // 16 가입 후 선택
