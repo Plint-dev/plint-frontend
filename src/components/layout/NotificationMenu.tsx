@@ -1,16 +1,24 @@
-import { useNavigate } from 'react-router';
-
 import Dropdown from '@/components/ui/Dropdown';
 import DropdownDivider from '@/components/ui/DropdownDivider';
 import { cn } from '@/lib/cn';
 
-import type { AppNotification } from '@/mocks/notification';
+export interface AppNotification {
+  id: number;
+  title: string;
+  read: boolean;
+  // ISO 시각
+  createdAt: string;
+}
 
 interface NotificationMenuProps {
+  // 최근 알림 (최신순)
   notifications: AppNotification[];
+  // 안 읽은 알림 수 (목록에 없는 옛 알림까지 전체)
+  unread: number;
   // 받은 시간을 '방금 · N분 전 · N시간 전 · M/D'로 보여 줄 기준
   now: string;
-  onRead: (id: number) => void;
+  // 누르면 읽음 처리하고 그 화면으로
+  onOpen: (id: number) => void;
   onReadAll: () => void;
   triggerClassName: string;
 }
@@ -31,14 +39,12 @@ const formatReceivedAt = (createdAt: string, now: string) => {
 // 헤더 알림: 안 읽은 수 · 목록 · 모두 읽음 (Figma 시안 없음, 기존 드롭다운 모양)
 const NotificationMenu = ({
   notifications,
+  unread,
   now,
-  onRead,
+  onOpen,
   onReadAll,
   triggerClassName,
 }: NotificationMenuProps) => {
-  const navigate = useNavigate();
-  const unread = notifications.filter((item) => !item.read).length;
-
   return (
     <Dropdown
       align="right"
@@ -69,10 +75,7 @@ const NotificationMenu = ({
             <li key={item.id}>
               <button
                 type="button"
-                onClick={() => {
-                  if (!item.read) onRead(item.id);
-                  navigate(item.link);
-                }}
+                onClick={() => onOpen(item.id)}
                 className="flex w-full cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2 text-left hover:bg-subtle focus-visible:outline-2 focus-visible:outline-primary"
               >
                 <span
