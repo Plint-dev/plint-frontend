@@ -5,9 +5,11 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
+import { documentKeys } from '@/features/document/hooks';
 import { requirementApi } from '@/features/requirement/api';
 
 import type {
+  RequirementAddRequest,
   RequirementDetail,
   RequirementListParams,
   RequirementListResponse,
@@ -24,6 +26,54 @@ export const requirementKeys = {
     [...requirementKeys.all, 'detail', requirementId] as const,
   search: (projectId: number, q: string) =>
     [...requirementKeys.all, 'search', projectId, q] as const,
+  precheck: (projectId: number, text: string) =>
+    [...requirementKeys.all, 'precheck', projectId, text] as const,
+};
+
+// REQ-05. 입력을 멈춘 뒤의 문장만 검사 (text가 비면 부르지 않음)
+export const useRequirementPrecheck = (
+  projectId: number | undefined,
+  text: string,
+) =>
+  useQuery({
+    queryKey: requirementKeys.precheck(projectId ?? 0, text),
+    queryFn: () => requirementApi.precheck(projectId ?? 0, text),
+    enabled: projectId !== undefined && text !== '',
+    staleTime: Infinity,
+    retry: false,
+  });
+
+// 요구사항 추가 · 되돌리기 뒤 새 버전 · 원문 검토 · 요구사항 목록을 다시 받음
+const useRefreshAfterAdd = (projectId: number | undefined) => {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: documentKeys.all }),
+      projectId !== undefined &&
+        queryClient.invalidateQueries({
+          queryKey: requirementKeys.lists(projectId),
+        }),
+    ]);
+};
+
+// REQ-04
+export const useAddRequirement = (projectId: number | undefined) => {
+  const refresh = useRefreshAfterAdd(projectId);
+  return useMutation({
+    mutationFn: (request: RequirementAddRequest) =>
+      requirementApi.addRequirement(projectId ?? 0, request),
+    onSuccess: refresh,
+  });
+};
+
+// REQ-06
+export const useUndoAddRequirement = (projectId: number | undefined) => {
+  const refresh = useRefreshAfterAdd(projectId);
+  return useMutation({
+    mutationFn: (requirementId: number) =>
+      requirementApi.undoAdd(requirementId),
+    onSuccess: refresh,
+  });
 };
 
 // ISS-12. 검색어가 있을 때만

@@ -3,12 +3,9 @@ import { useEffect, useId, useState } from 'react';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import { cn } from '@/lib/cn';
+import { useRequirementPrecheck } from '@/features/requirement/hooks';
 import { diffText } from '@/lib/textDiff';
-import {
-  MOCK_PRECHECK_CONFLICTS,
-  MOCK_PRECHECK_DELAY_MS,
-  REVIEW_FIELD_LABEL,
-} from '@/mocks/review';
+import { REVIEW_FIELD_LABEL } from '@/mocks/review';
 
 import type { ReviewField, ReviewSentence } from '@/mocks/review';
 
@@ -21,24 +18,33 @@ export interface RequirementDraft {
 interface RequirementFormProps {
   // add: 기획 직무가 요구사항을 바로 추가 (04e) / propose: 그 외 팀원이 이슈로 제안
   mode: 'add' | 'propose';
+  // 사전 충돌 검사(REQ-05)를 할 프로젝트 (요구사항 추가일 때만)
+  projectId?: number;
   sentence: ReviewSentence;
   // 되돌리기로 다시 열 때 작성하던 내용
   initialDraft?: RequirementDraft;
   onCancel: () => void;
   onSubmit: (draft: RequirementDraft) => void;
-  onSentenceShow: (sentenceId: string) => void;
+  // 부딪히는 요구사항(R-번호)을 원문에서 보여 줌
+  onRequirementShow: (label: string) => void;
+  isSubmitting?: boolean;
 }
+
+// 입력을 멈추고 이만큼 지나면 사전 충돌 검사
+const PRECHECK_DELAY_MS = 1500;
 
 const FIELDS = Object.keys(REVIEW_FIELD_LABEL) as ReviewField[];
 const LABEL_CLASS = 'text-[13px] leading-normal font-medium';
 
 const RequirementForm = ({
   mode,
+  projectId,
   sentence,
   initialDraft,
   onCancel,
   onSubmit,
-  onSentenceShow,
+  onRequirementShow,
+  isSubmitting = false,
 }: RequirementFormProps) => {
   const textId = useId();
   const [text, setText] = useState(initialDraft?.text ?? sentence.text);
@@ -55,21 +61,24 @@ const RequirementForm = ({
     if (mode !== 'add') return;
     const timer = window.setTimeout(
       () => setCheckedText(text),
-      MOCK_PRECHECK_DELAY_MS,
+      PRECHECK_DELAY_MS,
     );
     return () => window.clearTimeout(timer);
   }, [mode, text]);
 
-  // TODO: 사전 충돌 검사 API 연결
-  const precheck = MOCK_PRECHECK_CONFLICTS[sentence.id];
+  // 바꾼 문장만 검사. 검사가 실패하면(AI 오류) 막지 않고 추가할 때 서버가 다시 봄
+  const precheckQuery = useRequirementPrecheck(
+    mode === 'add' ? projectId : undefined,
+    isChanged ? checkedText.trim() : '',
+  );
   const conflict =
+    isChanged && precheckQuery.data?.conflict && precheckQuery.data.with
+      ? { with: precheckQuery.data.with, reason: precheckQuery.data.reason }
+      : null;
+  const isChecking =
     mode === 'add' &&
     isChanged &&
-    precheck &&
-    checkedText.includes(precheck.keyword)
-      ? precheck
-      : null;
-  const isChecking = mode === 'add' && checkedText !== text;
+    (checkedText !== text || precheckQuery.isFetching);
   const canSubmit =
     isChanged &&
     Boolean(reason.trim()) &&
@@ -193,7 +202,7 @@ const RequirementForm = ({
             variant="text"
             size="sm"
             className="self-start px-3"
-            onClick={() => onSentenceShow(conflict.with.sentenceId)}
+            onClick={() => onRequirementShow(conflict.with.label)}
           >
             원문에서 {conflict.with.label} 보기 ›
           </Button>
@@ -204,7 +213,12 @@ const RequirementForm = ({
         <Button variant="secondary" size="lg" onClick={onCancel}>
           취소
         </Button>
-        <Button type="submit" size="lg" disabled={!canSubmit}>
+        <Button
+          type="submit"
+          size="lg"
+          disabled={!canSubmit}
+          isLoading={isSubmitting}
+        >
           {mode === 'add' ? '추가' : '제안 올리기'}
         </Button>
       </div>

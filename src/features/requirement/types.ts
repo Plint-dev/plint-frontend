@@ -82,3 +82,30 @@ export interface RequirementSearchResponse {
   total: number;
   items: RequirementSearchItem[];
 }
+
+// REQ-05 사전 충돌 검사 (conflict가 false면 with · reason은 null)
+export interface RequirementPrecheckResponse {
+  conflict: boolean;
+  with: { requirementId: number; label: string; text: string } | null;
+  reason: string | null;
+}
+
+// REQ-04 원문에서 요구사항 추가. 위치는 최신 버전 원문 기준 (end는 포함하지 않음)
+export interface RequirementAddRequest {
+  versionId: number;
+  start: number;
+  end: number;
+  text: string;
+  reason: string;
+  fields: Field[];
+}
+
+export interface RequirementAddResponse {
+  requirementId: number;
+  label: string;
+  // 요구사항이 들어간 버전 (그날 생긴 작은 버전)
+  versionId: number;
+  version: string;
+  // 되돌릴 수 있는 시각 (ISO, 추가 후 3초)
+  undoUntil: string;
+}

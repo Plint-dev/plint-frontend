@@ -396,28 +396,3 @@ export const MOCK_REVIEW_ISSUES: ReviewIssue[] = [
   },
   ...RESOLVED_ISSUES,
 ];
-
-// 요구사항 사전 충돌 검사 결과. 원래 문장 id 기준으로, 바꿀 문장에 keyword가 들어가면 충돌
-export const MOCK_PRECHECK_CONFLICTS: Record<
-  string,
-  {
-    keyword: string;
-    with: { label: string; text: string; sentenceId: string };
-    reason: string;
-  }
-> = {
-  s5: {
-    keyword: '켠 경우',
-    with: {
-      label: 'R-11',
-      text: '주문이 완료되면 확인 메일을 반드시 보낸다.',
-      sentenceId: 's6',
-    },
-    reason:
-      '제안대로 바꾸면 이메일을 켜지 않은 사람은 주문 완료 메일을 못 받아요.',
-  },
-};
-
-// 새로 만드는 요구사항 · 이슈 번호
-export const MOCK_NEXT_REQUIREMENT_LABEL = 'R-44';
-export const MOCK_PRECHECK_DELAY_MS = 600;
