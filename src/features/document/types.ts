@@ -264,6 +264,14 @@ export interface MatchChoiceResponse {
   nextMatchId: number | null;
 }
 
+// 남은 확인 항목에 AI 추천을 한 번에 적용
+export interface MatchAcceptAiResponse {
+  // 이번에 AI 추천으로 정한 항목 수
+  applied: number;
+  // 아직 고르지 않은 확인 항목 수 (적용 뒤 0)
+  remaining: number;
+}
+
 export interface MatchCompleteResponse {
   // 재검사(REVERIFY) 작업
   jobId: number;

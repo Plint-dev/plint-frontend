@@ -14,6 +14,8 @@ interface NewVersionBannerProps {
   isCompleting: boolean;
   onSelect: (matchId: number) => void;
   onComplete: () => void;
+  // 남은 항목을 AI 추천대로 한 번에 확인
+  onAcceptAll: () => void;
 }
 
 interface CheckItemProps {
@@ -58,6 +60,7 @@ const NewVersionBanner = ({
   isCompleting,
   onSelect,
   onComplete,
+  onAcceptAll,
 }: NewVersionBannerProps) => {
   const [isConfirmedOpen, setIsConfirmedOpen] = useState(false);
   const pendingChecks = checks.filter((check) => check.finalChoice === null);
@@ -77,10 +80,23 @@ const NewVersionBanner = ({
         </p>
       </div>
       {checks.length > 0 && (
-        <p className="text-[13px] text-fg-sub">
-          AI가 새 버전을 확인하다가 확실하지 않은 곳이 {checks.length}개 있어요.
-          원문 검토를 시작하기 전에 확인해 주세요.
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="min-w-0 flex-1 text-[13px] text-fg-sub">
+            AI가 새 버전을 확인하다가 확실하지 않은 곳이 {checks.length}개
+            있어요. 원문 검토를 시작하기 전에 확인해 주세요.
+          </p>
+          {pendingChecks.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              isLoading={isCompleting}
+              onClick={onAcceptAll}
+            >
+              AI 추천대로 모두 확인
+            </Button>
+          )}
+        </div>
       )}
       <ul className="flex flex-col gap-2">
         {pendingChecks.map((check) => (
