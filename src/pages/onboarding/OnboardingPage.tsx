@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
 import useToast from '@/components/ui/useToast';
+import {
+  normalizeDomain,
+  validateTeamDomain,
+} from '@/features/team/emailDomain';
 import { useCreateTeam } from '@/features/team/hooks';
 import { cn } from '@/lib/cn';
 
@@ -63,6 +68,9 @@ const OPTIONS: StartOption[] = [
 const OnboardingPage = () => {
   const navigate = useNavigate();
   const [selected, setSelected] = useState<StartPath>('REVIEW');
+  // 팀을 만드는 ①·②만. 비워도 됨 (나중에 팀 설정에서)
+  const [domain, setDomain] = useState('');
+  const [domainError, setDomainError] = useState<string>();
   const { showToast } = useToast();
   const createTeam = useCreateTeam();
 
@@ -75,6 +83,12 @@ const OnboardingPage = () => {
       navigate(option.path, { replace: true });
       return;
     }
+    const error = validateTeamDomain(domain);
+    if (error) {
+      setDomainError(error);
+      return;
+    }
+    // TODO: 팀 도메인 API 연결 (TEAM-01에 normalizeDomain(domain) 보내기, 백엔드 준비 후)
     createTeam.mutate(
       { next: option.teamNext },
       {
@@ -153,6 +167,26 @@ const OnboardingPage = () => {
             );
           })}
         </div>
+
+        {OPTIONS.find((option) => option.value === selected)?.teamNext && (
+          <div className="w-[420px] max-w-full">
+            <Input
+              label="회사 메일 도메인 (선택)"
+              placeholder="groserylab.kr"
+              value={domain}
+              error={domainError}
+              hint={
+                normalizeDomain(domain)
+                  ? `@${normalizeDomain(domain)} 메일로 초대를 수락한 사람은 바로 팀에 들어와요`
+                  : '비워 두면 초대할 사람의 메일을 지정해서 초대해요. 팀 설정에서 나중에 정할 수 있어요'
+              }
+              onChange={(event) => {
+                setDomain(event.target.value);
+                setDomainError(undefined);
+              }}
+            />
+          </div>
+        )}
 
         <Button
           size="lg"
