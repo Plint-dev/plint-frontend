@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import StatusDot from '@/components/ui/StatusDot';
 import { cn } from '@/lib/cn';
 
-import type { ChangeKind, RequirementChange } from '@/mocks/compare';
+import type { ChangeKind, RequirementChange } from '@/components/compare/types';
 
 interface ChangeRowProps {
   change: RequirementChange;
