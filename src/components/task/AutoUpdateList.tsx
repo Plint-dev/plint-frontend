@@ -2,24 +2,42 @@ import { useState } from 'react';
 
 import { cn } from '@/lib/cn';
 
-import type { AutoChange, UpdateAutoGroup } from '@/mocks/task';
+import type {
+  TaskUpdateAutoItem,
+  TaskUpdateChange,
+  TaskUpdateDetail,
+} from '@/features/task/types';
+
+type AutoGroup = TaskUpdateDetail['auto'][number];
 
 interface AutoUpdateListProps {
-  groups: UpdateAutoGroup[];
-  // 체크를 푼 항목은 이번 적용에서 빠짐
-  enabledIds: number[];
-  onToggle: (id: number) => void;
+  groups: AutoGroup[];
+  // 체크를 풀면 이번 적용에서 빠짐 (서버에 SKIPPED로 남음)
+  onToggle: (item: TaskUpdateAutoItem) => void;
+  isSaving: boolean;
 }
 
-const CHANGE: Record<AutoChange, { label: string; dot: string; text: string }> =
-  {
-    ADD: { label: '추가', dot: 'bg-success', text: 'text-success' },
-    MODIFY: { label: '수정', dot: 'bg-warning', text: 'text-warning' },
-    DELETE: { label: '삭제', dot: 'bg-dot-gray', text: 'text-fg-sub' },
-  };
+const NO_REQUIREMENT_LABEL = '연결 요구사항 없음';
 
-const countText = (group: UpdateAutoGroup) =>
-  (['MODIFY', 'DELETE', 'ADD'] as AutoChange[])
+const groupKey = (group: AutoGroup) =>
+  group.requirement?.requirementId ?? 'none';
+
+const groupLabel = (group: AutoGroup) =>
+  group.requirement
+    ? `${group.requirement.label} ${group.requirement.text}`
+    : NO_REQUIREMENT_LABEL;
+
+const CHANGE: Record<
+  TaskUpdateChange,
+  { label: string; dot: string; text: string }
+> = {
+  ADD: { label: '추가', dot: 'bg-success', text: 'text-success' },
+  MODIFY: { label: '수정', dot: 'bg-warning', text: 'text-warning' },
+  DELETE: { label: '삭제', dot: 'bg-dot-gray', text: 'text-fg-sub' },
+};
+
+const countText = (group: AutoGroup) =>
+  (['MODIFY', 'DELETE', 'ADD'] as TaskUpdateChange[])
     .map((change) => ({
       change,
       count: group.items.filter((item) => item.change === change).length,
@@ -31,20 +49,21 @@ const countText = (group: UpdateAutoGroup) =>
 // 10j 바로 적용해도 괜찮아요: 요구사항별로 펼쳐서 확인 (첫 묶음은 펼친 채로)
 const AutoUpdateList = ({
   groups,
-  enabledIds,
   onToggle,
+  isSaving,
 }: AutoUpdateListProps) => {
-  const [openGroups, setOpenGroups] = useState<string[]>(
-    groups.slice(0, 1).map((group) => group.requirement),
+  const [openGroups, setOpenGroups] = useState<(number | 'none')[]>(
+    groups.slice(0, 1).map(groupKey),
   );
 
   return (
     <ul className="overflow-hidden rounded-xl bg-subtle">
       {groups.map((group) => {
-        const isOpen = openGroups.includes(group.requirement);
+        const key = groupKey(group);
+        const isOpen = openGroups.includes(key);
         return (
           <li
-            key={group.requirement}
+            key={key}
             className="border-line text-[13px] leading-normal [&:not(:last-child)]:border-b"
           >
             <button
@@ -53,8 +72,8 @@ const AutoUpdateList = ({
               onClick={() =>
                 setOpenGroups(
                   isOpen
-                    ? openGroups.filter((item) => item !== group.requirement)
-                    : [...openGroups, group.requirement],
+                    ? openGroups.filter((item) => item !== key)
+                    : [...openGroups, key],
                 )
               }
               className="flex w-full cursor-pointer items-center gap-3 px-4 py-3.5 text-left"
@@ -69,19 +88,20 @@ const AutoUpdateList = ({
                 ▶
               </span>
               <span className="flex-1 text-sm font-medium">
-                {group.requirement}
+                {groupLabel(group)}
               </span>
               <span className="text-xs text-fg-sub">{countText(group)}</span>
             </button>
             {isOpen && (
               <ul className="flex flex-col gap-2 px-4 pb-4">
                 {group.items.map((item) => (
-                  <li key={item.id}>
+                  <li key={item.itemId}>
                     <label className="flex cursor-pointer items-center gap-3">
                       <input
                         type="checkbox"
-                        checked={enabledIds.includes(item.id)}
-                        onChange={() => onToggle(item.id)}
+                        checked={item.status === 'PENDING'}
+                        disabled={isSaving}
+                        onChange={() => onToggle(item)}
                         className="size-4 shrink-0 cursor-pointer accent-primary"
                       />
                       <span
@@ -100,10 +120,10 @@ const AutoUpdateList = ({
                         {CHANGE[item.change].label}
                       </span>
                       <span className="min-w-0 flex-1 truncate">
-                        {item.taskLabel}{' '}
-                        {item.before
+                        {item.task && `${item.task} `}
+                        {item.before && item.after
                           ? `${item.before} → ${item.after}`
-                          : item.after}
+                          : (item.after ?? item.before)}
                       </span>
                     </label>
                   </li>
