@@ -20,6 +20,8 @@ export interface CalendarItem {
   title: string;
   className: string;
   link?: string;
+  // 누르면 열 것 (내가 만든 일정 고치기)
+  onClick?: () => void;
 }
 
 interface ScheduleCalendarProps {
@@ -70,6 +72,21 @@ const ItemBox = ({ item }: { item: CalendarItem }) => {
     'flex h-5 min-w-0 items-center truncate rounded-[3px] px-1.5 text-[11px] leading-normal font-medium',
     item.className,
   );
+  if (item.onClick) {
+    return (
+      <button
+        type="button"
+        title={item.title}
+        onClick={item.onClick}
+        className={cn(
+          className,
+          'cursor-pointer text-left hover:brightness-95',
+        )}
+      >
+        <span className="truncate">{item.label}</span>
+      </button>
+    );
+  }
   return item.link ? (
     <Link
       to={item.link}

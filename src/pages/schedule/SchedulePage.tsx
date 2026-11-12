@@ -7,6 +7,7 @@ import ScheduleCalendar from '@/components/schedule/ScheduleCalendar';
 import ScheduleCreateModal from '@/components/schedule/ScheduleCreateModal';
 import {
   addMonths,
+  diffDays,
   endOfMonth,
   formatDot,
   formatMonth,
@@ -18,20 +19,19 @@ import {
   SCHEDULE_KINDS,
 } from '@/components/schedule/scheduleLabels';
 import Button from '@/components/ui/Button';
+import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { useMember } from '@/features/auth/member';
+import { useCalendar, useScheduleMutations } from '@/features/schedule/hooks';
+import { useCurrentProject } from '@/features/team/hooks';
+import { getErrorMessage, isApiError } from '@/lib/apiError';
+import { todayInSeoul } from '@/lib/date';
 import { canSeeScheduleTasks } from '@/lib/permission';
-import {
-  MOCK_SCHEDULE_EVENTS,
-  MOCK_SCHEDULE_TASKS,
-  MOCK_SCHEDULE_TODAY,
-  MOCK_SCHEDULE_VIEWER,
-} from '@/mocks/schedule';
 
 import type { SchedulePeriod } from '@/components/schedule/PeriodPopover';
 import type { CalendarItem } from '@/components/schedule/ScheduleCalendar';
 import type { ScheduleDraft } from '@/components/schedule/ScheduleCreateModal';
-import type { ScheduleEvent, ScheduleKind } from '@/mocks/schedule';
+import type { CalendarEvent, ScheduleKind } from '@/features/schedule/types';
 
 // 내 태스크만 켜고 끈 상태를 다음 방문에도 유지
 const MY_TASKS_KEY = 'plint:schedule-my-tasks';
@@ -52,21 +52,31 @@ const saveMyTasksOnly = (value: boolean) => {
   }
 };
 
-const eventLabel = (event: ScheduleEvent) => {
-  const icon = SCHEDULE_KIND[event.kind].icon;
-  const time = event.startTime ? ` ${event.startTime}` : '';
-  return `${icon ? `${icon} ` : ''}${event.title}${time}`;
+// 조회는 최대 6개월. 앞뒤 주까지 받으면 넘칠 때는 고른 기간만 받음
+const MAX_QUERY_DAYS = 180;
+
+const SAVE_ERROR_MESSAGES = {
+  COMMON_500_INTERNAL_ERROR:
+    '일정 저장 중 오류가 발생했습니다. 다시 시도해 주세요.',
+};
+
+const eventKind = (event: CalendarEvent): ScheduleKind => {
+  if (event.interview) return 'INTERVIEW';
+  return event.visibility === 'PERSONAL' ? 'PERSONAL' : 'TEAM';
+};
+
+const itemLabel = (kind: ScheduleKind, title: string, time?: string | null) => {
+  const icon = SCHEDULE_KIND[kind].icon;
+  return `${icon ? `${icon} ` : ''}${title}${time ? ` ${time}` : ''}`;
 };
 
 // 12a 일정 · 캘린더 (관리자 · 기획) · 12f 내 태스크만 (개발 직무)
 const SchedulePage = () => {
   const { showToast } = useToast();
+  const showApiError = useApiErrorToast();
   const hasTasks = canSeeScheduleTasks(useMember().team);
-  // TODO: 오늘은 실제 날짜(Asia/Seoul)로 교체. 지금은 목업 데이터가 있는 날
-  const today = MOCK_SCHEDULE_TODAY;
-
-  // TODO: 일정 API 연결. 지금은 받은 목록을 화면에서 거름
-  const [events, setEvents] = useState(() => [...MOCK_SCHEDULE_EVENTS]);
+  const { projectsQuery, project } = useCurrentProject();
+  const [today] = useState(todayInSeoul);
   const [month, setMonth] = useState(startOfMonth(today));
   const [period, setPeriod] = useState<SchedulePeriod | null>(null);
   const [kinds, setKinds] = useState<ScheduleKind[]>(SCHEDULE_KINDS);
@@ -75,6 +85,7 @@ const SchedulePage = () => {
     'period' | 'kind' | 'legend' | null
   >(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
   const close = useCallback(() => setOpenTarget(null), []);
   const toggle = (target: 'period' | 'kind' | 'legend') =>
     setOpenTarget(openTarget === target ? null : target);
@@ -84,42 +95,104 @@ const SchedulePage = () => {
   const weeks = weeksBetween(rangeStart, rangeEnd);
   const viewStart = weeks[0][0];
   const viewEnd = weeks[weeks.length - 1][6];
+  // 지난달 · 다음 달 칸까지 받음 (6개월을 넘으면 고른 기간만)
+  const isViewTooLong = diffDays(viewStart, viewEnd) > MAX_QUERY_DAYS;
+  const calendarQuery = useCalendar(project?.projectId, {
+    from: isViewTooLong ? rangeStart : viewStart,
+    to: isViewTooLong ? rangeEnd : viewEnd,
+    myTasksOnly: hasTasks && isMyTasksOnly,
+  });
+  const { createEvent, updateEvent, deleteEvent } = useScheduleMutations(
+    project?.projectId,
+  );
+  const calendar = calendarQuery.data;
 
-  const eventItems: CalendarItem[] = events
-    .filter((event) => kinds.includes(event.kind))
-    .map((event) => ({
-      key: `event-${event.id}`,
-      start: event.startDate,
-      end: event.endDate,
-      label: eventLabel(event),
-      title: eventLabel(event),
-      className: SCHEDULE_KIND[event.kind].className,
-      link: event.link,
-    }));
+  const eventItems: CalendarItem[] = (calendar?.events ?? [])
+    .filter((event) => kinds.includes(eventKind(event)))
+    .map((event) => {
+      const kind = eventKind(event);
+      const label = itemLabel(kind, event.title, event.startTime);
+      return {
+        key: `event-${event.eventId}`,
+        start: event.startDate,
+        end: event.endDate,
+        label,
+        title: label,
+        className: SCHEDULE_KIND[kind].className,
+        // 면접 자동 일정은 팀원 모집에서만 바꿈
+        onClick:
+          event.mine && !event.interview
+            ? () => setEditingEvent(event)
+            : undefined,
+      };
+    });
+
+  const versionItems: CalendarItem[] = kinds.includes('VERSION')
+    ? (calendar?.versions ?? []).map((version) => {
+        const title =
+          version.changeCount > 0
+            ? `${version.version} · 변경 ${version.changeCount}`
+            : version.version;
+        const label = itemLabel('VERSION', title);
+        return {
+          key: `version-${version.versionId}`,
+          start: version.date,
+          end: version.date,
+          label,
+          title: label,
+          className: SCHEDULE_KIND.VERSION.className,
+          // TODO: #50 버전 비교 연결 후 이 버전으로 열기
+          link: '/documents/compare',
+        };
+      })
+    : [];
+
+  const decisionItems: CalendarItem[] = (calendar?.decisions ?? [])
+    .map((decision) => ({
+      decision,
+      kind: (decision.kind === 'DECIDED'
+        ? 'DECISION_DONE'
+        : 'DECISION_DUE') as ScheduleKind,
+    }))
+    .filter(({ kind }) => kinds.includes(kind))
+    .map(({ decision, kind }) => {
+      const label = itemLabel(
+        kind,
+        `${decision.label} ${kind === 'DECISION_DONE' ? '결정' : '결정 기한'}`,
+      );
+      return {
+        key: `decision-${decision.kind}-${decision.issueId}`,
+        start: decision.date,
+        end: decision.date,
+        label,
+        title: label,
+        className: SCHEDULE_KIND[kind].className,
+        link: `/issues/${decision.issueId}`,
+      };
+    });
 
   const taskItems: CalendarItem[] = hasTasks
-    ? MOCK_SCHEDULE_TASKS.filter(
-        (task) => !isMyTasksOnly || task.assignee === MOCK_SCHEDULE_VIEWER,
-      ).map((task) => {
-        const label = task.blockedBy
-          ? `잠김 · ${task.label} · ${task.blockedBy} 결정 전까지 시작 못 함`
-          : `${task.label} ${task.title}`;
+    ? (calendar?.tasks ?? []).map((task) => {
+        const label = `${task.label} ${task.title}`;
         return {
-          key: `task-${task.id}`,
+          key: `task-${task.taskId}`,
           start: task.startDate,
           end: task.endDate,
           label,
           title: label,
-          className: task.blockedBy
-            ? 'border border-dashed border-conflict bg-surface font-normal text-conflict'
-            : 'border border-primary bg-surface font-normal text-fg',
-          link: `/tasks/${task.id}`,
+          className: 'border border-primary bg-surface font-normal text-fg',
+          link: `/tasks/${task.taskId}`,
         };
       })
     : [];
 
   // 태스크 막대가 위 줄을 먼저 차지 (12f)
-  const items = [...taskItems, ...eventItems];
+  const items = [
+    ...taskItems,
+    ...versionItems,
+    ...decisionItems,
+    ...eventItems,
+  ];
   const visibleCount = items.filter(
     (item) => item.start <= rangeEnd && item.end >= rangeStart,
   ).length;
@@ -132,35 +205,93 @@ const SchedulePage = () => {
     setMonth(startOfMonth(today));
   };
 
-  const handleCreate = (draft: ScheduleDraft) => {
-    // TODO: 일정 추가 API 연결. 실패하면 창을 닫지 않고 "일정 저장 중 오류가 발생했습니다. 다시 시도해 주세요." 토스트
-    const created: ScheduleEvent = {
-      id: Math.max(0, ...events.map((event) => event.id)) + 1,
-      kind: draft.visibility === 'PERSONAL' ? 'PERSONAL' : 'TEAM',
-      title: draft.title,
-      startDate: draft.startDate,
-      endDate: draft.endDate,
-      startTime: draft.startTime,
-      endTime: draft.endTime,
-      visibility: draft.visibility,
-      memo: draft.memo,
-    };
-    setEvents([...events, created]);
-    // 추가한 일정이 안 보이면 그 달로 이동
+  // 저장한 일정이 보이게: 안 보이는 달이면 그 달로, 종류(팀 · 개인)를 꺼 뒀으면 다시 켬
+  const reveal = (draft: ScheduleDraft) => {
     if (draft.startDate < rangeStart || draft.startDate > rangeEnd) {
       setPeriod(null);
       setMonth(startOfMonth(draft.startDate));
     }
-    // 추가한 일정 종류(팀 · 개인)를 꺼 뒀으면 다시 켬
-    if (!kinds.includes(created.kind)) {
+    const kind: ScheduleKind =
+      draft.visibility === 'PERSONAL' ? 'PERSONAL' : 'TEAM';
+    if (!kinds.includes(kind)) {
       setKinds(
-        SCHEDULE_KINDS.filter(
-          (kind) => kind === created.kind || kinds.includes(kind),
-        ),
+        SCHEDULE_KINDS.filter((item) => item === kind || kinds.includes(item)),
       );
     }
-    showToast({ message: '일정을 추가했어요' });
   };
+
+  // 실패하면 창을 닫지 않음
+  const showSaveError = (error: unknown) => {
+    if (isApiError(error, 'COMMON_403_FORBIDDEN')) {
+      showApiError(error);
+      return;
+    }
+    showToast({
+      type: 'error',
+      message: getErrorMessage(error, SAVE_ERROR_MESSAGES),
+    });
+  };
+
+  const handleSubmit = async (draft: ScheduleDraft) => {
+    const body = {
+      title: draft.title,
+      visibility: draft.visibility,
+      startDate: draft.startDate,
+      endDate: draft.endDate,
+      startTime: draft.startTime,
+      endTime: draft.endTime,
+    };
+    try {
+      if (editingEvent) {
+        await updateEvent.mutateAsync({
+          eventId: editingEvent.eventId,
+          // 시간 · 메모를 비우면 지움
+          body: { ...body, memo: draft.memo, clearTime: !draft.startTime },
+        });
+      } else {
+        await createEvent.mutateAsync({
+          ...body,
+          memo: draft.memo || undefined,
+        });
+      }
+    } catch (error) {
+      showSaveError(error);
+      throw error;
+    }
+    reveal(draft);
+    showToast({
+      message: editingEvent ? '일정을 고쳤어요' : '일정을 추가했어요',
+    });
+  };
+
+  const handleDelete = async () => {
+    if (!editingEvent) return;
+    try {
+      await deleteEvent.mutateAsync(editingEvent.eventId);
+    } catch (error) {
+      showApiError(error);
+      throw error;
+    }
+    showToast({ message: '일정을 삭제했어요' });
+  };
+
+  const closeModal = () => {
+    setIsCreateOpen(false);
+    setEditingEvent(null);
+  };
+
+  if (projectsQuery.isError && !project) {
+    return (
+      <div className="flex flex-col items-start gap-3 py-16 leading-normal">
+        <p className="text-sm font-semibold">
+          {getErrorMessage(projectsQuery.error)}
+        </p>
+        <Button variant="outline" onClick={() => void projectsQuery.refetch()}>
+          다시 시도
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -260,6 +391,7 @@ const SchedulePage = () => {
             variant="secondary"
             size="sm"
             className="bg-secondary"
+            disabled={!project}
             onClick={() => setIsCreateOpen(true)}
           >
             + 일정
@@ -274,25 +406,45 @@ const SchedulePage = () => {
           items={items}
         />
 
-        {visibleCount === 0 && (
+        {calendarQuery.isError && !calendar && (
+          <div className="flex flex-col items-center gap-3 py-2 leading-normal">
+            <p className="text-[13px] text-fg-sub">
+              {getErrorMessage(calendarQuery.error)}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void calendarQuery.refetch()}
+            >
+              다시 시도
+            </Button>
+          </div>
+        )}
+        {calendarQuery.isSuccess && visibleCount === 0 && (
           <p className="py-2 text-center text-[13px] leading-normal text-fg-sub">
             이 기간에 일정이 없어요
           </p>
         )}
-        {hasTasks && isMyTasksOnly && !hasMyTasksInView && visibleCount > 0 && (
-          <p className="py-2 text-center text-[13px] leading-normal text-fg-sub">
-            담당 중인 태스크가 없습니다.
-          </p>
-        )}
+        {calendarQuery.isSuccess &&
+          hasTasks &&
+          isMyTasksOnly &&
+          !hasMyTasksInView &&
+          visibleCount > 0 && (
+            <p className="py-2 text-center text-[13px] leading-normal text-fg-sub">
+              담당 중인 태스크가 없습니다.
+            </p>
+          )}
       </section>
 
       <ScheduleCreateModal
-        isOpen={isCreateOpen}
+        isOpen={isCreateOpen || Boolean(editingEvent)}
         defaultDate={
           rangeStart <= today && today <= rangeEnd ? today : rangeStart
         }
-        onClose={() => setIsCreateOpen(false)}
-        onSubmit={handleCreate}
+        event={editingEvent}
+        onClose={closeModal}
+        onSubmit={handleSubmit}
+        onDelete={editingEvent ? handleDelete : undefined}
       />
     </div>
   );

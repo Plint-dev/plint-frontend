@@ -8,7 +8,7 @@ import {
 import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Popover from '@/components/ui/Popover';
 
-import type { ScheduleKind } from '@/mocks/schedule';
+import type { ScheduleKind } from '@/features/schedule/types';
 
 interface KindFilterPopoverProps {
   kinds: ScheduleKind[];
