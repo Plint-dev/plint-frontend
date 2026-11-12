@@ -7,6 +7,8 @@ import type {
   TeamCreateResponse,
   MemberRemoveResponse,
   MemberUpdateRequest,
+  NotificationSettings,
+  NotificationSettingsRequest,
   TeamInfo,
   TeamInvite,
   TeamInviteCreateRequest,
@@ -70,6 +72,14 @@ export const teamApi = {
   // TEAM-16 승인 대기 멤버 거절
   rejectInvite: (teamId: number, inviteId: number) =>
     http.post(`/teams/${teamId}/invites/${inviteId}/reject`),
+  // TEAM-17 팀 알림 설정 조회
+  getNotificationSettings: (teamId: number) =>
+    http.get<NotificationSettings>(`/teams/${teamId}/notification-settings`),
+  // TEAM-18 팀 알림 설정 저장
+  saveNotificationSettings: (
+    teamId: number,
+    body: NotificationSettingsRequest,
+  ) => http.put(`/teams/${teamId}/notification-settings`, body),
   // TEAM-19 프로젝트 목록 조회
   getProjects: (teamId: number) =>
     http.get<ProjectSummary[]>(`/teams/${teamId}/projects`),

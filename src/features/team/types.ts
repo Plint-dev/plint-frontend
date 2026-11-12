@@ -184,3 +184,35 @@ export interface TeamInviteCreateResponse {
   inviteUrl: string;
   expiresAt: string;
 }
+
+// TEAM-17 · 18 팀 알림 설정
+// 즉시: 바로 메일 · 요약: 요약 메일 받을 시간에 모아서 · 끄기
+export type NotifyMode = 'INSTANT' | 'DIGEST' | 'OFF';
+
+export type NotifyGroup =
+  'DOCUMENT' | 'ISSUE' | 'TASK' | 'FEEDBACK' | 'TEAM' | 'RECRUIT';
+
+export interface NotificationSettingItem {
+  type: string;
+  group: NotifyGroup;
+  mode: NotifyMode;
+  // true면 바꿀 수 없음 (내가 담당자인 이슈는 늘 즉시)
+  locked: boolean;
+}
+
+export interface NotificationSettings {
+  items: NotificationSettingItem[];
+  // 'HH:mm' 1~3개
+  digestTimes: string[];
+  // 꺼져 있으면 start · end가 null
+  dnd: { enabled: boolean; start: string | null; end: string | null };
+}
+
+// items는 바꿀 종류만, digestTimes · dnd는 안 보내면 그대로
+export interface NotificationSettingsRequest {
+  items?: { type: string; mode: NotifyMode }[];
+  digestTimes?: string[];
+  dnd?: { enabled: boolean; start?: string; end?: string };
+}
+
+export const MAX_DIGEST_TIMES = 3;
