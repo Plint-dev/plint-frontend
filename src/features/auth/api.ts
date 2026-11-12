@@ -9,7 +9,6 @@ import type {
   GoogleAuthorizeResponse,
   InviteAcceptResponse,
   InviteInfo,
-  InviteRemindResponse,
   LoginRequest,
   LoginResponse,
   Me,
@@ -45,7 +44,4 @@ export const authApi = {
   // AUTH-11 초대 수락
   acceptInvite: (token: string) =>
     http.post<InviteAcceptResponse>(`${invitePath(token)}/accept`),
-  // AUTH-12 승인 요청 다시 보내기 (1시간에 한 번)
-  remindInvite: (token: string) =>
-    http.post<InviteRemindResponse>(`${invitePath(token)}/remind`),
 };

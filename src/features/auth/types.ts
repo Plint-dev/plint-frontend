@@ -81,6 +81,7 @@ export interface InviteInfo {
   accountExists: boolean;
 }
 
+// TODO: 승인 대기 흐름 제거. 백엔드가 PENDING_APPROVAL을 없애면 지움
 export type TeamMemberStatus = 'PENDING_APPROVAL' | 'ACTIVE' | 'REMOVED';
 
 // AUTH-09 내 정보의 팀 하나 (승인 대기 팀도 들어옴)
@@ -112,8 +113,4 @@ export interface Me {
 export interface InviteAcceptResponse {
   teamId: number;
   memberStatus: TeamMemberStatus;
-}
-
-export interface InviteRemindResponse {
-  nextAvailableAt: string;
 }

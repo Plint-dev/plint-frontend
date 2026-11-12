@@ -6,7 +6,6 @@ import PageLayout from '@/components/layout/PageLayout';
 import AuthCallbackPage from '@/pages/auth/AuthCallbackPage';
 import EmailVerifyPage from '@/pages/auth/EmailVerifyPage';
 import InviteAcceptPage from '@/pages/auth/InviteAcceptPage';
-import InvitePendingPage from '@/pages/auth/InvitePendingPage';
 import InviteWaitingPage from '@/pages/auth/InviteWaitingPage';
 import LoginPage from '@/pages/auth/LoginPage';
 import SignupPage from '@/pages/auth/SignupPage';
@@ -51,7 +50,6 @@ const router = createBrowserRouter([
   { path: '/signup/verify', element: <EmailVerifyPage /> },
   { path: '/invite/:inviteCode', element: <InviteAcceptPage /> },
   { path: '/invite-waiting', element: <InviteWaitingPage /> },
-  { path: '/invite-pending', element: <InvitePendingPage /> },
   { path: '/auth/callback', element: <AuthCallbackPage /> },
 
   // 16 가입 후 선택

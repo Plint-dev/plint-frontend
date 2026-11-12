@@ -85,7 +85,7 @@ export const useInvite = (token: string) =>
     enabled: Boolean(token),
   });
 
-// 수락한 팀을 고르고, 수락 전 내 정보(/me)는 버림 (예전 정보로 가입 후 선택 · 승인 대기로 보내지 않게)
+// 수락한 팀을 고르고, 수락 전 내 정보(/me)는 버림 (예전 정보로 가입 후 선택으로 보내지 않게)
 // 다음 화면이 /me를 새로 받고, 실패하면 그 화면의 다시 시도로 /me만 다시 부름 (초대 수락은 다시 보내지 않음)
 export const useAcceptInvite = () => {
   const queryClient = useQueryClient();
@@ -106,9 +106,6 @@ export const useAcceptInvite = () => {
     },
   });
 };
-
-export const useRemindInvite = () =>
-  useMutation({ mutationFn: authApi.remindInvite });
 
 // 401이면 지울 세션이 이미 없음 (쿠키 없음 · 만료) → 로그아웃된 것으로 봄
 const ignoreUnauthorized = (error: unknown) => {

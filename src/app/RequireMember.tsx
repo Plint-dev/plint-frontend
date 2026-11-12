@@ -9,8 +9,9 @@ import { useAuthStore } from '@/store/authStore';
 import { useTeamStore } from '@/store/teamStore';
 
 // 로그인 후 화면 가드
-// 로그인 안 함 → 로그인 · 승인된 팀 없이 승인 대기만 → 승인 대기 · 팀이 없음 → 가입 후 선택
-// 서버 로그인 결과(NextStep)와 같은 순서 (ACTIVE → HOME, PENDING_APPROVAL → 승인 대기, 그 외 → ONBOARDING)
+// 로그인 안 함 → 로그인 · 합류한 팀이 없음 → 가입 후 선택
+// 초대를 수락하면 도메인 · 초대 메일 확인으로 바로 합류해서 승인 대기 화면이 없음
+// TODO: 백엔드가 승인 대기(PENDING_APPROVAL) 팀을 없애면 서버 로그인 결과(NextStep)와 다시 맞춤
 const RequireMember = () => {
   const isLoggedIn = useAuthStore((state) => Boolean(state.accessToken));
   const currentTeamId = useTeamStore((state) => state.currentTeamId);
@@ -44,14 +45,7 @@ const RequireMember = () => {
     );
   }
 
-  if (!member) {
-    const isPending = me.teams.some(
-      (team) => team.status === 'PENDING_APPROVAL',
-    );
-    return (
-      <Navigate to={isPending ? '/invite-pending' : '/onboarding'} replace />
-    );
-  }
+  if (!member) return <Navigate to="/onboarding" replace />;
 
   return (
     <MemberContext value={member}>
