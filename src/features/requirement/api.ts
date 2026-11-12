@@ -2,6 +2,9 @@ import { http } from '@/lib/axios';
 
 import type {
   PriorityUpdateResponse,
+  RequirementAddRequest,
+  RequirementAddResponse,
+  RequirementPrecheckResponse,
   RequirementDetail,
   RequirementListParams,
   RequirementListResponse,
@@ -30,4 +33,19 @@ export const requirementApi = {
     http.patch<PriorityUpdateResponse>(`/requirements/${requirementId}`, {
       priority,
     }),
+  // REQ-05 사전 충돌 검사 (관리자 기획자만, AI가 최신 버전 요구사항과 비교)
+  precheck: (projectId: number, text: string) =>
+    http.post<RequirementPrecheckResponse>(
+      `/projects/${projectId}/requirements/precheck`,
+      { text },
+    ),
+  // REQ-04 원문에서 요구사항 추가 (관리자 기획자만). 그날의 작은 버전이 생김
+  addRequirement: (projectId: number, request: RequirementAddRequest) =>
+    http.post<RequirementAddResponse>(
+      `/projects/${projectId}/requirements`,
+      request,
+    ),
+  // REQ-06 추가 되돌리기 (추가 후 3초 안에만)
+  undoAdd: (requirementId: number) =>
+    http.delete<void>(`/requirements/${requirementId}`),
 };
