@@ -31,7 +31,7 @@ export const MOCK_NOTIFICATIONS: AppNotification[] = [
   },
   {
     id: 4,
-    title: 'minsu@groserylab.kr 님이 팀 합류 승인을 기다려요',
+    title: 'minsu@groserylab.kr 님이 팀에 합류했어요',
     link: '/members',
     read: false,
     createdAt: '2026-10-13T18:20:00+09:00',

@@ -8,14 +8,12 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
 import SegmentedControl from '@/components/ui/SegmentedControl';
-import Textarea from '@/components/ui/Textarea';
 
-import type { TeamRule, TeamRuleCategory } from '@/mocks/teamRule';
+import type { TeamRule, TeamRuleCategory } from '@/features/team-rule/types';
 
 export interface TeamRuleDraft {
-  text: string;
+  content: string;
   category: TeamRuleCategory;
-  description: string;
 }
 
 interface TeamRuleFormModalProps {
@@ -25,6 +23,7 @@ interface TeamRuleFormModalProps {
   rules: TeamRule[];
   // 수정 확인 창(14d)이 떠 있는 동안 잠깐 숨김. 확인 창에서 취소하면 입력한 그대로 다시 보임
   isHidden?: boolean;
+  isSubmitting?: boolean;
   onClose: () => void;
   onSubmit: (draft: TeamRuleDraft) => void;
 }
@@ -34,23 +33,20 @@ const TeamRuleFormModal = ({
   rule,
   rules,
   isHidden = false,
+  isSubmitting = false,
   onClose,
   onSubmit,
 }: TeamRuleFormModalProps) => {
   const titleId = useId();
-  const [text, setText] = useState(rule?.text ?? '');
+  const [text, setText] = useState(rule?.content ?? '');
   const [category, setCategory] = useState<TeamRuleCategory>(
     rule?.category ?? 'TEAM',
   );
-  const [description, setDescription] = useState(rule?.description ?? '');
   const [error, setError] = useState<string>();
 
   const isEdit = Boolean(rule);
   const isUnchanged =
-    isEdit &&
-    text.trim() === rule?.text &&
-    category === rule?.category &&
-    description.trim() === (rule?.description ?? '');
+    isEdit && text.trim() === rule?.content && category === rule?.category;
 
   const handleSubmit = () => {
     const trimmed = text.trim();
@@ -59,13 +55,13 @@ const TeamRuleFormModal = ({
       return;
     }
     const isDuplicate = rules.some(
-      (item) => item.id !== rule?.id && item.text === trimmed,
+      (item) => item.ruleId !== rule?.ruleId && item.content === trimmed,
     );
     if (isDuplicate) {
       setError('이미 등록되어 있는 팀 규칙입니다');
       return;
     }
-    onSubmit({ text: trimmed, category, description: description.trim() });
+    onSubmit({ content: trimmed, category });
   };
 
   return (
@@ -121,19 +117,16 @@ const TeamRuleFormModal = ({
             size="sm"
           />
         </div>
-        <Textarea
-          variant="dialog"
-          label="설명 (선택)"
-          placeholder="왜 필요한 규칙인지 적어 두면 이슈 설명에 함께 보여요"
-          rows={3}
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-        />
         <div className="flex justify-end gap-2">
           <Button variant="secondary" size="md" onClick={onClose}>
             취소
           </Button>
-          <Button type="submit" size="md" disabled={isUnchanged}>
+          <Button
+            type="submit"
+            size="md"
+            disabled={isUnchanged}
+            isLoading={isSubmitting}
+          >
             {isEdit ? '저장' : '추가'}
           </Button>
         </div>

@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 
+import TeamDomainForm from '@/components/member/TeamDomainForm';
 import Avatar from '@/components/ui/Avatar';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -15,7 +16,7 @@ interface TeamInfoFormProps {
   teamId: number;
 }
 
-// 15 팀 설정 · 팀 정보 (대표 관리자). 로고 파일 올리기는 서버 파일 저장소 준비 후
+// 15c 팀 설정 · 팀 정보 (대표 관리자). 로고 파일 올리기는 서버 파일 저장소 준비 후
 const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
   const teamQuery = useTeam(teamId);
   const updateTeam = useUpdateTeam(teamId);
@@ -90,77 +91,82 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      aria-labelledby={titleId}
-      className="flex w-[680px] max-w-full flex-col gap-5 rounded-xl bg-subtle p-5"
-    >
-      <h2
-        id={titleId}
-        className="border-b border-line pb-3 text-[15px] leading-normal font-semibold"
+    <div className="flex flex-col gap-6">
+      <form
+        onSubmit={handleSubmit}
+        aria-labelledby={titleId}
+        className="flex w-[680px] max-w-full flex-col gap-5 rounded-xl bg-subtle p-5"
       >
-        팀 정보
-      </h2>
+        <h2
+          id={titleId}
+          className="border-b border-line pb-3 text-[15px] leading-normal font-semibold"
+        >
+          팀 정보
+        </h2>
 
-      <div className="flex items-center gap-4">
-        {team.logoUrl && team.logoUrl !== brokenLogoUrl ? (
-          <img
-            src={team.logoUrl}
-            alt={`${team.name} 로고`}
-            onError={() => setBrokenLogoUrl(team.logoUrl ?? undefined)}
-            className="size-14 rounded-xl object-cover"
-          />
-        ) : (
-          <Avatar name={team.name} size="xl" shape="rounded" />
-        )}
-        <div className="flex flex-col gap-1 leading-normal">
-          <span className="text-sm font-semibold">{team.name}</span>
-          <span className="text-xs text-fg-sub">멤버 {team.memberCount}명</span>
+        <div className="flex items-center gap-4">
+          {team.logoUrl && team.logoUrl !== brokenLogoUrl ? (
+            <img
+              src={team.logoUrl}
+              alt={`${team.name} 로고`}
+              onError={() => setBrokenLogoUrl(team.logoUrl ?? undefined)}
+              className="size-14 rounded-xl object-cover"
+            />
+          ) : (
+            <Avatar name={team.name} size="xl" shape="rounded" />
+          )}
+          <div className="flex flex-col gap-1 leading-normal">
+            <span className="text-sm font-semibold">{team.name}</span>
+            <span className="text-xs text-fg-sub">
+              멤버 {team.memberCount}명
+            </span>
+          </div>
+          {team.logoUrl && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="ml-auto"
+              disabled={updateTeam.isPending}
+              onClick={() => setIsRemoveLogoOpen(true)}
+            >
+              로고 지우기
+            </Button>
+          )}
         </div>
-        {team.logoUrl && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="ml-auto"
-            disabled={updateTeam.isPending}
-            onClick={() => setIsRemoveLogoOpen(true)}
-          >
-            로고 지우기
-          </Button>
-        )}
-      </div>
 
-      <Input
-        label="팀 이름"
-        value={name}
-        maxLength={TEAM_NAME_MAX_LENGTH}
-        error={nameError}
-        hint={`${name.length}/${TEAM_NAME_MAX_LENGTH}`}
-        onChange={(event) => {
-          setDraftName(event.target.value);
-          setNameError(undefined);
-        }}
-      />
+        <Input
+          label="팀 이름"
+          value={name}
+          maxLength={TEAM_NAME_MAX_LENGTH}
+          error={nameError}
+          hint={`${name.length}/${TEAM_NAME_MAX_LENGTH}`}
+          onChange={(event) => {
+            setDraftName(event.target.value);
+            setNameError(undefined);
+          }}
+        />
 
-      <Button
-        type="submit"
-        className="self-start"
-        disabled={!isChanged}
-        isLoading={isSavingName}
-      >
-        저장
-      </Button>
+        <Button
+          type="submit"
+          className="self-start"
+          disabled={!isChanged}
+          isLoading={isSavingName}
+        >
+          저장
+        </Button>
 
-      <ConfirmDialog
-        isOpen={isRemoveLogoOpen}
-        type="danger"
-        title="로고를 지울까요?"
-        description="지금은 로고를 다시 올릴 수 없어요."
-        confirmLabel="지우기"
-        onConfirm={handleRemoveLogo}
-        onCancel={() => setIsRemoveLogoOpen(false)}
-      />
-    </form>
+        <ConfirmDialog
+          isOpen={isRemoveLogoOpen}
+          type="danger"
+          title="로고를 지울까요?"
+          description="지금은 로고를 다시 올릴 수 없어요."
+          confirmLabel="지우기"
+          onConfirm={handleRemoveLogo}
+          onCancel={() => setIsRemoveLogoOpen(false)}
+        />
+      </form>
+      <TeamDomainForm />
+    </div>
   );
 };
 

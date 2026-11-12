@@ -10,6 +10,7 @@ import {
   MOCK_NOTIFICATIONS,
   MOCK_NOTIFICATION_NOW,
 } from '@/mocks/notification';
+import { canUploadDocument } from '@/lib/permission';
 import { useTeamStore } from '@/store/teamStore';
 import { JOB_LABEL } from '@/types/code';
 
@@ -53,6 +54,7 @@ const PageLayout = () => {
           currentTeamId={team.teamId}
           projects={projectOptions}
           currentProjectId={project?.projectId}
+          canAddProject={canUploadDocument(team)}
           notifications={notifications}
           notificationNow={MOCK_NOTIFICATION_NOW}
           onNotificationRead={(id) =>

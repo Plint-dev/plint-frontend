@@ -66,12 +66,6 @@ export const teamApi = {
   // TEAM-14 초대 취소 · 삭제 (수락 전 · 만료)
   cancelInvite: (teamId: number, inviteId: number) =>
     http.delete(`/teams/${teamId}/invites/${inviteId}`),
-  // TEAM-15 승인 대기 멤버 승인
-  approveInvite: (teamId: number, inviteId: number) =>
-    http.post(`/teams/${teamId}/invites/${inviteId}/approve`),
-  // TEAM-16 승인 대기 멤버 거절
-  rejectInvite: (teamId: number, inviteId: number) =>
-    http.post(`/teams/${teamId}/invites/${inviteId}/reject`),
   // TEAM-17 팀 알림 설정 조회
   getNotificationSettings: (teamId: number) =>
     http.get<NotificationSettings>(`/teams/${teamId}/notification-settings`),

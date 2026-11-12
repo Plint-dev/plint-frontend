@@ -1,7 +1,7 @@
 import { SCHEDULE_KIND } from '@/components/schedule/scheduleLabels';
 import { cn } from '@/lib/cn';
 
-import type { ScheduleKind } from '@/mocks/schedule';
+import type { ScheduleKind } from '@/features/schedule/types';
 
 // 표시 필터 · 표시 방식에서 일정 종류를 보여 주는 작은 견본
 const ScheduleKindSwatch = ({ kind }: { kind: ScheduleKind }) => {

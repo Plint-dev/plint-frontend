@@ -15,6 +15,7 @@ import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { meQuery } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
+import { MOCK_TEAM_EMAIL_DOMAIN } from '@/mocks/teamDomain';
 import { issueKeys } from '@/features/issue/hooks';
 import {
   teamKeys,
@@ -83,9 +84,7 @@ const INVITE_EMAIL_ERROR_BY_CODE: Partial<Record<string, string>> = {
 
 const INVITE_ERROR_MESSAGES = {
   INVITE_404_NOT_FOUND: '이미 처리된 초대예요.',
-  INVITE_409_ALREADY_ACCEPTED:
-    '이미 수락한 초대예요. 승인 · 거절로 처리해 주세요.',
-  INVITE_409_NOT_ACCEPTED: '아직 초대를 수락하지 않았어요.',
+  INVITE_409_ALREADY_ACCEPTED: '이미 수락해서 팀에 들어온 초대예요.',
   INVITE_503_MAIL_SEND_FAILED:
     '초대 메일 발송 중 오류가 발생했습니다. 링크 복사를 이용하거나 잠시 후 다시 시도해 주세요.',
 };
@@ -93,12 +92,10 @@ const INVITE_ERROR_MESSAGES = {
 const INVITE_DONE_MESSAGE: Record<InviteAction, string> = {
   RESEND: '초대를 다시 보냈어요',
   CANCEL: '초대를 취소했어요',
-  APPROVE: '멤버로 승인했어요',
-  REJECT: '승인 요청을 거절했어요',
 };
 
-// 서버가 주는 초대 상태만 보여 줌 (모르는 상태는 할 수 있는 일을 알 수 없음)
-const INVITE_STATUSES: readonly string[] = ['SENT', 'ACCEPTED', 'EXPIRED'];
+// 수락 전 초대만 보여 줌 (수락하면 바로 멤버. 모르는 상태는 할 수 있는 일을 알 수 없음)
+const INVITE_STATUSES: readonly string[] = ['SENT', 'EXPIRED'];
 
 // 다시 보내기 메일 실패에는 링크 복사 안내를 빼고 씀 (표에 링크 복사가 없음)
 const RESEND_ERROR_MESSAGES = {
@@ -147,6 +144,8 @@ const MemberPage = () => {
     showToast({ type: 'error', message: getErrorMessage(error, messages) });
   };
   const canManage = canManageMembers({ isOwner: team.isOwner });
+  // TODO: 팀 도메인 API 연결 (팀 정보 조회 값으로)
+  const teamDomain = MOCK_TEAM_EMAIL_DOMAIN;
 
   const membersQuery = useTeamMembers(team.teamId);
   const invitesQuery = useTeamInvites(team.teamId, canManage);
@@ -325,15 +324,7 @@ const MemberPage = () => {
     } catch (error) {
       showErrorWith(
         error,
-        action === 'APPROVE'
-          ? {
-              ...INVITE_ERROR_MESSAGES,
-              COMMON_500_INTERNAL_ERROR:
-                '멤버 승인에 실패했습니다. 다시 시도해 주세요.',
-            }
-          : action === 'RESEND'
-            ? RESEND_ERROR_MESSAGES
-            : INVITE_ERROR_MESSAGES,
+        action === 'RESEND' ? RESEND_ERROR_MESSAGES : INVITE_ERROR_MESSAGES,
       );
     } finally {
       setBusyInviteIds((ids) => ids.filter((id) => id !== invite.inviteId));
@@ -451,6 +442,7 @@ const MemberPage = () => {
         <MemberFormModal
           mode="invite"
           title="멤버 초대"
+          teamDomain={teamDomain}
           invitedEmails={invites.flatMap((invite) =>
             invite.email && invite.status !== 'EXPIRED'
               ? [invite.email.toLowerCase()]

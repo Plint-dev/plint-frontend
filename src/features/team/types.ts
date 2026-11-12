@@ -148,7 +148,8 @@ export interface MemberRemoveResponse {
   unassignedTasks: number;
 }
 
-// SENT 초대 보냄 · ACCEPTED 수락해서 승인 대기 · EXPIRED 만료
+// SENT 초대 보냄 · EXPIRED 만료 · ACCEPTED 수락함 (수락하면 바로 멤버라 초대 중 표에는 안 보임)
+// TODO: 승인 대기 흐름 제거. 백엔드가 ACCEPTED 초대를 목록에서 빼면 지움
 export type TeamInviteStatus = 'SENT' | 'ACCEPTED' | 'EXPIRED';
 
 // TEAM-12 초대 중 한 줄

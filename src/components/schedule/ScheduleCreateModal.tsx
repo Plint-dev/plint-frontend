@@ -17,7 +17,10 @@ import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/Textarea';
 import { cn } from '@/lib/cn';
 
-import type { ScheduleVisibility } from '@/mocks/schedule';
+import type {
+  CalendarEvent,
+  ScheduleVisibility,
+} from '@/features/schedule/types';
 
 export interface ScheduleDraft {
   title: string;
@@ -32,8 +35,12 @@ export interface ScheduleDraft {
 interface ScheduleCreateModalProps {
   isOpen: boolean;
   defaultDate: string;
+  // 있으면 그 일정 고치기 (없으면 새로 추가)
+  event?: CalendarEvent | null;
   onClose: () => void;
-  onSubmit: (draft: ScheduleDraft) => void;
+  // 실패하면 창을 닫지 않음
+  onSubmit: (draft: ScheduleDraft) => Promise<unknown>;
+  onDelete?: () => Promise<unknown>;
 }
 
 const TITLE_MAX = 100;
@@ -125,41 +132,58 @@ const DateField = ({ label, value, error, onChange }: DateFieldProps) => {
 interface ScheduleFormProps {
   titleId: string;
   defaultDate: string;
+  event?: CalendarEvent | null;
+  isDeleting: boolean;
   onDirtyChange: (isDirty: boolean) => void;
   onCancel: (isDirty: boolean) => void;
-  onSubmit: (draft: ScheduleDraft) => void;
+  onSubmit: (draft: ScheduleDraft) => Promise<unknown>;
+  onDelete?: () => void;
 }
 
 const ScheduleForm = ({
   titleId,
   defaultDate,
+  event,
+  isDeleting,
   onDirtyChange,
   onCancel,
   onSubmit,
+  onDelete,
 }: ScheduleFormProps) => {
-  const [title, setTitle] = useState('');
-  // 처음 연 순간의 공개 범위. 바꿨는지 비교하려고 따로 둠
-  const [initialVisibility] = useState(readVisibility);
-  const [visibility, setVisibility] = useState(initialVisibility);
-  const [startDate, setStartDate] = useState(defaultDate);
-  const [endDate, setEndDate] = useState(defaultDate);
-  const [hasTime, setHasTime] = useState(false);
-  const [startTime, setStartTime] = useState('14:00');
-  const [endTime, setEndTime] = useState('15:00');
-  const [memo, setMemo] = useState('');
+  // 고치기면 그 일정 값, 추가면 빈 값으로 시작. 바꿨는지 비교하려고 따로 둠
+  const [initial] = useState(() => ({
+    title: event?.title ?? '',
+    visibility: event?.visibility ?? readVisibility(),
+    startDate: event?.startDate ?? defaultDate,
+    endDate: event?.endDate ?? defaultDate,
+    hasTime: Boolean(event?.startTime),
+    startTime: event?.startTime ?? '14:00',
+    endTime: event?.endTime ?? '15:00',
+    memo: event?.memo ?? '',
+  }));
+  const [title, setTitle] = useState(initial.title);
+  const [visibility, setVisibility] = useState(initial.visibility);
+  const [startDate, setStartDate] = useState(initial.startDate);
+  const [endDate, setEndDate] = useState(initial.endDate);
+  const [hasTime, setHasTime] = useState(initial.hasTime);
+  const [startTime, setStartTime] = useState(initial.startTime);
+  const [endTime, setEndTime] = useState(initial.endTime);
+  const [memo, setMemo] = useState(initial.memo);
   const [titleError, setTitleError] = useState<string>();
   const [periodError, setPeriodError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isEdit = Boolean(event);
 
   // 처음 값에서 하나라도 바꿨으면 닫을 때 한 번 더 물음
-  const isDirty = Boolean(
-    title.trim() ||
-    memo.trim() ||
-    visibility !== initialVisibility ||
-    startDate !== defaultDate ||
-    endDate !== defaultDate ||
-    hasTime,
-  );
+  const isDirty =
+    title.trim() !== initial.title ||
+    memo.trim() !== initial.memo ||
+    visibility !== initial.visibility ||
+    startDate !== initial.startDate ||
+    endDate !== initial.endDate ||
+    hasTime !== initial.hasTime ||
+    (hasTime &&
+      (startTime !== initial.startTime || endTime !== initial.endTime));
   useEffect(() => onDirtyChange(isDirty), [isDirty, onDirtyChange]);
 
   const handleSubmit = () => {
@@ -179,7 +203,7 @@ const ScheduleForm = ({
     if (!isValid) return;
 
     setIsSubmitting(true);
-    saveVisibility(visibility);
+    if (!isEdit) saveVisibility(visibility);
     onSubmit({
       title: title.trim(),
       visibility,
@@ -187,7 +211,7 @@ const ScheduleForm = ({
       endDate,
       ...(hasTime && { startTime, endTime }),
       memo: memo.trim(),
-    });
+    }).catch(() => setIsSubmitting(false));
   };
 
   const changePeriod =
@@ -207,7 +231,7 @@ const ScheduleForm = ({
       className="flex flex-col gap-5"
     >
       <h2 id={titleId} className="text-xl leading-normal font-semibold">
-        일정 추가
+        {isEdit ? '일정 수정' : '일정 추가'}
       </h2>
 
       <Input
@@ -319,33 +343,61 @@ const ScheduleForm = ({
         onChange={(event) => setMemo(event.target.value)}
       />
 
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" size="md" onClick={() => onCancel(isDirty)}>
+      <div className="flex gap-2">
+        {onDelete && (
+          <Button
+            variant="text"
+            size="md"
+            className="mr-auto text-danger"
+            isLoading={isDeleting}
+            disabled={isSubmitting}
+            onClick={onDelete}
+          >
+            삭제
+          </Button>
+        )}
+        <Button
+          variant="secondary"
+          size="md"
+          className="ml-auto"
+          onClick={() => onCancel(isDirty)}
+        >
           취소
         </Button>
-        <Button type="submit" size="md" isLoading={isSubmitting}>
-          추가
+        <Button
+          type="submit"
+          size="md"
+          isLoading={isSubmitting}
+          disabled={isDeleting}
+        >
+          {isEdit ? '저장' : '추가'}
         </Button>
       </div>
     </form>
   );
 };
 
-// 12d 일정 추가 창 · 12e 시간 넣기
+// 12d 일정 추가 창 · 12e 시간 넣기 · 내가 만든 일정 고치기 · 지우기
 const ScheduleCreateModal = ({
   isOpen,
   defaultDate,
+  event,
   onClose,
   onSubmit,
+  onDelete,
 }: ScheduleCreateModalProps) => {
   const titleId = useId();
   const [isDirty, setIsDirty] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   // 창을 열 때마다 입력을 비움
   const [formKey, setFormKey] = useState(0);
 
   const close = () => {
     setIsConfirmOpen(false);
+    setIsDeleteOpen(false);
+    setIsDeleting(false);
     setFormKey((key) => key + 1);
     onClose();
   };
@@ -369,16 +421,16 @@ const ScheduleCreateModal = ({
         className="w-[428px]"
       >
         <ScheduleForm
-          // 창을 닫거나 기본 날짜(보고 있는 달 · 기간)가 바뀌면 입력을 새로 시작
-          key={`${formKey}-${defaultDate}`}
+          // 창을 닫거나 기본 날짜(보고 있는 달 · 기간) · 고칠 일정이 바뀌면 입력을 새로 시작
+          key={`${formKey}-${defaultDate}-${event?.eventId ?? 'new'}`}
           titleId={titleId}
           defaultDate={defaultDate}
+          event={event}
+          isDeleting={isDeleting}
           onDirtyChange={setIsDirty}
           onCancel={requestClose}
-          onSubmit={(draft) => {
-            onSubmit(draft);
-            close();
-          }}
+          onSubmit={(draft) => onSubmit(draft).then(close)}
+          onDelete={onDelete && (() => setIsDeleteOpen(true))}
         />
       </Modal>
       <ConfirmDialog
@@ -388,6 +440,23 @@ const ScheduleCreateModal = ({
         cancelLabel="계속 쓰기"
         onConfirm={close}
         onCancel={() => setIsConfirmOpen(false)}
+      />
+      <ConfirmDialog
+        isOpen={isDeleteOpen}
+        type="danger"
+        title="일정을 삭제하시겠습니까?"
+        target={event?.title}
+        confirmLabel="삭제"
+        isConfirmDisabled={isDeleting}
+        onConfirm={() => {
+          if (!onDelete) return;
+          setIsDeleteOpen(false);
+          setIsDeleting(true);
+          onDelete()
+            .then(close)
+            .catch(() => setIsDeleting(false));
+        }}
+        onCancel={() => setIsDeleteOpen(false)}
       />
     </>
   );

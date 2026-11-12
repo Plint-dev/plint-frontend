@@ -1,0 +1,21 @@
+import { http } from '@/lib/axios';
+
+import type {
+  TeamRule,
+  TeamRuleRequest,
+  TeamRuleSaveResponse,
+} from '@/features/team-rule/types';
+
+export const teamRuleApi = {
+  // RULE-01 팀 규칙 목록
+  getRules: (teamId: number) => http.get<TeamRule[]>(`/teams/${teamId}/rules`),
+  // RULE-02 팀 규칙 추가 (팀의 모든 프로젝트 재검사)
+  createRule: (teamId: number, body: TeamRuleRequest) =>
+    http.post<TeamRuleSaveResponse>(`/teams/${teamId}/rules`, body),
+  // RULE-03 팀 규칙 수정 · 켜고 끄기 (문장 · 분류를 고치거나 다시 켜면 재검사)
+  updateRule: (ruleId: number, body: TeamRuleRequest) =>
+    http.patch<TeamRuleSaveResponse>(`/rules/${ruleId}`, body),
+  // RULE-04 팀 규칙 삭제
+  deleteRule: (ruleId: number) =>
+    http.delete<TeamRuleSaveResponse>(`/rules/${ruleId}`),
+};

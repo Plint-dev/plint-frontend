@@ -21,6 +21,9 @@ export const documentKeys = {
   review: (versionId: number, params: ReviewParams) =>
     [...documentKeys.all, 'review', versionId, params] as const,
   aiJob: (jobId: number) => [...documentKeys.all, 'aiJob', jobId] as const,
+  // 모든 버전의 원문 검토 · 버전 상세 (팀 규칙 재검사처럼 충돌 표시가 바뀔 때)
+  reviews: () => [...documentKeys.all, 'review'] as const,
+  versionDetails: () => [...documentKeys.all, 'version'] as const,
 };
 
 // DOC-03
