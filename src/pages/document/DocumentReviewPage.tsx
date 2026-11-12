@@ -36,12 +36,13 @@ import {
 } from '@/features/document/review';
 import { useCurrentProject } from '@/features/team/hooks';
 import { useCreateIssue } from '@/features/issue/hooks';
+import {
+  useAddRequirement,
+  useUndoAddRequirement,
+} from '@/features/requirement/hooks';
 import { getErrorMessage } from '@/lib/apiError';
 import { canAddRequirement, canUploadDocument } from '@/lib/permission';
-import {
-  MOCK_NEXT_REQUIREMENT_LABEL,
-  REVIEW_FIELD_LABEL,
-} from '@/mocks/review';
+import { REVIEW_FIELD_LABEL } from '@/mocks/review';
 import { useTeamStore } from '@/store/teamStore';
 import { JOB } from '@/types/code';
 
@@ -138,6 +139,8 @@ const DocumentReviewPage = () => {
   const { jobs, isAdmin } = useMember().team;
   const { projectsQuery, projects, project } = useCurrentProject();
   const createIssue = useCreateIssue(project?.projectId);
+  const addRequirement = useAddRequirement(project?.projectId);
+  const undoAddRequirement = useUndoAddRequirement(project?.projectId);
   // 방금 만든 프로젝트를 골랐는데 목록이 아직 예전 것이면 새 목록을 기다림 (빈 화면 · 다른 프로젝트가 잠깐 보이지 않게)
   const currentProjectId = useTeamStore((state) => state.currentProjectId);
   const isProjectSyncing =
@@ -312,39 +315,12 @@ const DocumentReviewPage = () => {
     if (issue) navigate(`/issues/${issue.issueId}`);
   };
 
-  // TODO: 요구사항 추가(REQ-04) · 되돌리기(REQ-06) · 이슈 올리기(ISS-02) API 연결
   const closeForm = () => {
     setPanelView({ kind: 'list' });
     window.getSelection()?.removeAllRanges();
   };
 
   const handleSubmit = (sentence: ReviewSentence, draft: RequirementDraft) => {
-    if (canAdd) {
-      closeForm();
-      const label = MOCK_NEXT_REQUIREMENT_LABEL;
-      setOverrides((prev) => ({
-        ...prev,
-        [sentence.id]: { text: draft.text, addedLabel: label },
-      }));
-      showToast({
-        message: `${label} 요구사항을 추가했어요`,
-        action: {
-          label: '되돌리기',
-          onClick: () => {
-            setOverrides((prev) => {
-              const next = { ...prev };
-              delete next[sentence.id];
-              return next;
-            });
-            setPanelView({ kind: 'form', sentence, draft });
-          },
-        },
-      });
-      return;
-    }
-
-    // 기획이 아니면 고른 문장을 바꾸자는 이슈로 올림 (ISS-02, 원문 인용 · 제안 문장)
-    // 올리기에 성공했을 때만 패널을 닫음 (실패하면 쓰던 제안을 그대로 둠)
     if (serverVersionId === null || sentence.start === undefined) {
       showToast({
         type: 'error',
@@ -352,6 +328,58 @@ const DocumentReviewPage = () => {
       });
       return;
     }
+    const start = sentence.start;
+
+    // 기획은 고른 문장을 요구사항으로 바로 추가 (REQ-04). 3초 안에 되돌릴 수 있음 (REQ-06)
+    if (canAdd) {
+      addRequirement.mutate(
+        {
+          versionId: serverVersionId,
+          start,
+          end: start + sentence.text.length,
+          text: draft.text,
+          reason: draft.reason,
+          fields: draft.fields,
+        },
+        {
+          onSuccess: ({ requirementId, label, undoUntil }) => {
+            closeForm();
+            setOverrides((prev) => ({
+              ...prev,
+              [sentence.id]: { text: draft.text, addedLabel: label },
+            }));
+            showToast({
+              message: `${label} 요구사항을 추가했어요`,
+              // 되돌릴 수 있는 동안만 (서버 시각과 조금 어긋나도 잠깐은 보이게)
+              duration: Math.max(
+                1500,
+                new Date(undoUntil).getTime() - Date.now(),
+              ),
+              action: {
+                label: '되돌리기',
+                onClick: () =>
+                  undoAddRequirement.mutate(requirementId, {
+                    onSuccess: () => {
+                      setOverrides((prev) => {
+                        const next = { ...prev };
+                        delete next[sentence.id];
+                        return next;
+                      });
+                      setPanelView({ kind: 'form', sentence, draft });
+                    },
+                    onError: showApiError,
+                  }),
+              },
+            });
+          },
+          onError: showApiError,
+        },
+      );
+      return;
+    }
+
+    // 기획이 아니면 고른 문장을 바꾸자는 이슈로 올림 (ISS-02, 원문 인용 · 제안 문장)
+    // 올리기에 성공했을 때만 패널을 닫음 (실패하면 쓰던 제안을 그대로 둠)
     createIssue.mutate(
       {
         title: `${sentence.requirementLabel ?? '원문'} 문장 수정 제안`,
@@ -359,8 +387,8 @@ const DocumentReviewPage = () => {
         description: draft.reason,
         quote: {
           versionId: serverVersionId,
-          start: sentence.start,
-          end: sentence.start + sentence.text.length,
+          start,
+          end: start + sentence.text.length,
           text: sentence.text,
           proposedText: draft.text,
         },
@@ -753,6 +781,7 @@ const DocumentReviewPage = () => {
           <RequirementForm
             key={panelView.sentence.id}
             mode={canAdd ? 'add' : 'propose'}
+            projectId={project?.projectId}
             sentence={panelView.sentence}
             initialDraft={panelView.draft}
             onCancel={() => {
@@ -760,7 +789,11 @@ const DocumentReviewPage = () => {
               window.getSelection()?.removeAllRanges();
             }}
             onSubmit={(draft) => handleSubmit(panelView.sentence, draft)}
-            onSentenceShow={scrollToSentence}
+            onRequirementShow={(label) => {
+              const sentenceId = findSentenceId(serverBlocks, label);
+              if (sentenceId) scrollToSentence(sentenceId);
+            }}
+            isSubmitting={addRequirement.isPending || createIssue.isPending}
           />
         ) : (
           <div className="flex flex-col gap-3.5">
