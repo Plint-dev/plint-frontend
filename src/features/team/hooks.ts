@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { meQuery } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
 import { teamApi } from '@/features/team/api';
+import { isApiError } from '@/lib/apiError';
 import { daysLeftUntil } from '@/lib/date';
 
 import type {
@@ -32,6 +33,7 @@ export const useTeam = (teamId: number) =>
   });
 
 // TEAM-10. 팀 이름은 내 정보(상단 바 팀 목록) · 홈(시작하기)에도 나와서 함께 바꿈
+// 도메인을 비우면 서버가 메일 없이 만든 링크 초대를 취소해서 초대 중 목록도 다시 받음
 export const useUpdateTeam = (teamId: number) => {
   const queryClient = useQueryClient();
 
@@ -40,7 +42,14 @@ export const useUpdateTeam = (teamId: number) => {
     // 바뀐 값은 응답으로 바로 반영하고, 홈은 기다리지 않고 다시 받음
     onSuccess: (updated) => {
       queryClient.setQueryData<TeamInfo>(teamKeys.detail(teamId), (prev) =>
-        prev ? { ...prev, name: updated.name, logoUrl: updated.logoUrl } : prev,
+        prev
+          ? {
+              ...prev,
+              name: updated.name,
+              logoUrl: updated.logoUrl,
+              emailDomain: updated.emailDomain,
+            }
+          : prev,
       );
       queryClient.setQueryData(meQuery.queryKey, (prev) =>
         prev
@@ -56,6 +65,9 @@ export const useUpdateTeam = (teamId: number) => {
       );
       void queryClient.invalidateQueries({
         queryKey: teamKeys.homes(),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: teamKeys.invites(teamId),
       });
     },
   });
@@ -165,6 +177,7 @@ export const useLeaveTeam = (teamId: number) =>
   useMutation({ mutationFn: () => teamApi.leaveTeam(teamId) });
 
 // TEAM-11. 초대는 멤버를 바꾸지 않아서 초대 중 목록 · 홈(시작하기)만 다시 받음
+// 도메인 때문에 막혔으면 다른 탭에서 팀 도메인이 바뀐 것이라 팀 정보도 다시 받음
 export const useCreateInvite = (teamId: number) => {
   const queryClient = useQueryClient();
   const refreshInvites = () =>
@@ -176,7 +189,17 @@ export const useCreateInvite = (teamId: number) => {
       refreshInvites();
       void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
     },
-    onError: refreshInvites,
+    onError: (error) => {
+      refreshInvites();
+      if (
+        isApiError(error, 'INVITE_400_EMAIL_REQUIRED') ||
+        isApiError(error, 'INVITE_400_EMAIL_DOMAIN_MISMATCH')
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: teamKeys.detail(teamId),
+        });
+      }
+    },
   });
 };
 

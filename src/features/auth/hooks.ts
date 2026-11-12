@@ -92,10 +92,9 @@ export const useAcceptInvite = () => {
 
   return useMutation({
     mutationFn: authApi.acceptInvite,
-    onSuccess: ({ teamId, memberStatus }) => {
-      if (memberStatus === 'ACTIVE') {
-        useTeamStore.getState().setCurrentTeamId(teamId);
-      }
+    // 수락하면 바로 합류(ACTIVE)
+    onSuccess: ({ teamId }) => {
+      useTeamStore.getState().setCurrentTeamId(teamId);
       void queryClient.resetQueries({ queryKey: authKeys.me() });
     },
     // 이미 멤버여도 홈으로 가므로 내 정보를 새로 받음

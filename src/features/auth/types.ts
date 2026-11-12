@@ -74,6 +74,8 @@ export interface InviteInfo {
   invitedBy: string;
   // 링크만 만든 초대면 null
   email: string | null;
+  // 팀 도메인 (없으면 null). 있으면 이 도메인 메일 계정만 합류할 수 있음
+  teamEmailDomain: string | null;
   jobs: Job[];
   fields: string[];
   expiresAt: string;
@@ -81,10 +83,9 @@ export interface InviteInfo {
   accountExists: boolean;
 }
 
-// TODO: 승인 대기 흐름 제거. 백엔드가 PENDING_APPROVAL을 없애면 지움
-export type TeamMemberStatus = 'PENDING_APPROVAL' | 'ACTIVE' | 'REMOVED';
+export type TeamMemberStatus = 'ACTIVE' | 'REMOVED';
 
-// AUTH-09 내 정보의 팀 하나 (승인 대기 팀도 들어옴)
+// AUTH-09 내 정보의 팀 하나
 export interface MeTeam {
   teamId: number;
   teamName: string;

@@ -6,8 +6,6 @@ import type { NextStep } from '@/types/code';
 const NEXT_PATH: Record<NextStep, string> = {
   [NEXT_STEP.VERIFY_EMAIL]: '/signup/verify',
   [NEXT_STEP.HOME]: '/',
-  // TODO: 승인 대기 흐름 제거. 백엔드가 이 값을 없애면 지움 (그 전까지는 가입 후 선택으로)
-  [NEXT_STEP.PENDING_APPROVAL]: '/onboarding',
   [NEXT_STEP.WAITING_INVITE]: '/invite-waiting',
   [NEXT_STEP.ONBOARDING]: '/onboarding',
 };
