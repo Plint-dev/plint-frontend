@@ -2,11 +2,17 @@ import { http } from '@/lib/axios';
 
 import type { AnalyzeResponse } from '@/features/document/types';
 import type {
+  AssigneeCandidate,
   TaskCreateRequest,
   TaskCreateResponse,
   TaskListParams,
   TaskListResponse,
+  TaskUpdateApplyResponse,
+  TaskUpdateDetail,
+  TaskUpdateItemRequest,
+  TaskUpdateItemResponse,
   TaskUpdatePendingResponse,
+  TaskUpdateUndoResponse,
 } from '@/features/task/types';
 
 export const taskApi = {
@@ -25,4 +31,23 @@ export const taskApi = {
   // TSK-06 대기 중 갱신안 · 지난번에 뺀 항목
   getPendingUpdates: (projectId: number) =>
     http.get<TaskUpdatePendingResponse>(`/projects/${projectId}/task-updates`),
+  // TSK-07 갱신안 상세
+  getUpdate: (batchId: number) =>
+    http.get<TaskUpdateDetail>(`/task-updates/${batchId}`),
+  // TSK-08 항목 처리 (확인 · 빼기 · 다시 넣기 · 제안값 고치기)
+  handleItem: (itemId: number, request: TaskUpdateItemRequest) =>
+    http.patch<TaskUpdateItemResponse>(`/task-update-items/${itemId}`, request),
+  // TSK-09 담당자 후보 (추가 항목만)
+  getAssigneeCandidates: (itemId: number) =>
+    http.get<AssigneeCandidate[]>(
+      `/task-update-items/${itemId}/assignee-candidates`,
+    ),
+  // TSK-10 적용. force면 확인 항목이 남아도 제안대로
+  applyUpdate: (batchId: number, force = false) =>
+    http.post<TaskUpdateApplyResponse>(`/task-updates/${batchId}/apply`, {
+      force,
+    }),
+  // TSK-11 적용 실행 취소 (적용하고 5초 안에만)
+  undoUpdate: (batchId: number) =>
+    http.post<TaskUpdateUndoResponse>(`/task-updates/${batchId}/undo`),
 };

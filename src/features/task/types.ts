@@ -106,3 +106,124 @@ export interface TaskUpdatePendingResponse {
   // 지난번 적용 때 빼 둔 항목 (없으면 count 0, batchId null)
   skipped: { count: number; batchId: number | null };
 }
+
+export type TaskUpdateBatchStatus = 'PENDING' | 'PARTIAL' | 'APPLIED';
+export type TaskUpdateItemStatus = 'PENDING' | 'SKIPPED' | 'APPLIED';
+export type TaskUpdateChange = 'ADD' | 'MODIFY' | 'DELETE';
+export type TaskUpdateReviewKind =
+  'IN_PROGRESS' | 'DONE_IMPACT' | 'NO_ASSIGNEE' | 'SCHEDULE_CONFLICT';
+// EXCLUDE는 이번에 빼기(SKIPPED), INCLUDE는 다시 넣기
+export type TaskUpdateAction =
+  | 'CHECKED'
+  | 'KEEP'
+  | 'REWORK'
+  | 'POSTPONE'
+  | 'KEEP_OVERLAP'
+  | 'EXCLUDE'
+  | 'INCLUDE';
+
+// 갱신안 항목의 제안값 (추가는 모든 칸, 수정은 제목 · 내용)
+export interface TaskUpdateProposed {
+  title?: string;
+  description?: string | null;
+  role?: Job | null;
+  assigneeId?: number | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  reason?: string;
+}
+
+export interface TaskUpdateReview {
+  itemId: number;
+  reviewKind: TaskUpdateReviewKind;
+  change: TaskUpdateChange;
+  requirement: TaskRequirement | null;
+  // 수정 · 삭제 대상 (추가면 null)
+  task: {
+    taskId: number;
+    label: string;
+    title: string;
+    status: TaskStatus;
+    assignee: TaskPerson | null;
+  } | null;
+  proposed: TaskUpdateProposed;
+  // 일정 겹침일 때 겹치는 태스크 · 미루면 들어갈 기간
+  conflictWith: {
+    taskId: number;
+    label: string;
+    title: string;
+    from: string;
+    to: string;
+  } | null;
+  postponeTo: { from: string; to: string } | null;
+  // 아직 처리를 고르지 않았으면 null
+  action: TaskUpdateAction | null;
+  status: TaskUpdateItemStatus;
+}
+
+export interface TaskUpdateAutoItem {
+  itemId: number;
+  change: TaskUpdateChange;
+  // 수정 · 삭제 대상 번호 (추가면 null)
+  task: string | null;
+  before: string | null;
+  after: string | null;
+  proposed: TaskUpdateProposed;
+  status: TaskUpdateItemStatus;
+}
+
+// TSK-07 갱신안 상세
+export interface TaskUpdateDetail {
+  batchId: number;
+  status: TaskUpdateBatchStatus;
+  trigger: TaskUpdateTrigger;
+  version: string;
+  // 아직 처리를 고르지 않은 확인 항목 수 (뺀 항목 제외)
+  remainingChecks: number;
+  needsReview: TaskUpdateReview[];
+  auto: {
+    requirement: TaskRequirement | null;
+    items: TaskUpdateAutoItem[];
+  }[];
+}
+
+// TSK-08 항목 처리 (처리를 고르거나 제안값을 고침)
+export interface TaskUpdateItemRequest {
+  action?: TaskUpdateAction;
+  proposed?: TaskUpdateProposed;
+}
+
+export interface TaskUpdateItemResponse {
+  itemId: number;
+  status: TaskUpdateItemStatus;
+  action: TaskUpdateAction | null;
+  proposed: TaskUpdateProposed;
+  remainingChecks: number;
+}
+
+// TSK-09 담당자 후보 (최대 3명)
+export interface AssigneeCandidate {
+  userId: number;
+  name: string;
+  jobs: Job[];
+  // 제안 기간에 이미 맡은 열린 태스크 수
+  tasksInPeriod: number;
+  sameRequirement: boolean;
+}
+
+// TSK-10 적용
+export interface TaskUpdateApplyResponse {
+  batchId: number;
+  // PARTIAL: 뺀 항목이 남음
+  status: TaskUpdateBatchStatus;
+  applied: TaskUpdateCounts;
+  skipped: number;
+  // 되돌릴 수 있는 시각 (적용 시각 + 5초)
+  undoUntil: string;
+}
+
+// TSK-11 실행 취소
+export interface TaskUpdateUndoResponse {
+  batchId: number;
+  status: TaskUpdateBatchStatus;
+}
