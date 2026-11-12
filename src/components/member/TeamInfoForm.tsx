@@ -165,7 +165,7 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
           onCancel={() => setIsRemoveLogoOpen(false)}
         />
       </form>
-      <TeamDomainForm />
+      <TeamDomainForm teamId={teamId} savedDomain={team.emailDomain} />
     </div>
   );
 };

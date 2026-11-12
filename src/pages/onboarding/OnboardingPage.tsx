@@ -9,6 +9,7 @@ import {
   validateTeamDomain,
 } from '@/features/team/emailDomain';
 import { useCreateTeam } from '@/features/team/hooks';
+import { getErrorMessage, isApiError } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
 
 import type { TeamCreateNext } from '@/features/team/types';
@@ -88,9 +89,11 @@ const OnboardingPage = () => {
       setDomainError(error);
       return;
     }
-    // TODO: 팀 도메인 API 연결 (TEAM-01에 normalizeDomain(domain) 보내기, 백엔드 준비 후)
     createTeam.mutate(
-      { next: option.teamNext },
+      {
+        next: option.teamNext,
+        emailDomain: normalizeDomain(domain) || undefined,
+      },
       {
         onSuccess: () => {
           showToast({
@@ -98,11 +101,22 @@ const OnboardingPage = () => {
           });
           navigate(option.path, { replace: true });
         },
-        onError: () =>
+        onError: (error) => {
+          // 도메인 검사 실패는 칸 아래에
+          if (
+            isApiError(error, 'TEAM_400_PUBLIC_EMAIL_DOMAIN') ||
+            isApiError(error, 'COMMON_400_VALIDATION')
+          ) {
+            setDomainError(
+              validateTeamDomain(domain) ?? getErrorMessage(error),
+            );
+            return;
+          }
           showToast({
             type: 'error',
             message: '팀 생성 중 오류가 발생했습니다. 다시 시도해 주세요.',
-          }),
+          });
+        },
       },
     );
   };
