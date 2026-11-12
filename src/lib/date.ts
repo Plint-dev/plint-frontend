@@ -1,7 +1,7 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // 서버 날짜(LocalDate, YYYY-MM-DD)는 서울 기준
-const todayInSeoul = () =>
+export const todayInSeoul = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(
     new Date(),
   );
