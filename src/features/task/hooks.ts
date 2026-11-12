@@ -9,7 +9,9 @@ import { documentApi } from '@/features/document/api';
 import { taskApi } from '@/features/task/api';
 
 import type {
+  GithubConnectRequest,
   TaskCreateRequest,
+  TaskPatchRequest,
   TaskListParams,
   TaskUpdateDetail,
   TaskUpdateItemRequest,
@@ -28,6 +30,11 @@ export const taskKeys = {
   update: (batchId: number) => [...taskKeys.all, 'update', batchId] as const,
   candidates: (itemId: number) =>
     [...taskKeys.all, 'candidates', itemId] as const,
+  detail: (taskId: number) => [...taskKeys.all, 'detail', taskId] as const,
+  github: (projectId: number) =>
+    [...taskKeys.all, 'github', projectId] as const,
+  pullRequests: (projectId: number) =>
+    [...taskKeys.all, 'pullRequests', projectId] as const,
 };
 
 // TSK-02. 조건을 바꾸는 동안 이전 목록을 보여 줌. isWaiting이면 첫 태스크가 생길 때까지 다시 부름
@@ -173,5 +180,95 @@ export const useUndoUpdate = (projectId: number) => {
   return useMutation({
     mutationFn: taskApi.undoUpdate,
     onSuccess: ({ batchId }) => refresh(batchId),
+  });
+};
+
+// TSK-04
+export const useTask = (taskId: number) =>
+  useQuery({
+    queryKey: taskKeys.detail(taskId),
+    queryFn: () => taskApi.getTask(taskId),
+    enabled: Number.isInteger(taskId) && taskId > 0,
+  });
+
+// TSK-05. 저장 뒤 상세 · 목록을 다시 불러온 다음 끝남
+export const useUpdateTask = (
+  projectId: number | undefined,
+  taskId: number,
+) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: TaskPatchRequest) =>
+      taskApi.updateTask(taskId, request),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: taskKeys.detail(taskId) }),
+        projectId !== undefined &&
+          queryClient.invalidateQueries({
+            queryKey: taskKeys.lists(projectId),
+          }),
+      ]),
+  });
+};
+
+// TSK-12 (개발 직무만 부름)
+export const useGithub = (projectId: number | undefined, isEnabled = true) =>
+  useQuery({
+    queryKey: taskKeys.github(projectId ?? 0),
+    queryFn: () => taskApi.getGithub(projectId ?? 0),
+    enabled: projectId !== undefined && isEnabled,
+  });
+
+// TSK-13 · 14. 연결이 바뀌면 상태 · 태스크 상세(GitHub 칸)를 다시 받음
+export const useConnectGithub = (projectId: number) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: GithubConnectRequest | null) =>
+      request === null
+        ? taskApi.disconnectGithub(projectId)
+        : taskApi.connectGithub(projectId, request).then(() => undefined),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: taskKeys.all }),
+  });
+};
+
+// TSK-15 태스크에 연결 안 된 PR
+export const useUnlinkedPullRequests = (
+  projectId: number | undefined,
+  isEnabled: boolean,
+) =>
+  useQuery({
+    queryKey: taskKeys.pullRequests(projectId ?? 0),
+    queryFn: () => taskApi.getPullRequests(projectId ?? 0, true),
+    enabled: projectId !== undefined && isEnabled,
+  });
+
+// TSK-16 · 17. PR을 태스크에 연결하거나(link) 끊음
+export const useLinkPullRequest = (projectId: number | undefined) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      taskId,
+      prId,
+      link,
+    }: {
+      taskId: number;
+      prId: number;
+      link: boolean;
+    }) =>
+      link
+        ? taskApi.linkPullRequest(taskId, prId)
+        : taskApi.unlinkPullRequest(taskId, prId),
+    onSuccess: (_, { taskId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: taskKeys.detail(taskId) }),
+        projectId !== undefined &&
+          queryClient.invalidateQueries({
+            queryKey: taskKeys.lists(projectId),
+          }),
+        projectId !== undefined &&
+          queryClient.invalidateQueries({
+            queryKey: taskKeys.pullRequests(projectId),
+          }),
+      ]),
   });
 };

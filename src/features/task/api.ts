@@ -3,6 +3,12 @@ import { http } from '@/lib/axios';
 import type { AnalyzeResponse } from '@/features/document/types';
 import type {
   AssigneeCandidate,
+  GithubConnectRequest,
+  GithubStatus,
+  ProjectPullRequest,
+  TaskDetail,
+  TaskPatchRequest,
+  TaskPatchResponse,
   TaskCreateRequest,
   TaskCreateResponse,
   TaskListParams,
@@ -28,6 +34,31 @@ export const taskApi = {
   // TSK-03 태스크 추가 (AI 첫 태스크를 만든 뒤에만)
   createTask: (projectId: number, request: TaskCreateRequest) =>
     http.post<TaskCreateResponse>(`/projects/${projectId}/tasks`, request),
+  // TSK-04 태스크 상세
+  getTask: (taskId: number) => http.get<TaskDetail>(`/tasks/${taskId}`),
+  // TSK-05 태스크 수정 (보낸 칸만). DONE은 연결 PR이 다 머지되지 않으면 409
+  updateTask: (taskId: number, request: TaskPatchRequest) =>
+    http.patch<TaskPatchResponse>(`/tasks/${taskId}`, request),
+  // TSK-12 GitHub 연결 상태 (개발 직무만)
+  getGithub: (projectId: number) =>
+    http.get<GithubStatus>(`/projects/${projectId}/github`),
+  // TSK-13 저장소 연결 (토큰으로 확인하고 웹훅 등록)
+  connectGithub: (projectId: number, request: GithubConnectRequest) =>
+    http.put<GithubStatus>(`/projects/${projectId}/github`, request),
+  // TSK-14 연결 해제 (받은 PR 기록 · 태스크 연결은 남음)
+  disconnectGithub: (projectId: number) =>
+    http.delete<void>(`/projects/${projectId}/github`),
+  // TSK-15 PR 목록. unlinked면 태스크에 연결 안 된 PR만
+  getPullRequests: (projectId: number, unlinked: boolean) =>
+    http.get<ProjectPullRequest[]>(`/projects/${projectId}/pull-requests`, {
+      params: { unlinked },
+    }),
+  // TSK-16 PR 직접 연결
+  linkPullRequest: (taskId: number, prId: number) =>
+    http.post<void>(`/tasks/${taskId}/pull-requests`, { prId }),
+  // TSK-17 PR 연결 끊기
+  unlinkPullRequest: (taskId: number, prId: number) =>
+    http.delete<void>(`/tasks/${taskId}/pull-requests/${prId}`),
   // TSK-06 대기 중 갱신안 · 지난번에 뺀 항목
   getPendingUpdates: (projectId: number) =>
     http.get<TaskUpdatePendingResponse>(`/projects/${projectId}/task-updates`),
