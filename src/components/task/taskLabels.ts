@@ -1,6 +1,6 @@
 import { JOB } from '@/types/code';
 
-import type { TaskMark, TaskStatus } from '@/mocks/task';
+import type { TaskMark, TaskStatus } from '@/features/task/types';
 import type { Job } from '@/types/code';
 
 type DotColor = 'gray' | 'blue' | 'green' | 'yellow' | 'orange' | 'red';

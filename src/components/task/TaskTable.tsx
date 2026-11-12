@@ -1,9 +1,14 @@
 import { TASK_MARK, TASK_STATUS } from '@/components/task/taskLabels';
 import StatusDot from '@/components/ui/StatusDot';
 import { cn } from '@/lib/cn';
+import { formatMonthDay } from '@/lib/date';
 import { JOB_LABEL } from '@/types/code';
 
-import type { Task, TaskChild, TaskGroup } from '@/mocks/task';
+import type {
+  TaskGroup,
+  TaskListChild,
+  TaskListItem,
+} from '@/features/task/types';
 import type { KeyboardEvent, ReactNode } from 'react';
 
 interface TaskTableProps {
@@ -11,21 +16,20 @@ interface TaskTableProps {
   // 방금 만든 태스크 (10i 강조)
   highlightId?: number;
   onSelect: (id: number) => void;
-  onAddToRequirement: (label: string) => void;
+  // 요구사항 줄의 + 태스크 (요구사항 없는 묶음이면 null)
+  onAddToRequirement: (requirementId: number | null) => void;
   empty?: ReactNode;
 }
 
 const HEAD_CLASS = 'px-4 py-3 text-left text-[13px] font-normal text-fg-sub';
 const CELL_CLASS = 'px-4 py-3.5';
 
-// 완료 수는 상위 태스크만 셈 (세부 작업 · 취소 제외)
-const countDone = (tasks: Task[]) => {
-  const active = tasks.filter((task) => task.status !== 'CANCELED');
-  return {
-    done: active.filter((task) => task.status === 'DONE').length,
-    total: active.length,
-  };
-};
+const NO_REQUIREMENT_LABEL = '연결 요구사항 없음';
+
+const formatPeriod = (task: TaskListItem) =>
+  task.startDate && task.endDate
+    ? `${formatMonthDay(task.startDate)} ~ ${formatMonthDay(task.endDate)}`
+    : '—';
 
 // 10c 요구사항별로 묶은 태스크 표 (세부 작업은 └ 들여쓰기)
 const TaskTable = ({
@@ -45,21 +49,21 @@ const TaskTable = ({
     onSelect(id);
   };
 
-  const renderRow = (
-    task: TaskChild & Partial<Pick<Task, 'isBlocked' | 'mark'>>,
-    isChild: boolean,
-  ) => {
+  // 세부 태스크는 목록에서 담당 직무 · 기간을 받지 않아 비워 둠
+  const renderRow = (task: TaskListChild | TaskListItem) => {
+    const item = 'children' in task ? task : null;
+    const isChild = item === null;
     const isCanceled = task.status === 'CANCELED';
     return (
       <tr
-        key={task.id}
+        key={`task-${task.taskId}`}
         tabIndex={0}
         aria-label={`${task.label} ${task.title}`}
-        onClick={() => onSelect(task.id)}
-        onKeyDown={(event) => handleKeyDown(event, task.id)}
+        onClick={() => onSelect(task.taskId)}
+        onKeyDown={(event) => handleKeyDown(event, task.taskId)}
         className={cn(
           'cursor-pointer border-b border-line focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary',
-          task.id === highlightId ? 'bg-primary-soft' : 'hover:bg-subtle',
+          task.taskId === highlightId ? 'bg-primary-soft' : 'hover:bg-subtle',
           isCanceled && 'text-fg-muted',
         )}
       >
@@ -73,13 +77,13 @@ const TaskTable = ({
             <span className={cn('truncate', isCanceled && 'line-through')}>
               {task.label} {task.title}
             </span>
-            {task.mark && (
+            {item?.mark && (
               <StatusDot
-                color={TASK_MARK[task.mark].color}
-                label={TASK_MARK[task.mark].label}
+                color={TASK_MARK[item.mark].color}
+                label={TASK_MARK[item.mark].label}
               />
             )}
-            {task.id === highlightId && (
+            {task.taskId === highlightId && (
               <span className="rounded bg-surface px-1.5 py-0.5 text-[11px] text-primary">
                 새로 추가
               </span>
@@ -92,16 +96,24 @@ const TaskTable = ({
               color={TASK_STATUS[task.status].color}
               label={TASK_STATUS[task.status].label}
             />
-            {task.isBlocked && <StatusDot color="orange" label="막힘" />}
+            {item?.blocked && <StatusDot color="orange" label="막힘" />}
           </span>
         </td>
         <td className={cn(CELL_CLASS, isCanceled && 'line-through')}>
-          {task.assignee}
+          {task.assignee?.name ?? '—'}
         </td>
         <td className={cn(CELL_CLASS, isCanceled && 'line-through')}>
-          {JOB_LABEL[task.role]}
+          {item?.role ? JOB_LABEL[item.role] : '—'}
         </td>
-        <td className={CELL_CLASS}>{isCanceled ? '—' : task.period}</td>
+        {/* AI가 정한 예상 기간은 흐리게 (고치거나 확인하면 진하게) */}
+        <td
+          className={cn(
+            CELL_CLASS,
+            item && !item.periodConfirmed && 'text-fg-muted',
+          )}
+        >
+          {item && !isCanceled ? formatPeriod(item) : '—'}
+        </td>
       </tr>
     );
   };
@@ -131,14 +143,16 @@ const TaskTable = ({
           </tr>
         ) : (
           groups.map((group) => {
-            const { done, total } = countDone(group.tasks);
+            const { requirement, done, total } = group;
             return [
               <tr
-                key={group.requirement.label}
+                key={`requirement-${requirement?.requirementId ?? 'none'}`}
                 className="border-b border-line bg-subtle"
               >
                 <td colSpan={3} className="px-4 py-3.5">
-                  {group.requirement.label} {group.requirement.text}
+                  {requirement
+                    ? `${requirement.label} ${requirement.text}`
+                    : NO_REQUIREMENT_LABEL}
                 </td>
                 <td colSpan={2} className="px-4 py-3.5 text-right">
                   {total === 0 ? (
@@ -147,7 +161,7 @@ const TaskTable = ({
                       <button
                         type="button"
                         onClick={() =>
-                          onAddToRequirement(group.requirement.label)
+                          onAddToRequirement(requirement?.requirementId ?? null)
                         }
                         className="ml-3 cursor-pointer font-medium text-primary"
                       >
@@ -166,8 +180,8 @@ const TaskTable = ({
                 </td>
               </tr>,
               ...group.tasks.flatMap((task) => [
-                renderRow(task, false),
-                ...task.children.map((child) => renderRow(child, true)),
+                renderRow(task),
+                ...task.children.map(renderRow),
               ]),
             ];
           })
