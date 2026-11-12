@@ -3,12 +3,10 @@
 
 import { JOB } from '@/types/code';
 
+import type { TaskMark, TaskStatus } from '@/features/task/types';
 import type { Job } from '@/types/code';
 
-export type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'DONE' | 'CANCELED';
-
-// 갱신안 적용 뒤 제목 옆 표시: 바뀜 · 새로 추가
-export type TaskMark = 'CHANGED' | 'NEW';
+export type { TaskMark, TaskStatus };
 
 export interface TaskChild {
   id: number;
@@ -44,15 +42,8 @@ export interface UnlinkedPullRequest {
   title: string;
 }
 
-// 기획서가 없으면 10a, 태스크를 아직 안 만들었으면 10b
-export const MOCK_TASK_HAS_DOCUMENT = true;
-export const MOCK_TASKS_GENERATED = true;
-
 // GitHub 저장소를 연결하지 않았으면 false (11e)
 export const MOCK_GITHUB_CONNECTED = true;
-
-// TODO: authStore 연결 후 로그인 사용자로 교체 (시안 기준 박도현)
-export const MOCK_TASK_VIEWER = '박도현';
 
 export const MOCK_TASK_MEMBERS: TaskMember[] = [
   { userId: 2, name: '박도현', jobs: [JOB.FRONTEND] },
@@ -229,11 +220,6 @@ export const MOCK_TASK_STATE: {
   groups: BEFORE_UPDATE,
   pendingUpdate: { version: 'v2.1', counts: { add: 4, modify: 2, delete: 1 } },
   skipped: null,
-};
-
-// 새로 만든 태스크가 상세 · 다른 화면에서도 보이게 같은 목업에 넣음
-export const setMockTaskGroups = (groups: TaskGroup[]) => {
-  MOCK_TASK_STATE.groups = groups;
 };
 
 export const applyMockTaskUpdate = (

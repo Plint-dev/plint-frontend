@@ -1,95 +1,97 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { isPendingStatus } from '@/components/issue/issueLabels';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Input from '@/components/ui/Input';
 import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/Textarea';
-import { MOCK_ISSUES } from '@/mocks/issue';
-import { MOCK_REQUIREMENTS } from '@/mocks/requirement';
-import { MOCK_TASK_MEMBERS } from '@/mocks/task';
+import { addDaysFromToday, todayInSeoul } from '@/lib/date';
 import { JOB_LABEL } from '@/types/code';
 
+import type { TaskCreateRequest, TaskRequirement } from '@/features/task/types';
 import type { Job } from '@/types/code';
 
-export interface TaskDraft {
-  title: string;
-  requirementLabel: string;
-  parentLabel: string;
-  assignee: string;
-  role: Job;
-  period: string;
-  isBlocked: boolean;
+export interface TaskMemberOption {
+  userId: number;
+  name: string;
+  // 개발 직무만 (프론트엔드 · 백엔드)
+  jobs: Job[];
 }
 
 interface TaskCreatePanelProps {
   // + 태스크를 요구사항 줄에서 눌렀으면 그 요구사항을 골라 둠
-  initialRequirement: string;
-  parentOptions: { label: string; title: string }[];
+  initialRequirementId: number | null;
+  // 고를 수 있는 요구사항 (목록에 있는 요구사항)
+  requirements: TaskRequirement[];
+  // 결정 대기 이슈로 막힌 요구사항
+  blockedRequirementIds: number[];
+  parentOptions: {
+    taskId: number;
+    label: string;
+    title: string;
+    requirementId: number | null;
+  }[];
+  members: TaskMemberOption[];
+  // 처음 고를 담당 (나)
+  defaultAssigneeId: number | null;
+  isSaving: boolean;
   onClose: () => void;
-  onCreate: (draft: TaskDraft) => void;
+  onCreate: (request: TaskCreateRequest) => void;
 }
 
-const REQUIREMENT_OPTIONS = [
-  { value: '', label: '없음' },
-  ...MOCK_REQUIREMENTS.filter((requirement) => requirement.change !== 'DELETED')
-    .sort((a, b) => a.id - b.id)
-    .map((requirement) => ({
-      value: requirement.label,
-      label: `${requirement.label} ${requirement.text}`,
-    })),
-];
-
-const MEMBER_OPTIONS = MOCK_TASK_MEMBERS.map((member) => ({
-  value: member.name,
-  label: member.name,
-}));
-
-// 연결 요구사항에 결정 대기 이슈가 있으면 새 태스크도 막힘
-const isBlockedRequirement = (label: string) =>
-  MOCK_ISSUES.some(
-    (issue) =>
-      isPendingStatus(issue.status) && issue.requirementLabels.includes(label),
-  );
-
-const formatPeriod = (start: string, end: string) => {
-  const short = (date: string) => {
-    const [, month, day] = date.split('-').map(Number);
-    return `${month}/${day}`;
-  };
-  return `${short(start)} ~ ${short(end)}`;
-};
+// 새 태스크 기본 기간: 오늘부터 5일
+const DEFAULT_DAYS = 4;
 
 const DATE_CLASS =
   'h-10 min-w-0 flex-1 rounded-[10px] border border-input-border bg-surface px-3 text-sm leading-normal outline-none focus:border-primary focus:ring-[0.5px] focus:ring-primary';
 
 // 10g 태스크 추가 · 10h 역할이 여러 개인 담당 (오른쪽 패널)
 const TaskCreatePanel = ({
-  initialRequirement,
+  initialRequirementId,
+  requirements,
+  blockedRequirementIds,
   parentOptions,
+  members,
+  defaultAssigneeId,
+  isSaving,
   onClose,
   onCreate,
 }: TaskCreatePanelProps) => {
   const titleId = useId();
   const titleInputRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState('');
-  const [requirementLabel, setRequirementLabel] = useState(initialRequirement);
-  const [parentLabel, setParentLabel] = useState('');
-  const [assignee, setAssignee] = useState(MOCK_TASK_MEMBERS[0].name);
-  const member = MOCK_TASK_MEMBERS.find((item) => item.name === assignee);
-  const [role, setRole] = useState<Job>(MOCK_TASK_MEMBERS[0].jobs[0]);
+  const [requirementId, setRequirementId] = useState(initialRequirementId);
+  const [parentId, setParentId] = useState<number | null>(null);
+  const [assigneeId, setAssigneeId] = useState<number | null>(
+    members.find((item) => item.userId === defaultAssigneeId)?.userId ??
+      members[0]?.userId ??
+      null,
+  );
+  const member = members.find((item) => item.userId === assigneeId);
+  const [role, setRole] = useState<Job | null>(member?.jobs[0] ?? null);
   // TODO: 시안의 달력(15b)으로 교체. 지금은 브라우저 날짜 입력
-  const [startDate, setStartDate] = useState('2026-10-27');
-  const [endDate, setEndDate] = useState('2026-10-31');
+  const [startDate, setStartDate] = useState(todayInSeoul);
+  const [endDate, setEndDate] = useState(() => addDaysFromToday(DEFAULT_DAYS));
   const [description, setDescription] = useState('');
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
+
+  // 상위 태스크를 고르면 요구사항은 상위 태스크를 따름
+  const parent = parentOptions.find((task) => task.taskId === parentId);
+  const linkedRequirementId = parent ? parent.requirementId : requirementId;
+  const requirementOptions = [
+    { value: '', label: '없음' },
+    ...requirements.map((requirement) => ({
+      value: String(requirement.requirementId),
+      label: `${requirement.label} ${requirement.text}`,
+    })),
+  ];
 
   // 날짜를 지웠으면 저장 막기. 순서 에러는 두 날짜가 다 있을 때만
   const isPeriodEmpty = !startDate || !endDate;
   const isPeriodInvalid = !isPeriodEmpty && endDate < startDate;
   const isBlocked =
-    requirementLabel !== '' && isBlockedRequirement(requirementLabel);
+    linkedRequirementId !== null &&
+    blockedRequirementIds.includes(linkedRequirementId);
   const isDirty = title.trim() !== '' || description.trim() !== '';
 
   useEffect(() => {
@@ -110,16 +112,16 @@ const TaskCreatePanel = ({
     return () => document.removeEventListener('keydown', handleKeyDown);
   });
 
-  // TODO: 태스크 추가 API(TSK-03) 연결
   const handleCreate = () => {
     onCreate({
       title: title.trim(),
-      requirementLabel,
-      parentLabel,
-      assignee,
-      role,
-      period: formatPeriod(startDate, endDate),
-      isBlocked,
+      requirementId: parent ? undefined : (requirementId ?? undefined),
+      parentId: parentId ?? undefined,
+      assigneeId: assigneeId ?? undefined,
+      role: role ?? undefined,
+      startDate,
+      endDate,
+      description: description.trim() || undefined,
     });
   };
 
@@ -156,9 +158,16 @@ const TaskCreatePanel = ({
           <Select
             variant="dialog"
             label="연결 요구사항"
-            value={requirementLabel}
-            options={REQUIREMENT_OPTIONS}
-            onChange={(event) => setRequirementLabel(event.target.value)}
+            value={
+              linkedRequirementId === null ? '' : String(linkedRequirementId)
+            }
+            options={requirementOptions}
+            disabled={parent !== undefined}
+            onChange={(event) =>
+              setRequirementId(
+                event.target.value === '' ? null : Number(event.target.value),
+              )
+            }
           />
           {isBlocked && (
             <p className="text-xs leading-normal text-conflict">
@@ -170,29 +179,39 @@ const TaskCreatePanel = ({
         <Select
           variant="dialog"
           label="상위 태스크"
-          value={parentLabel}
+          value={parentId === null ? '' : String(parentId)}
           options={[
             { value: '', label: '없음' },
             ...parentOptions.map((task) => ({
-              value: task.label,
+              value: String(task.taskId),
               label: `${task.label} ${task.title}`,
             })),
           ]}
-          onChange={(event) => setParentLabel(event.target.value)}
+          onChange={(event) =>
+            setParentId(
+              event.target.value === '' ? null : Number(event.target.value),
+            )
+          }
         />
 
         <div className="grid grid-cols-2 gap-3">
           <Select
             variant="dialog"
             label="담당"
-            value={assignee}
-            options={MEMBER_OPTIONS}
+            value={assigneeId === null ? '' : String(assigneeId)}
+            options={[
+              { value: '', label: '없음' },
+              ...members.map((item) => ({
+                value: String(item.userId),
+                label: item.name,
+              })),
+            ]}
             onChange={(event) => {
-              setAssignee(event.target.value);
-              const next = MOCK_TASK_MEMBERS.find(
-                (item) => item.name === event.target.value,
+              const next = members.find(
+                (item) => item.userId === Number(event.target.value),
               );
-              if (next) setRole(next.jobs[0]);
+              setAssigneeId(next?.userId ?? null);
+              setRole(next?.jobs[0] ?? null);
             }}
           />
           {/* 담당의 역할이 하나면 자동, 여러 개면 고르기 */}
@@ -200,7 +219,7 @@ const TaskCreatePanel = ({
             <Select
               variant="dialog"
               label="역할"
-              value={role}
+              value={role ?? ''}
               options={member.jobs.map((job) => ({
                 value: job,
                 label: JOB_LABEL[job],
@@ -211,7 +230,7 @@ const TaskCreatePanel = ({
             <div className="flex flex-col gap-1.5">
               <p className="text-[13px] leading-normal font-medium">역할</p>
               <p className="flex h-10 items-center rounded-[10px] bg-fill px-3 text-sm leading-normal text-fg-sub">
-                {JOB_LABEL[role]}
+                {role ? JOB_LABEL[role] : '—'}
               </p>
             </div>
           )}
@@ -261,6 +280,7 @@ const TaskCreatePanel = ({
           <Button
             size="lg"
             disabled={!title.trim() || isPeriodEmpty || isPeriodInvalid}
+            isLoading={isSaving}
             onClick={handleCreate}
           >
             만들기

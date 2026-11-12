@@ -11,7 +11,7 @@ import { cn } from '@/lib/cn';
 import { JOB_LABEL } from '@/types/code';
 
 import type { TaskFilterValues } from '@/components/task/taskLabels';
-import type { TaskStatus } from '@/mocks/task';
+import type { TaskStatus } from '@/features/task/types';
 import type { Job } from '@/types/code';
 import type { ReactNode } from 'react';
 
