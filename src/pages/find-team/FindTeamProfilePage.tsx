@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 
 import ChoiceChips from '@/components/recruit/ChoiceChips';
 import FormCard, { FIELD_LABEL_CLASS } from '@/components/recruit/FormCard';
@@ -7,51 +7,91 @@ import TagInput from '@/components/recruit/TagInput';
 import { WORK_TYPE_LABEL } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import { matchingApi } from '@/features/matching/api';
+import { useProfile, useSaveProfile } from '@/features/matching/hooks';
+import { getErrorMessage } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
-import { INTEREST_OPTIONS, MOCK_SEEKER_PROFILE } from '@/mocks/findTeam';
 import { JOB_LABEL } from '@/types/code';
 
-import type { WorkType } from '@/mocks/recruit';
+import type { Profile, WorkType } from '@/features/matching/types';
 import type { Job } from '@/types/code';
+
+const PROFILE_PATH = '/find-team/profile';
+
+// GitHub 연결 콜백(MAT-10)이 ?error=코드로 돌려보낼 때의 문구
+const GITHUB_ERROR_MESSAGE: Record<string, string> = {
+  MATCH_401_GITHUB_FAILED: 'GitHub 연결에 실패했어요. 다시 시도해 주세요.',
+  AUTH_400_INVALID_STATE: '연결 요청이 만료됐어요. 다시 시도해 주세요.',
+};
+
+// 서버는 http(s) 주소만 받아서, 주소만 적었으면 https://를 붙임
+const toUrl = (value: string) => {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+};
 
 const toggle = <T,>(list: T[], value: T) =>
   list.includes(value)
     ? list.filter((item) => item !== value)
     : [...list, value];
 
-// 18a 팀 찾기 · 내 프로필 (지원서에 그대로 붙음)
-const FindTeamProfilePage = () => {
+// 18a 팀 찾기 · 내 프로필 (지원서에 그대로 붙음, MAT-07 · 08)
+const ProfileForm = ({ profile }: { profile: Profile }) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  // TODO: 프로필 조회 · 저장 API 연결
-  const initial = MOCK_SEEKER_PROFILE;
-  const [name, setName] = useState(initial.name);
-  const [jobs, setJobs] = useState<Job[]>(initial.jobs);
-  const [skills, setSkills] = useState(initial.skills);
-  const [availability, setAvailability] = useState(initial.availability);
-  const [workType, setWorkType] = useState<WorkType>(initial.workType);
-  const [interests, setInterests] = useState(initial.interests);
-  const [portfolio, setPortfolio] = useState(initial.portfolio);
-  const [github, setGithub] = useState(initial.github);
+  const showApiError = useApiErrorToast();
+  const saveProfile = useSaveProfile();
+  const [jobs, setJobs] = useState<Job[]>(profile.roles);
+  const [skills, setSkills] = useState(profile.skills);
+  const [availability, setAvailability] = useState(
+    profile.availableHours ?? '',
+  );
+  const [workType, setWorkType] = useState<WorkType | undefined>(
+    profile.workType ?? undefined,
+  );
+  const [portfolio, setPortfolio] = useState(profile.portfolioUrl ?? '');
+  const [github, setGithub] = useState(profile.githubUrl ?? '');
+  const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string>();
 
-  // 기본 관심 분야 + 직접 넣은 분야
-  const customInterests = interests.filter(
-    (item) => !INTEREST_OPTIONS.includes(item),
-  );
-
   const handleSave = () => {
-    if (!name.trim()) {
-      setError('이름을 입력해 주세요.');
-      return;
-    }
+    if (saveProfile.isPending) return;
     if (jobs.length === 0) {
       setError('역할을 1개 이상 골라 주세요.');
       return;
     }
-    showToast({ message: '프로필을 저장했어요' });
-    navigate('/find-team');
+    saveProfile.mutate(
+      {
+        roles: jobs,
+        skills,
+        availableHours: availability.trim() || undefined,
+        workType,
+        portfolioUrl: toUrl(portfolio),
+        githubUrl: toUrl(github),
+      },
+      {
+        onSuccess: () => {
+          showToast({ message: '프로필을 저장했어요' });
+          navigate('/find-team');
+        },
+        onError: showApiError,
+      },
+    );
+  };
+
+  // MAT-09. 받은 GitHub 주소로 이동하고, 연결 뒤 이 화면으로 돌아옴
+  const handleConnectGithub = async () => {
+    setIsConnecting(true);
+    try {
+      const { authorizeUrl } = await matchingApi.authorizeGithub(PROFILE_PATH);
+      window.location.assign(authorizeUrl);
+    } catch (connectError) {
+      setIsConnecting(false);
+      showApiError(connectError);
+    }
   };
 
   return (
@@ -62,21 +102,12 @@ const FindTeamProfilePage = () => {
 
       <FormCard title="기본 정보">
         <div className="grid grid-cols-2 gap-2.5">
-          <Input
-            variant="dialog"
-            label="이름"
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-              setError(undefined);
-            }}
-          />
+          <Input variant="dialog" label="이름" value={profile.name} readOnly />
           <Input
             variant="dialog"
             label="이메일"
-            value={initial.email}
+            value={profile.email}
             readOnly
-            hint={initial.isEmailVerified ? '인증됨' : undefined}
           />
         </div>
         <div className="flex flex-col gap-2">
@@ -116,44 +147,14 @@ const FindTeamProfilePage = () => {
             </span>
             <ChoiceChips
               label="근무 형태"
-              options={(['ONLINE', 'OFFLINE', 'HYBRID'] as WorkType[]).map(
+              options={(Object.keys(WORK_TYPE_LABEL) as WorkType[]).map(
                 (value) => ({
                   value,
-                  label: value === 'HYBRID' ? '둘 다' : WORK_TYPE_LABEL[value],
+                  label: value === 'BOTH' ? '둘 다' : WORK_TYPE_LABEL[value],
                 }),
               )}
               value={workType}
               onChange={setWorkType}
-            />
-          </div>
-        </div>
-        <div className="flex flex-col gap-2">
-          <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
-            관심 분야
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <ChoiceChips
-              label="관심 분야"
-              options={INTEREST_OPTIONS.map((value) => ({
-                value,
-                label: value,
-              }))}
-              values={interests}
-              onChange={(value) => setInterests(toggle(interests, value))}
-            />
-            <TagInput
-              label="관심 분야 직접 입력"
-              tags={customInterests}
-              addLabel="+ 직접 입력"
-              duplicateMessage="이미 넣은 관심 분야예요."
-              onChange={(next) =>
-                setInterests([
-                  ...interests.filter((item) =>
-                    INTEREST_OPTIONS.includes(item),
-                  ),
-                  ...next,
-                ])
-              }
             />
           </div>
         </div>
@@ -169,53 +170,50 @@ const FindTeamProfilePage = () => {
         />
         <div className="flex items-end gap-2">
           <div className="flex-1">
+            {/* GitHub을 연결하면 연결한 계정 주소로 고정 */}
             <Input
               variant="dialog"
               label="GitHub 링크"
               placeholder="github.com/..."
               value={github}
+              readOnly={profile.githubConnected}
               onChange={(event) => setGithub(event.target.value)}
             />
           </div>
-          <Button
-            variant="outline"
-            size="md"
-            className="border-transparent"
-            onClick={() =>
-              // TODO: GitHub 연결(OAuth) API 연결
-              showToast({ message: 'GitHub 연결은 곧 열려요' })
-            }
-          >
-            GitHub 연결
-          </Button>
+          {!profile.githubConnected && (
+            <Button
+              variant="outline"
+              size="md"
+              className="border-transparent"
+              isLoading={isConnecting}
+              disabled={!profile.exists}
+              onClick={() => void handleConnectGithub()}
+            >
+              GitHub 연결
+            </Button>
+          )}
         </div>
         <p className="flex gap-3 text-xs leading-normal">
           <span
             className={cn(
-              'flex items-center gap-1.5 font-medium',
-              initial.isEmailVerified ? 'text-success' : 'text-fg-sub',
+              'flex items-center gap-1.5',
+              profile.githubConnected
+                ? 'font-medium text-success'
+                : 'text-fg-sub',
             )}
           >
             <span
               aria-hidden="true"
               className={cn(
                 'size-1.5 rounded-full',
-                initial.isEmailVerified ? 'bg-success' : 'bg-dot-gray',
+                profile.githubConnected ? 'bg-success' : 'bg-dot-gray',
               )}
             />
-            {initial.isEmailVerified ? '이메일 인증됨' : '이메일 인증 전'}
-          </span>
-          <span className="flex items-center gap-1.5 text-fg-sub">
-            <span
-              aria-hidden="true"
-              className={cn(
-                'size-1.5 rounded-full',
-                initial.isGithubConnected ? 'bg-success' : 'bg-dot-gray',
-              )}
-            />
-            {initial.isGithubConnected
-              ? 'GitHub 연결됨'
-              : 'GitHub 연결 안 됨 (선택)'}
+            {profile.githubConnected
+              ? `GitHub 연결됨 · ${profile.githubLogin ?? ''}`
+              : profile.exists
+                ? 'GitHub 연결 안 됨 (선택)'
+                : '프로필을 저장하면 GitHub을 연결할 수 있어요 (선택)'}
           </span>
         </p>
       </FormCard>
@@ -225,11 +223,55 @@ const FindTeamProfilePage = () => {
           {error}
         </p>
       )}
-      <Button size="lg" className="self-start" onClick={handleSave}>
+      <Button
+        size="lg"
+        className="self-start"
+        isLoading={saveProfile.isPending}
+        onClick={handleSave}
+      >
         저장하고 공고 보기
       </Button>
     </div>
   );
+};
+
+const FindTeamProfilePage = () => {
+  const { showToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const profileQuery = useProfile();
+  const githubResult = searchParams.get('github');
+  const githubError = searchParams.get('error');
+
+  // GitHub 연결에서 돌아오면 결과를 알리고 주소의 결과 값을 지움
+  useEffect(() => {
+    if (!githubResult && !githubError) return;
+    if (githubResult === 'connected') {
+      showToast({ message: 'GitHub을 연결했어요' });
+    } else if (githubError) {
+      showToast({
+        type: 'error',
+        message:
+          GITHUB_ERROR_MESSAGE[githubError] ??
+          'GitHub 연결에 실패했어요. 다시 시도해 주세요.',
+      });
+    }
+    setSearchParams({}, { replace: true });
+  }, [githubResult, githubError, showToast, setSearchParams]);
+
+  if (profileQuery.error) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-20 text-center">
+        <p className="text-sm text-fg-sub">
+          {getErrorMessage(profileQuery.error)}
+        </p>
+        <Button variant="outline" onClick={() => void profileQuery.refetch()}>
+          다시 시도
+        </Button>
+      </div>
+    );
+  }
+  if (!profileQuery.data) return null;
+  return <ProfileForm profile={profileQuery.data} />;
 };
 
 export default FindTeamProfilePage;

@@ -2,67 +2,104 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 
 import FormCard from '@/components/recruit/FormCard';
+import { WORK_TYPE_LABEL } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
-import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
+import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/Textarea';
+import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
-import { MOCK_SEEKER_PROFILE, MOCK_TEAM_POSTS } from '@/mocks/findTeam';
+import {
+  useApplication,
+  useApplicationMutations,
+  useJobPost,
+  useMyApplications,
+  useProfile,
+} from '@/features/matching/hooks';
+import { getErrorMessage, isApiError } from '@/lib/apiError';
 import { JOB_LABEL } from '@/types/code';
 
-// github.com/계정 형태인지 (주소 앞 https:// 는 없어도 됨)
-const isGithubProfileUrl = (value: string) => {
-  try {
-    const url = new URL(
-      /^https?:\/\//i.test(value.trim())
-        ? value.trim()
-        : `https://${value.trim()}`,
-    );
-    const host = url.hostname.toLowerCase();
-    return (
-      (host === 'github.com' || host === 'www.github.com') &&
-      url.pathname.split('/').filter(Boolean).length > 0
-    );
-  } catch {
-    return false;
-  }
-};
+import type {
+  ApplicationDetail,
+  JobPostDetail,
+  Profile,
+} from '@/features/matching/types';
 
 const CONSENT_SUMMARY =
   '수집: 이름, 이메일, 프로필, 답변 · 목적: 팀원 선발 · 보관: 불합격하거나 공고가 마감되면 30일 뒤 삭제';
 
-// 18d 팀 찾기 · 지원서 작성 (내 프로필 + 공고가 요청한 것)
-const ApplyPage = () => {
-  const { postId } = useParams();
+interface ApplyFormProps {
+  post: JobPostDetail;
+  profile: Profile;
+  // 임시 저장한 지원서 (있으면 그 답변 · 역할로 시작)
+  draft?: ApplicationDetail;
+}
+
+// 18d 팀 찾기 · 지원서 작성 (내 프로필 + 공고가 요청한 것, MAT-11)
+const ApplyForm = ({ post, profile, draft }: ApplyFormProps) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const profile = MOCK_SEEKER_PROFILE;
-  // TODO: 공고 · 지원서 API 연결
-  const post = MOCK_TEAM_POSTS.find((item) => String(item.id) === postId);
+  const showApiError = useApiErrorToast();
+  const { apply } = useApplicationMutations();
 
-  const [portfolio, setPortfolio] = useState(profile.portfolio);
-  const [github, setGithub] = useState('');
-  const [answers, setAnswers] = useState<string[]>(
-    () => post?.questions.map(() => '') ?? [],
+  // 지원 역할: 임시 저장한 역할 → 내 역할 중 이 공고가 뽑는 첫 역할 → 첫 역할
+  const [postRoleId, setPostRoleId] = useState(
+    () =>
+      post.roles.find((role) => role.role === draft?.role)?.postRoleId ??
+      post.roles.find((role) => profile.roles.includes(role.role))
+        ?.postRoleId ??
+      post.roles[0]?.postRoleId,
+  );
+  const [answers, setAnswers] = useState<string[]>(() =>
+    post.questions.map(
+      (_, index) =>
+        draft?.answers.find((item) => item.index === index + 1)?.answer ?? '',
+    ),
   );
   const [isAgreed, setIsAgreed] = useState(false);
   const [isTermsOpen, setIsTermsOpen] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const role = post.roles.find((item) => item.postRoleId === postRoleId);
 
-  if (!post) return <Navigate to="/find-team" replace />;
-  // 지원 역할: 내 역할 중 이 공고가 뽑는 첫 역할
-  const job =
-    post.roles.find((role) => profile.jobs.includes(role.job))?.job ??
-    post.roles[0].job;
+  const send = (submit: boolean) => {
+    if (apply.isPending || postRoleId === undefined) return;
+    apply.mutate(
+      {
+        postId: post.postId,
+        body: {
+          postRoleId,
+          answers: answers.map((answer, index) => ({
+            index: index + 1,
+            answer: answer.trim(),
+          })),
+          consent: isAgreed,
+          submit,
+        },
+      },
+      {
+        onSuccess: () => {
+          if (!submit) {
+            showToast({ message: '임시 저장했어요' });
+            return;
+          }
+          showToast({
+            message: `${post.teamName}에 지원했어요. 결과는 메일로 알려 드려요`,
+          });
+          navigate('/find-team/applications', { replace: true });
+        },
+        onError: (error) => {
+          if (isApiError(error, 'MATCH_400_CONSENT_REQUIRED')) {
+            setErrors({ consent: getErrorMessage(error) });
+            return;
+          }
+          showApiError(error);
+        },
+      },
+    );
+  };
 
   const handleSubmit = () => {
-    if (isSubmitting) return;
     const next: Record<string, string> = {};
-    if (post.portfolio === 'REQUIRED' && !portfolio.trim())
-      next.portfolio = '포트폴리오 링크는 꼭 필요해요.';
-    if (post.github === 'REQUIRED' && !isGithubProfileUrl(github))
-      next.github = 'GitHub 링크는 꼭 필요해요. 주소를 끝까지 적어 주세요.';
     answers.forEach((answer, index) => {
       if (!answer.trim()) next[`q${index}`] = '답변을 적어 주세요.';
     });
@@ -70,28 +107,39 @@ const ApplyPage = () => {
       next.consent = '개인정보 수집·이용에 동의해야 지원할 수 있어요.';
     setErrors(next);
     if (Object.keys(next).length > 0) return;
-    setIsSubmitting(true);
-    showToast({
-      message: `${post.teamName}에 지원했어요. 결과는 메일로 알려 드려요`,
-    });
-    navigate('/find-team/applications', { replace: true });
+    send(true);
   };
 
   return (
     <div className="mx-auto flex w-[580px] max-w-full flex-col gap-5">
       <Link
-        to={`/find-team/posts/${post.id}`}
+        to={`/find-team/posts/${post.postId}`}
         className="self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
       >
-        ← {post.teamName} · {post.projectName}
+        ← {post.teamName}
       </Link>
       <div className="flex flex-col gap-1">
         <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
           지원서 작성
         </h1>
-        <p className="text-[13px] leading-normal text-fg-sub">
-          지원 역할 · {JOB_LABEL[job]}
-        </p>
+        {post.roles.length > 1 ? (
+          <div className="flex items-center gap-2 text-[13px] leading-normal text-fg-sub">
+            지원 역할
+            <Select
+              aria-label="지원 역할"
+              value={String(postRoleId)}
+              options={post.roles.map((item) => ({
+                value: String(item.postRoleId),
+                label: JOB_LABEL[item.role],
+              }))}
+              onChange={(event) => setPostRoleId(Number(event.target.value))}
+            />
+          </div>
+        ) : (
+          <p className="text-[13px] leading-normal text-fg-sub">
+            지원 역할 · {role ? JOB_LABEL[role.role] : '-'}
+          </p>
+        )}
       </div>
 
       <section className="flex flex-col gap-3 rounded-xl bg-subtle px-4 pt-4 pb-4 text-[13px] leading-normal">
@@ -110,53 +158,50 @@ const ApplyPage = () => {
           <dt className="text-fg-sub">이름</dt>
           <dd>{profile.name}</dd>
           <dt className="text-fg-sub">역할</dt>
-          <dd>{profile.jobs.map((item) => JOB_LABEL[item]).join(', ')}</dd>
+          <dd>{profile.roles.map((item) => JOB_LABEL[item]).join(', ')}</dd>
           <dt className="text-fg-sub">기술</dt>
-          <dd>{profile.skills.join(', ')}</dd>
+          <dd>{profile.skills.join(', ') || '-'}</dd>
           <dt className="text-fg-sub">가능한 시간</dt>
-          <dd>{profile.availability}</dd>
+          <dd>{profile.availableHours ?? '-'}</dd>
+          <dt className="text-fg-sub">근무 형태</dt>
+          <dd>{profile.workType ? WORK_TYPE_LABEL[profile.workType] : '-'}</dd>
+          {profile.portfolioUrl && (
+            <>
+              <dt className="text-fg-sub">포트폴리오</dt>
+              <dd className="break-all">{profile.portfolioUrl}</dd>
+            </>
+          )}
+          {profile.githubUrl && (
+            <>
+              <dt className="text-fg-sub">GitHub</dt>
+              <dd className="break-all">{profile.githubUrl}</dd>
+            </>
+          )}
         </dl>
       </section>
 
-      <FormCard title="이 공고가 요청한 것">
-        {post.portfolio !== 'NONE' && (
-          <Input
-            variant="dialog"
-            label={`포트폴리오 링크 (${post.portfolio === 'REQUIRED' ? '필수' : '선택'})`}
-            value={portfolio}
-            error={errors.portfolio}
-            onChange={(event) => setPortfolio(event.target.value)}
-          />
-        )}
-        {post.github !== 'NONE' && (
-          <Input
-            variant="dialog"
-            label={`GitHub 링크 (${post.github === 'REQUIRED' ? '필수' : '선택'})`}
-            placeholder="github.com/"
-            value={github}
-            error={errors.github}
-            onChange={(event) => setGithub(event.target.value)}
-          />
-        )}
-        {post.questions.map((question, index) => (
-          <Textarea
-            key={question}
-            variant="dialog"
-            label={question}
-            placeholder="답변을 적어 주세요"
-            rows={3}
-            value={answers[index]}
-            error={errors[`q${index}`]}
-            onChange={(event) =>
-              setAnswers(
-                answers.map((item, i) =>
-                  i === index ? event.target.value : item,
-                ),
-              )
-            }
-          />
-        ))}
-      </FormCard>
+      {post.questions.length > 0 && (
+        <FormCard title="이 공고가 요청한 것">
+          {post.questions.map((question, index) => (
+            <Textarea
+              key={index}
+              variant="dialog"
+              label={question}
+              placeholder="답변을 적어 주세요"
+              rows={3}
+              value={answers[index]}
+              error={errors[`q${index}`]}
+              onChange={(event) =>
+                setAnswers(
+                  answers.map((item, i) =>
+                    i === index ? event.target.value : item,
+                  ),
+                )
+              }
+            />
+          ))}
+        </FormCard>
+      )}
 
       <section className="flex flex-col gap-1 rounded-xl bg-subtle px-4 py-4">
         <div className="flex items-center justify-between gap-3">
@@ -164,7 +209,10 @@ const ApplyPage = () => {
             <input
               type="checkbox"
               checked={isAgreed}
-              onChange={(event) => setIsAgreed(event.target.checked)}
+              onChange={(event) => {
+                setIsAgreed(event.target.checked);
+                setErrors({ ...errors, consent: '' });
+              }}
               className="size-4 cursor-pointer accent-primary"
             />
             개인정보 수집·이용에 동의해요 (필수)
@@ -191,11 +239,12 @@ const ApplyPage = () => {
         <Button
           variant="secondary"
           size="lg"
-          onClick={() => showToast({ message: '임시 저장했어요' })}
+          disabled={apply.isPending}
+          onClick={() => send(false)}
         >
           임시 저장
         </Button>
-        <Button size="lg" isLoading={isSubmitting} onClick={handleSubmit}>
+        <Button size="lg" isLoading={apply.isPending} onClick={handleSubmit}>
           지원하기
         </Button>
       </div>
@@ -213,7 +262,7 @@ const ApplyPage = () => {
         <dl className="grid grid-cols-[72px_1fr] gap-y-2 text-[13px] leading-normal">
           <dt className="text-fg-sub">수집 항목</dt>
           <dd>
-            이름, 이메일, 프로필(역할 · 기술 · 가능한 시간 · 관심 분야), 링크,
+            이름, 이메일, 프로필(역할 · 기술 · 가능한 시간 · 근무 형태), 링크,
             질문 답변
           </dd>
           <dt className="text-fg-sub">목적</dt>
@@ -228,6 +277,7 @@ const ApplyPage = () => {
           className="self-end"
           onClick={() => {
             setIsAgreed(true);
+            setErrors({ ...errors, consent: '' });
             setIsTermsOpen(false);
           }}
         >
@@ -236,6 +286,61 @@ const ApplyPage = () => {
       </Modal>
     </div>
   );
+};
+
+const ApplyPage = () => {
+  const { postId } = useParams();
+  const navigate = useNavigate();
+  const id = Number(postId);
+  const postQuery = useJobPost(Number.isNaN(id) ? undefined : id);
+  const profileQuery = useProfile();
+  const myApplicationsQuery = useMyApplications();
+  // 이 공고에 임시 저장한 지원서
+  const draftId = myApplicationsQuery.data?.find(
+    (item) => item.postId === id && item.status === 'DRAFT',
+  )?.applicationId;
+  const draftQuery = useApplication(draftId);
+
+  if (Number.isNaN(id)) return <Navigate to="/find-team" replace />;
+  const error = postQuery.error ?? profileQuery.error;
+  if (error) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-20 text-center">
+        <p className="text-sm text-fg-sub">{getErrorMessage(error)}</p>
+        <Button variant="outline" onClick={() => navigate('/find-team')}>
+          공고 목록으로
+        </Button>
+      </div>
+    );
+  }
+  const post = postQuery.data;
+  const profile = profileQuery.data;
+  if (
+    !post ||
+    !profile ||
+    myApplicationsQuery.isPending ||
+    (draftId !== undefined && draftQuery.isPending)
+  ) {
+    return null;
+  }
+  // 프로필이 지원서에 그대로 붙어서 먼저 만들어야 함 (MATCH_400_PROFILE_REQUIRED)
+  if (!profile.exists) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-20 text-center">
+        <p className="text-sm text-fg-sub">
+          팀 찾기 프로필을 먼저 저장해 주세요. 지원서에 프로필이 그대로 붙어요.
+        </p>
+        <Button onClick={() => navigate('/find-team/profile')}>
+          프로필 만들기
+        </Button>
+      </div>
+    );
+  }
+  if (post.applied || post.status !== 'OPEN') {
+    return <Navigate to={`/find-team/posts/${id}`} replace />;
+  }
+
+  return <ApplyForm post={post} profile={profile} draft={draftQuery.data} />;
 };
 
 export default ApplyPage;

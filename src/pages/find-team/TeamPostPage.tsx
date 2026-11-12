@@ -2,22 +2,60 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 
 import PostingSummary from '@/components/recruit/PostingSummary';
-import { REQUIREMENT_LABEL } from '@/components/recruit/recruitLabels';
+import { formatDay } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useToast from '@/components/ui/useToast';
-import { MATCH_TOTAL, MOCK_TEAM_POSTS } from '@/mocks/findTeam';
+import { useJobPost } from '@/features/matching/hooks';
+import { getErrorMessage } from '@/lib/apiError';
+import { cn } from '@/lib/cn';
 
-// 18c 팀 찾기 · 공고 상세
+import type { JobPostDetail } from '@/features/matching/types';
+
+// 맞는 정도를 보는 조건 (MAT-04 matchDetail)
+const MATCH_LABEL: Record<keyof JobPostDetail['matchDetail'], string> = {
+  role: '역할',
+  skills: '기술',
+  hours: '가능한 시간',
+  workType: '근무 형태',
+};
+
+const STATUS_TEXT: Record<JobPostDetail['status'], string> = {
+  DRAFT: '임시 저장',
+  OPEN: '지금 모집 중',
+  CLOSED: '모집 마감',
+};
+
+// 18c 팀 찾기 · 공고 상세 (MAT-04)
 const TeamPostPage = () => {
   const { postId } = useParams();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [isReportOpen, setIsReportOpen] = useState(false);
-  // TODO: 공고 상세 API 연결
-  const post = MOCK_TEAM_POSTS.find((item) => String(item.id) === postId);
+  const id = Number(postId);
+  const postQuery = useJobPost(Number.isNaN(id) ? undefined : id);
+  const post = postQuery.data;
 
-  if (!post) return <Navigate to="/find-team" replace />;
+  if (Number.isNaN(id)) return <Navigate to="/find-team" replace />;
+  if (postQuery.isPending) return null;
+  if (!post) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-20 text-center">
+        <p className="text-sm text-fg-sub">
+          {getErrorMessage(postQuery.error)}
+        </p>
+        <Button variant="outline" onClick={() => navigate('/find-team')}>
+          공고 목록으로
+        </Button>
+      </div>
+    );
+  }
+  const matchItems = Object.entries(post.matchDetail) as [
+    keyof JobPostDetail['matchDetail'],
+    boolean,
+  ][];
+  const matchedCount = matchItems.filter(([, isMatched]) => isMatched).length;
+  const canApply = post.status === 'OPEN' && !post.applied;
 
   return (
     <div className="flex flex-col gap-5">
@@ -30,10 +68,11 @@ const TeamPostPage = () => {
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-            {post.teamName} · {post.projectName}
+            {post.teamName}
           </h1>
           <p className="text-[13px] leading-normal text-fg-sub">
-            {post.deadline} 마감 · 지금 모집 중
+            {post.deadline && `${formatDay(post.deadline)} 마감 · `}
+            {STATUS_TEXT[post.status]}
           </p>
         </div>
         <div className="flex gap-2">
@@ -46,31 +85,40 @@ const TeamPostPage = () => {
           </Button>
           <Button
             size="lg"
-            disabled={post.isApplied}
-            onClick={() => navigate(`/find-team/posts/${post.id}/apply`)}
+            disabled={!canApply}
+            onClick={() => navigate(`/find-team/posts/${post.postId}/apply`)}
           >
-            {post.isApplied ? '지원함' : '지원하기'}
+            {post.applied ? '지원함' : '지원하기'}
           </Button>
         </div>
       </div>
 
       <div className="flex items-start gap-4">
         <div className="flex-1 rounded-xl bg-subtle px-4 pt-5 pb-4">
-          <PostingSummary posting={post} team={post.team} />
+          <PostingSummary posting={post} />
         </div>
         <div className="flex w-[330px] shrink-0 flex-col gap-4">
           <section className="flex flex-col gap-2 rounded-xl bg-subtle px-4 pt-5 pb-4 text-[13px] leading-normal">
             <h2 className="text-sm font-semibold">내 프로필과 맞는 정도</h2>
             <p className="font-medium text-primary">
-              조건 {MATCH_TOTAL}개 중 {post.matched.length}개가 맞아요
+              조건 {matchItems.length}개 중 {matchedCount}개가 맞아요
             </p>
             <ul className="flex flex-col gap-1.5">
-              {post.matched.map((item) => (
-                <li key={item} className="flex items-center gap-2">
-                  <span aria-hidden="true" className="text-success">
-                    ✓
+              {matchItems.map(([key, isMatched]) => (
+                <li
+                  key={key}
+                  className={cn(
+                    'flex items-center gap-2',
+                    !isMatched && 'text-fg-sub',
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={isMatched ? 'text-success' : 'text-fg-disabled'}
+                  >
+                    {isMatched ? '✓' : '–'}
                   </span>
-                  {item}
+                  {MATCH_LABEL[key]}
                 </li>
               ))}
             </ul>
@@ -78,10 +126,8 @@ const TeamPostPage = () => {
           <section className="flex flex-col gap-2 rounded-xl bg-subtle px-4 pt-5 pb-4 text-[13px] leading-normal">
             <h2 className="text-sm font-semibold">지원할 때 필요한 것</h2>
             <dl className="grid grid-cols-[90px_1fr] gap-y-1.5">
-              <dt className="text-fg-sub">포트폴리오</dt>
-              <dd>{REQUIREMENT_LABEL[post.portfolio]}</dd>
-              <dt className="text-fg-sub">GitHub 링크</dt>
-              <dd>{REQUIREMENT_LABEL[post.github]}</dd>
+              <dt className="text-fg-sub">프로필</dt>
+              <dd>팀 찾기 프로필이 그대로 붙어요</dd>
               <dt className="text-fg-sub">질문</dt>
               <dd>
                 {post.questions.length > 0

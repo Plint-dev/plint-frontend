@@ -1,30 +1,40 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 
-import ChoiceChips from '@/components/recruit/ChoiceChips';
 import FormCard, { FIELD_LABEL_CLASS } from '@/components/recruit/FormCard';
+import {
+  formatDayWithWeekday,
+  STAGE_LABEL,
+} from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import Select from '@/components/ui/Select';
+import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
-import { MOCK_APPLICANTS, MOCK_RECRUIT_TEAM } from '@/mocks/recruit';
+import { useMember } from '@/features/auth/member';
+import {
+  useApplicantMutations,
+  useApplication,
+} from '@/features/matching/hooks';
+import { useCurrentProject } from '@/features/team/hooks';
+import { getErrorMessage } from '@/lib/apiError';
 import { JOB_LABEL } from '@/types/code';
 
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+import type { InterviewMode } from '@/features/matching/types';
 
-// TODO: 오늘 날짜(Asia/Seoul)로 교체. 지금은 목업 기준일
-const MOCK_TODAY = Date.UTC(2026, 9, 14);
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-// 내일부터 14일
-const DATE_OPTIONS = Array.from({ length: 14 }, (_, index) => {
-  const date = new Date(MOCK_TODAY + (index + 1) * 24 * 60 * 60 * 1000);
-  const value = date.toISOString().slice(0, 10);
-  return {
-    value,
-    label: `${date.getUTCMonth() + 1}/${date.getUTCDate()} (${WEEKDAYS[date.getUTCDay()]})`,
-  };
-});
+// 내일부터 14일 (이 기기 날짜 기준)
+const dateOptions = () => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Array.from({ length: 14 }, (_, index) => {
+    const date = new Date(today.getTime() + (index + 1) * DAY_MS);
+    const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    return { value, label: formatDayWithWeekday(value) };
+  });
+};
 
 // 09:00 ~ 22:00 시작 시각 (30분 단위)
 const START_TIMES = Array.from({ length: 27 }, (_, index) => {
@@ -38,10 +48,8 @@ const addMinutes = (time: string, minutes: number) => {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 };
 
-// TODO: 팀 일정 API 연결. 겹치는 일정이 있으면 경고만 하고 그대로 열 수 있음
-const TEAM_EVENTS: Record<string, string> = {
-  '2026-10-16': '오지수 휴가',
-};
+// 서울 시각으로 보냄 (서버 OffsetDateTime)
+const toStartAt = ({ date, start }: Slot) => `${date}T${start}:00+09:00`;
 
 interface Slot {
   date: string;
@@ -50,31 +58,52 @@ interface Slot {
 
 const MAX_SLOTS = 5;
 
-// 17f 면접 시간 열기 (서류 통과한 지원자에게 고를 시간을 보냄)
+// 17f 면접 시간 열기 (서류 통과한 지원자에게 고를 시간을 보냄, MAT-18)
 const InterviewSlotPage = () => {
   const { applicantId } = useParams();
+  const applicationId = Number(applicantId);
   const navigate = useNavigate();
   const { showToast } = useToast();
-  // TODO: 지원자 조회 API 연결
-  const applicant = MOCK_APPLICANTS.find(
-    (item) => String(item.id) === applicantId,
+  const showApiError = useApiErrorToast();
+  const { team } = useMember();
+  const { project } = useCurrentProject();
+  const applicationQuery = useApplication(
+    Number.isNaN(applicationId) ? undefined : applicationId,
   );
+  const application = applicationQuery.data;
+  const { openInterviewSlots } = useApplicantMutations(
+    team.teamId,
+    application?.postId ?? 0,
+  );
+  const [DATE_OPTIONS] = useState(dateOptions);
 
   const [slots, setSlots] = useState<Slot[]>([
     { date: DATE_OPTIONS[1].value, start: '15:00' },
     { date: DATE_OPTIONS[2].value, start: '11:00' },
     { date: DATE_OPTIONS[5].value, start: '19:00' },
   ]);
-  const [duration, setDuration] = useState('30');
-  const [interviewers, setInterviewers] = useState<string[]>([
-    MOCK_RECRUIT_TEAM.me,
-  ]);
-  const [place, setPlace] = useState<'VIDEO' | 'OFFLINE'>('VIDEO');
+  const [duration, setDuration] = useState<'30' | '45' | '60'>('30');
+  const [place, setPlace] = useState<InterviewMode>('ONLINE');
   const [location, setLocation] = useState('');
   const [error, setError] = useState<string>();
-  const [isSending, setIsSending] = useState(false);
+  const isSending = openInterviewSlots.isPending;
 
-  if (!applicant) return <Navigate to="/recruit" replace />;
+  if (Number.isNaN(applicationId)) return <Navigate to="/recruit" replace />;
+  if (applicationQuery.isPending) return null;
+  if (applicationQuery.isError) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-20 text-center">
+        <p className="text-sm text-fg-sub">
+          {getErrorMessage(applicationQuery.error)}
+        </p>
+        <Button variant="outline" onClick={() => navigate('/recruit')}>
+          팀원 모집으로
+        </Button>
+      </div>
+    );
+  }
+  const name = application?.profile.name ?? '';
+  const stage = application?.status ?? 'APPLIED';
 
   const minutes = Number(duration);
   const timeOptions = START_TIMES.map((start) => ({
@@ -102,22 +131,45 @@ const InterviewSlotPage = () => {
       setError('같은 시간이 두 번 들어 있어요.');
       return;
     }
-    if (interviewers.length === 0) {
-      setError('함께 들어갈 팀원을 1명 이상 골라 주세요.');
-      return;
-    }
     if (!location.trim()) {
       setError(
-        place === 'VIDEO'
+        place === 'ONLINE'
           ? '화상 링크를 넣어 주세요.'
           : '면접 장소를 넣어 주세요.',
       );
       return;
     }
-    // TODO: 면접 시간 열기 API 연결 → 지원자에게 메일
-    setIsSending(true);
-    showToast({ message: `${applicant.name} 님에게 면접 시간을 보냈어요` });
-    navigate('/recruit', { replace: true });
+    openInterviewSlots.mutate(
+      {
+        applicationId,
+        body: {
+          projectId: project?.projectId,
+          slots: slots.map(toStartAt),
+          durationMin: Number(duration) as 30 | 45 | 60,
+          mode: place,
+          location: location.trim(),
+        },
+      },
+      {
+        onSuccess: ({ warnings }) => {
+          showToast({ message: `${name} 님에게 면접 시간을 보냈어요` });
+          // 팀 일정과 겹쳐도 열 수 있어서 열린 뒤 알려 줌
+          if (warnings.length > 0) {
+            showToast({
+              type: 'info',
+              message: `팀 일정과 겹치는 시간이 있어요: ${warnings
+                .map(
+                  (warning) =>
+                    `${slotLabel(slots[warning.slotIndex])} ${warning.conflict}`,
+                )
+                .join(', ')}`,
+            });
+          }
+          navigate('/recruit', { replace: true });
+        },
+        onError: showApiError,
+      },
+    );
   };
 
   return (
@@ -130,8 +182,9 @@ const InterviewSlotPage = () => {
           to="/recruit"
           className="self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
         >
-          ← 팀원 모집 · {applicant.name} · {JOB_LABEL[applicant.job]} · 서류
-          통과
+          ← 팀원 모집 · {name} ·{' '}
+          {application ? JOB_LABEL[application.role] : ''} ·{' '}
+          {stage === 'DRAFT' ? '' : STAGE_LABEL[stage]}
         </Link>
       </div>
 
@@ -174,12 +227,6 @@ const InterviewSlotPage = () => {
                       삭제
                     </button>
                   </div>
-                  {TEAM_EVENTS[slot.date] && (
-                    <p className="text-xs leading-normal text-conflict">
-                      팀 일정 &quot;{TEAM_EVENTS[slot.date]}&quot;와 겹쳐요.
-                      그대로 열 수 있어요.
-                    </p>
-                  )}
                 </li>
               ))}
             </ul>
@@ -205,34 +252,13 @@ const InterviewSlotPage = () => {
               <SegmentedControl
                 label="면접 길이"
                 options={[
-                  { value: '30', label: '30분' },
-                  { value: '45', label: '45분' },
-                  { value: '60', label: '60분' },
+                  { value: '30' as const, label: '30분' },
+                  { value: '45' as const, label: '45분' },
+                  { value: '60' as const, label: '60분' },
                 ]}
                 value={duration}
                 onChange={setDuration}
                 size="sm"
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
-                함께 들어가는 팀원
-              </span>
-              <ChoiceChips
-                label="함께 들어가는 팀원"
-                options={MOCK_RECRUIT_TEAM.members.map((name) => ({
-                  value: name,
-                  label: name,
-                }))}
-                values={interviewers}
-                onChange={(name) => {
-                  setInterviewers(
-                    interviewers.includes(name)
-                      ? interviewers.filter((item) => item !== name)
-                      : [...interviewers, name],
-                  );
-                  setError(undefined);
-                }}
               />
             </div>
           </FormCard>
@@ -241,7 +267,7 @@ const InterviewSlotPage = () => {
             <SegmentedControl
               label="면접 방식"
               options={[
-                { value: 'VIDEO', label: '화상' },
+                { value: 'ONLINE', label: '화상' },
                 { value: 'OFFLINE', label: '오프라인' },
               ]}
               value={place}
@@ -253,9 +279,9 @@ const InterviewSlotPage = () => {
             />
             <Input
               variant="dialog"
-              label={place === 'VIDEO' ? '화상 링크' : '장소'}
+              label={place === 'ONLINE' ? '화상 링크' : '장소'}
               placeholder={
-                place === 'VIDEO'
+                place === 'ONLINE'
                   ? 'https://meet.example.com/...'
                   : '예: 성수동 공유 오피스 3층 회의실'
               }
@@ -273,7 +299,7 @@ const InterviewSlotPage = () => {
             지원자에게 가는 메일
           </h2>
           <p className="rounded-lg bg-surface px-3 py-2.5 text-xs leading-relaxed whitespace-pre-line">
-            {`${applicant.name} 님, ${MOCK_RECRUIT_TEAM.teamName} 서류를 통과했어요.\n아래에서 가능한 면접 시간 하나를 골라 주세요.\n· ${slots.map(slotLabel).join(' · ')}\n[면접 시간 고르기]`}
+            {`${name} 님, ${team.teamName} 서류를 통과했어요.\n아래에서 가능한 면접 시간 하나를 골라 주세요.\n· ${slots.map(slotLabel).join(' · ')}\n[면접 시간 고르기]`}
           </p>
           <p className="text-xs leading-normal text-fg-muted">
             연락은 메일로만 해요 (서비스 안 메시지 없음)
