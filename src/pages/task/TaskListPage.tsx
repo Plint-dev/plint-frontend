@@ -22,14 +22,11 @@ import {
   usePendingUpdates,
   useRefreshTasks,
   useTasks,
+  useUndoUpdate,
 } from '@/features/task/hooks';
 import { useCurrentProject, useTeamMembers } from '@/features/team/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
-import {
-  MOCK_GITHUB_CONNECTED,
-  MOCK_TASK_STATE,
-  MOCK_UNLINKED_PRS,
-} from '@/mocks/task';
+import { MOCK_GITHUB_CONNECTED, MOCK_UNLINKED_PRS } from '@/mocks/task';
 
 import type { TaskMemberOption } from '@/components/task/TaskCreatePanel';
 import type { TaskFilterValues } from '@/components/task/taskLabels';
@@ -42,12 +39,16 @@ import type {
 import type { Job } from '@/types/code';
 import type { ReactNode } from 'react';
 
-// 갱신안을 적용하고 돌아왔을 때 (10m)
+// 갱신안을 적용하고 돌아왔을 때 (10m). undoUntil까지 실행 취소 가능
 export interface TaskListLocationState {
-  applied?: { count: number; notifiedCount: number };
+  applied?: { batchId: number; count: number; undoUntil: string };
 }
 
 const UNDO_MS = 5000;
+
+const UNDO_ERROR_MESSAGES = {
+  TASK_409_UNDO_EXPIRED: '되돌릴 수 있는 시간이 지났어요.',
+};
 
 const EMPTY_BOX =
   'flex flex-col items-center gap-4 rounded-xl bg-subtle px-6 py-12 leading-normal';
@@ -163,6 +164,7 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
   const aiJob = useAiJob(jobId).data;
   const refreshTasks = useRefreshTasks(projectId);
   const createTask = useCreateTask(projectId);
+  const undoUpdate = useUndoUpdate(projectId);
 
   // AI 작업이 끝나면 목록을 다시 불러옴. 실패하면 다시 시도 버튼
   const jobStatus = aiJob?.jobId === jobId ? aiJob?.status : undefined;
@@ -179,22 +181,32 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
     (jobId !== undefined && jobStatus !== 'FAILED') ||
     (isWaiting && !isGenerated);
 
-  // 갱신안을 적용하고 들어오면 실행 취소 토스트를 한 번 띄움
+  // 갱신안을 적용하고 들어오면 실행 취소 토스트를 한 번 띄움. 알림은 5초 뒤에 나감
   useEffect(() => {
     const state = location.state as TaskListLocationState | null;
     if (!state?.applied) return;
-    const { count, notifiedCount } = state.applied;
+    const { batchId, count, undoUntil } = state.applied;
     navigate(location.pathname, { replace: true, state: null });
+    const left = Date.parse(undoUntil) - Date.now();
+    const duration = Number.isNaN(left) ? UNDO_MS : Math.min(UNDO_MS, left);
+    if (duration <= 0) {
+      showToast({ message: `갱신안 ${count}개를 적용했어요` });
+      return;
+    }
     showToast({
-      message: `갱신안 ${count}개를 적용했어요. 담당자 ${notifiedCount}명에게 알렸어요.`,
-      duration: UNDO_MS,
+      message: `갱신안 ${count}개를 적용했어요. 5초 뒤 담당자에게 알려요.`,
+      duration,
       action: {
         label: '실행 취소',
-        // TODO: #53 실행 취소 API(TSK-11) 연결. 알림은 5초 뒤에 나감
-        onClick: () => {
-          MOCK_TASK_STATE.undo?.();
-          showToast({ message: '갱신안 적용을 취소했어요' });
-        },
+        onClick: () =>
+          undoUpdate.mutate(batchId, {
+            onSuccess: () => showToast({ message: '갱신안 적용을 취소했어요' }),
+            onError: (error) =>
+              showToast({
+                type: 'error',
+                message: getErrorMessage(error, UNDO_ERROR_MESSAGES),
+              }),
+          }),
       },
     });
     // 들어올 때 한 번만
