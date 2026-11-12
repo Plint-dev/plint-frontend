@@ -5,6 +5,7 @@ import type {
   AnalyzeResponse,
   CompareParams,
   CompareResponse,
+  MatchAcceptAiResponse,
   MatchChoice,
   MatchChoiceResponse,
   MatchCompleteResponse,
@@ -78,6 +79,11 @@ export const documentApi = {
     http.patch<MatchChoiceResponse>(`/version-matches/${matchId}`, {
       finalChoice,
     }),
+  // DOC-16 남은 확인 항목을 AI 추천대로 한 번에 확인. 확인 마치기는 하지 않음
+  acceptAiMatches: (versionId: number) =>
+    http.post<MatchAcceptAiResponse>(
+      `/versions/${versionId}/matches/accept-ai`,
+    ),
   // DOC-14 버전 비교. 화면에서 종류를 거르고 '더 보기'로 펼치므로 모든 줄을 한 번에 받음
   compare: (projectId: number, { from, to }: CompareParams) =>
     http.get<CompareResponse>(`/projects/${projectId}/compare`, {

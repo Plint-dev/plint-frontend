@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { documentApi } from '@/features/document/api';
 import { toVersionEdit } from '@/features/document/extraction';
 import { teamKeys } from '@/features/team/hooks';
+import { isApiError } from '@/lib/apiError';
 import { useAnalysisStore } from '@/store/analysisStore';
 import { useTeamStore } from '@/store/teamStore';
 
@@ -214,6 +215,29 @@ export const useChooseMatch = (versionId: number) => {
       matchId: number;
       finalChoice: MatchChoice;
     }) => documentApi.chooseMatch(matchId, finalChoice),
+    onSettled: () =>
+      queryClient.invalidateQueries({
+        queryKey: documentKeys.matches(versionId),
+      }),
+  });
+};
+
+// DOC-16 남은 확인 항목을 AI 추천대로 한 번에 확인. 이어서 확인 마치기(DOC-13)를 부름
+export const useAcceptAiMatches = (projectId: number, versionId: number) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => documentApi.acceptAiMatches(versionId),
+    onError: (error) => {
+      // 다른 사람이 이미 확인을 마쳤으면 버전 상태를 새로 받아 배너를 닫음
+      if (!isApiError(error, 'DOC_409_MATCH_LOCKED')) return;
+      void queryClient.invalidateQueries({
+        queryKey: documentKeys.versions(projectId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: documentKeys.version(versionId),
+      });
+    },
     onSettled: () =>
       queryClient.invalidateQueries({
         queryKey: documentKeys.matches(versionId),
