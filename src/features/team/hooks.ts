@@ -8,6 +8,7 @@ import { daysLeftUntil } from '@/lib/date';
 
 import type {
   MemberUpdateRequest,
+  NotificationSettingsRequest,
   TeamInfo,
   TeamInvite,
   TeamInviteCreateRequest,
@@ -23,6 +24,8 @@ export const teamKeys = {
   members: (teamId: number) => [...teamKeys.all, 'members', teamId] as const,
   detail: (teamId: number) => [...teamKeys.all, 'detail', teamId] as const,
   invites: (teamId: number) => [...teamKeys.all, 'invites', teamId] as const,
+  notificationSettings: (teamId: number) =>
+    [...teamKeys.all, 'notification-settings', teamId] as const,
 };
 
 // TEAM-02
@@ -247,6 +250,27 @@ export const useManageInvite = (teamId: number) => {
       // 홈 시작하기의 팀원 초대 단계가 초대 수에 따라 바뀜
       void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
     },
+  });
+};
+
+// TEAM-17
+export const useNotificationSettings = (teamId: number) =>
+  useQuery({
+    queryKey: teamKeys.notificationSettings(teamId),
+    queryFn: () => teamApi.getNotificationSettings(teamId),
+  });
+
+// TEAM-18. 저장 뒤 서버가 정리한 값(요약 시간 순서 등)으로 다시 받음
+export const useSaveNotificationSettings = (teamId: number) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (body: NotificationSettingsRequest) =>
+      teamApi.saveNotificationSettings(teamId, body),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: teamKeys.notificationSettings(teamId),
+      }),
   });
 };
 
