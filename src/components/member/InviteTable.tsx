@@ -1,12 +1,14 @@
 import ChipToggleGroup from '@/components/member/ChipToggleGroup';
 import { FIELD_OPTIONS, jobsLabel } from '@/components/member/memberLabels';
-import Button from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 
-import type { TeamInvite, TeamInviteStatus } from '@/features/team/types';
+import type { TeamInvite } from '@/features/team/types';
 
 // 만료된 초대 취소는 화면에서 '삭제'로 보여 줌 (같은 API)
-export type InviteAction = 'RESEND' | 'CANCEL' | 'APPROVE' | 'REJECT';
+export type InviteAction = 'RESEND' | 'CANCEL';
+
+// 수락하면 바로 멤버가 되므로 초대 중 표에는 수락 전 초대만 있음
+export type ListedInviteStatus = 'SENT' | 'EXPIRED';
 
 interface InviteTableProps {
   invites: TeamInvite[];
@@ -15,16 +17,12 @@ interface InviteTableProps {
   onAction: (action: InviteAction, invite: TeamInvite) => void;
 }
 
-const STATUS_STYLE: Record<TeamInviteStatus, { dot: string; text: string }> = {
-  SENT: { dot: 'bg-dot-gray', text: 'text-fg-sub' },
-  EXPIRED: { dot: 'bg-danger', text: 'text-danger' },
-  ACCEPTED: { dot: 'bg-conflict', text: 'font-medium text-conflict' },
-};
-
-const statusLabel = (invite: TeamInvite) => {
-  if (invite.status === 'SENT') return '초대 보냄';
-  if (invite.status === 'EXPIRED') return '만료됨';
-  return '승인 대기';
+const STATUS_STYLE: Record<
+  ListedInviteStatus,
+  { dot: string; text: string; label: string }
+> = {
+  SENT: { dot: 'bg-dot-gray', text: 'text-fg-sub', label: '초대 보냄' },
+  EXPIRED: { dot: 'bg-danger', text: 'text-danger', label: '만료됨' },
 };
 
 const TEXT_BUTTON_CLASS =
@@ -33,7 +31,7 @@ const TEXT_BUTTON_CLASS =
 // 링크만 만든 초대는 수락 전까지 이메일이 없음
 const LINK_INVITE_LABEL = '링크 초대';
 
-// 15a 초대 중: 초대 보냄 · 만료됨 · 승인 대기 (대표 관리자만)
+// 15a 초대 중: 초대 보냄 · 만료됨 (대표 관리자만)
 const InviteTable = ({
   invites,
   busyInviteIds,
@@ -61,7 +59,7 @@ const InviteTable = ({
     </thead>
     <tbody>
       {invites.map((invite) => {
-        const style = STATUS_STYLE[invite.status];
+        const style = STATUS_STYLE[invite.status as ListedInviteStatus];
         const label = invite.email ?? LINK_INVITE_LABEL;
         const isBusy = busyInviteIds.includes(invite.inviteId);
         return (
@@ -88,7 +86,7 @@ const InviteTable = ({
                   aria-hidden="true"
                   className={cn('size-1.5 rounded-full', style.dot)}
                 />
-                {statusLabel(invite)}
+                {style.label}
                 {invite.status === 'SENT' && invite.daysLeft != null && (
                   <span className="text-xs text-fg-muted">
                     {invite.daysLeft}일 남음
@@ -98,47 +96,22 @@ const InviteTable = ({
             </td>
             <td className="py-3 pr-4">
               <span className="flex items-center justify-end gap-3">
-                {invite.status === 'ACCEPTED' ? (
-                  <>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => onAction('REJECT', invite)}
-                      className={cn(TEXT_BUTTON_CLASS, 'text-fg-sub')}
-                    >
-                      거절
-                    </button>
-                    <Button
-                      size="sm"
-                      disabled={isBusy}
-                      onClick={() => onAction('APPROVE', invite)}
-                    >
-                      승인
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => onAction('RESEND', invite)}
-                      className={cn(
-                        TEXT_BUTTON_CLASS,
-                        'font-medium text-primary',
-                      )}
-                    >
-                      {invite.email ? '다시 보내기' : '기한 연장'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => onAction('CANCEL', invite)}
-                      className={cn(TEXT_BUTTON_CLASS, 'text-fg-sub')}
-                    >
-                      {invite.status === 'EXPIRED' ? '삭제' : '취소'}
-                    </button>
-                  </>
-                )}
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => onAction('RESEND', invite)}
+                  className={cn(TEXT_BUTTON_CLASS, 'font-medium text-primary')}
+                >
+                  {invite.email ? '다시 보내기' : '기한 연장'}
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => onAction('CANCEL', invite)}
+                  className={cn(TEXT_BUTTON_CLASS, 'text-fg-sub')}
+                >
+                  {invite.status === 'EXPIRED' ? '삭제' : '취소'}
+                </button>
               </span>
             </td>
           </tr>
