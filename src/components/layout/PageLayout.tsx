@@ -1,15 +1,15 @@
-import { useState } from 'react';
-import { Outlet } from 'react-router';
+import { Outlet, useNavigate } from 'react-router';
 
 import Header from '@/components/layout/Header';
 import Sidebar from '@/components/layout/Sidebar';
 import { useLogout } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
-import { useCurrentProject } from '@/features/team/hooks';
 import {
-  MOCK_NOTIFICATIONS,
-  MOCK_NOTIFICATION_NOW,
-} from '@/mocks/notification';
+  useNotifications,
+  useReadNotifications,
+} from '@/features/notification/hooks';
+import { toNotificationTarget } from '@/features/notification/link';
+import { useCurrentProject } from '@/features/team/hooks';
 import { canUploadDocument } from '@/lib/permission';
 import { useTeamStore } from '@/store/teamStore';
 import { JOB_LABEL } from '@/types/code';
@@ -23,10 +23,26 @@ const PageLayout = () => {
   );
   const { projects, project } = useCurrentProject();
   const logout = useLogout();
-  // TODO: 알림 API 연결 (#55). 읽음 처리는 NOTI-02 (ids를 비우면 전부)
-  const [notifications, setNotifications] = useState(() => [
-    ...MOCK_NOTIFICATIONS,
-  ]);
+  const navigate = useNavigate();
+  const notificationsQuery = useNotifications();
+  const readNotifications = useReadNotifications();
+  const notificationItems = notificationsQuery.data?.items ?? [];
+
+  // 알림을 누르면 읽음 처리하고, 다른 팀 · 프로젝트 알림이면 그쪽으로 바꾼 뒤 그 화면으로
+  const openNotification = (id: number) => {
+    const item = notificationItems.find(
+      (notification) => notification.notificationId === id,
+    );
+    if (!item) return;
+    if (!item.read) readNotifications.mutate([id]);
+    const { teamId, projectId } = item.link;
+    if (teamId !== undefined && teamId !== team.teamId) {
+      setCurrentTeamId(teamId);
+    }
+    if (projectId !== undefined) setCurrentProjectId(projectId);
+    const target = toNotificationTarget(item.link);
+    navigate(target.path, { state: target.state });
+  };
   const teams = activeTeams.map(({ teamId, teamName }) => ({
     id: teamId,
     name: teamName,
@@ -55,20 +71,16 @@ const PageLayout = () => {
           projects={projectOptions}
           currentProjectId={project?.projectId}
           canAddProject={canUploadDocument(team)}
-          notifications={notifications}
-          notificationNow={MOCK_NOTIFICATION_NOW}
-          onNotificationRead={(id) =>
-            setNotifications((prev) =>
-              prev.map((item) =>
-                item.id === id ? { ...item, read: true } : item,
-              ),
-            )
-          }
-          onNotificationReadAll={() =>
-            setNotifications((prev) =>
-              prev.map((item) => ({ ...item, read: true })),
-            )
-          }
+          notifications={notificationItems.map((item) => ({
+            id: item.notificationId,
+            title: item.title,
+            read: item.read,
+            createdAt: item.createdAt,
+          }))}
+          notificationUnread={notificationsQuery.data?.unread ?? 0}
+          notificationNow={new Date().toISOString()}
+          onNotificationOpen={openNotification}
+          onNotificationReadAll={() => readNotifications.mutate([])}
           userName={me.name}
           userJobLabel={team.jobs.map((job) => JOB_LABEL[job]).join(' · ')}
           onTeamSelect={setCurrentTeamId}

@@ -8,7 +8,7 @@ import Dropdown from '@/components/ui/Dropdown';
 import DropdownDivider from '@/components/ui/DropdownDivider';
 import DropdownItem from '@/components/ui/DropdownItem';
 
-import type { AppNotification } from '@/mocks/notification';
+import type { AppNotification } from '@/components/layout/NotificationMenu';
 
 interface HeaderOption {
   id: number;
@@ -23,12 +23,13 @@ interface HeaderProps {
   // 프로젝트 추가(기획서 올리기)는 관리자 + 기획만
   canAddProject?: boolean;
   notifications: AppNotification[];
+  notificationUnread: number;
   notificationNow: string;
   userName: string;
   userJobLabel: string;
   onTeamSelect: (teamId: number) => void;
   onProjectSelect: (projectId: number) => void;
-  onNotificationRead: (id: number) => void;
+  onNotificationOpen: (id: number) => void;
   onNotificationReadAll: () => void;
   onLogout?: () => void;
 }
@@ -80,12 +81,13 @@ const Header = ({
   currentProjectId,
   canAddProject = false,
   notifications,
+  notificationUnread,
   notificationNow,
   userName,
   userJobLabel,
   onTeamSelect,
   onProjectSelect,
-  onNotificationRead,
+  onNotificationOpen,
   onNotificationReadAll,
   onLogout,
 }: HeaderProps) => {
@@ -157,8 +159,9 @@ const Header = ({
       <div className="ml-auto">
         <NotificationMenu
           notifications={notifications}
+          unread={notificationUnread}
           now={notificationNow}
-          onRead={onNotificationRead}
+          onOpen={onNotificationOpen}
           onReadAll={onNotificationReadAll}
           triggerClassName={`cursor-pointer rounded-md text-[13px] leading-normal text-fg-sub ${FOCUS_CLASS}`}
         />
