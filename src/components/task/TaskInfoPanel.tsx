@@ -5,32 +5,24 @@ import { TASK_STATUS } from '@/components/task/taskLabels';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Select from '@/components/ui/Select';
-import { MOCK_TASK_MEMBERS } from '@/mocks/task';
 import { JOB_LABEL } from '@/types/code';
 
-import type { Task, TaskDetail } from '@/mocks/task';
+import type { TaskMemberOption } from '@/components/task/TaskCreatePanel';
+import type { TaskDetail, TaskPatchRequest } from '@/features/task/types';
 import type { Job } from '@/types/code';
 
-export interface TaskInfoValues {
-  assignee: string;
-  role: Job;
-  period: string;
-  parent?: string;
-}
-
 interface TaskInfoPanelProps {
-  task: Task;
-  detail: TaskDetail;
-  isGithubConnected: boolean;
-  parentOptions: { label: string; title: string }[];
-  onSave: (values: TaskInfoValues) => void;
+  task: TaskDetail;
+  // 담당으로 고를 수 있는 개발 직무 멤버
+  members: TaskMemberOption[];
+  // 상위 태스크로 고를 수 있는 태스크 (자기 자신 제외는 여기서)
+  parentOptions: { taskId: number; label: string; title: string }[];
+  // 바뀐 칸만 보냄. 실패하면 수정 모드 유지
+  onSave: (request: TaskPatchRequest) => Promise<unknown>;
+  isSaving: boolean;
 }
 
-// 목업 기간 '10/20 ~ 10/24' ↔ 날짜 입력 값 (2026년 기준)
-const toDateValue = (text: string) => {
-  const [month, day] = text.trim().split('/').map(Number);
-  return `2026-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-};
+// 2026-10-20 → 10/20
 const toShort = (value: string) => {
   const [, month, day] = value.split('-').map(Number);
   return `${month}/${day}`;
@@ -49,59 +41,72 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
 // 11a 오른쪽 정보 · 11b 수정 · 11c 담당 바꾸기 확인 · 11d 세부 작업
 const TaskInfoPanel = ({
   task,
-  detail,
-  isGithubConnected,
+  members,
   parentOptions,
   onSave,
+  isSaving,
 }: TaskInfoPanelProps) => {
   const [isEditing, setIsEditing] = useState(false);
-  const [assignee, setAssignee] = useState(task.assignee);
-  const [role, setRole] = useState<Job>(task.role);
+  const [assigneeId, setAssigneeId] = useState(task.assignee?.userId ?? null);
+  const [role, setRole] = useState<Job | null>(task.role);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [parent, setParent] = useState(detail.parent ?? '');
+  const [parentId, setParentId] = useState(task.parent?.taskId ?? null);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
-  const member = MOCK_TASK_MEMBERS.find((item) => item.name === assignee);
+  const member = members.find((item) => item.userId === assigneeId);
+  const assigneeName = member?.name ?? task.assignee?.name ?? '';
   // 날짜를 지웠으면 저장 막기. 순서 에러는 두 날짜가 다 있을 때만
   const isPeriodEmpty = !startDate || !endDate;
   const isPeriodInvalid = !isPeriodEmpty && endDate < startDate;
-  const mergedCount = detail.pullRequests.filter(
-    (pr) => pr.state === 'MERGED',
-  ).length;
-  const commitCount = detail.pullRequests.reduce(
+  const { connected: isGithubConnected, pullRequests } = task.github;
+  const mergedCount = pullRequests.filter((pr) => pr.state === 'MERGED').length;
+  const commitCount = pullRequests.reduce(
     (sum, pr) => sum + pr.commits.length,
     0,
   );
   const doneChildren = task.children.filter(
     (child) => child.status === 'DONE',
   ).length;
+  const period =
+    task.startDate && task.endDate
+      ? `${toShort(task.startDate)} ~ ${toShort(task.endDate)}`
+      : null;
 
   const startEdit = () => {
-    const [start, end] = task.period.split('~');
-    setAssignee(task.assignee);
+    setAssigneeId(task.assignee?.userId ?? null);
     setRole(task.role);
-    setStartDate(toDateValue(start));
-    setEndDate(toDateValue(end));
-    setParent(detail.parent ?? '');
+    setStartDate(task.startDate ?? '');
+    setEndDate(task.endDate ?? '');
+    setParentId(task.parent?.taskId ?? null);
     setIsEditing(true);
   };
 
-  // TODO: 태스크 수정 API(TSK-05) 연결. 실패하면 토스트 후 수정 모드 유지
+  // 바뀐 칸만 보냄. 성공하면 수정 모드를 닫고, 실패하면(토스트는 화면에서) 그대로 둠
   const save = () => {
-    onSave({
-      assignee,
-      role,
-      period: `${toShort(startDate)} ~ ${toShort(endDate)}`,
-      parent: parent || undefined,
-    });
+    const request: TaskPatchRequest = {};
+    if (assigneeId !== null && assigneeId !== task.assignee?.userId)
+      request.assigneeId = assigneeId;
+    if (role !== null && role !== task.role) request.role = role;
+    if (startDate !== task.startDate || endDate !== task.endDate) {
+      request.startDate = startDate;
+      request.endDate = endDate;
+    }
+    if (parentId !== (task.parent?.taskId ?? null)) request.parentId = parentId;
     setIsConfirmOpen(false);
-    setIsEditing(false);
+    if (Object.keys(request).length === 0) {
+      setIsEditing(false);
+      return;
+    }
+    onSave(request).then(
+      () => setIsEditing(false),
+      () => undefined,
+    );
   };
 
   // 담당을 바꾸면 새 담당에게 알림이 가서 한 번 더 확인
   const requestSave = () => {
-    if (assignee !== task.assignee) setIsConfirmOpen(true);
+    if (assigneeId !== (task.assignee?.userId ?? null)) setIsConfirmOpen(true);
     else save();
   };
 
@@ -121,6 +126,7 @@ const TaskInfoPanel = ({
             <Button
               size="xs"
               disabled={isPeriodEmpty || isPeriodInvalid}
+              isLoading={isSaving}
               onClick={requestSave}
             >
               저장
@@ -143,21 +149,27 @@ const TaskInfoPanel = ({
             <Select
               variant="dialog"
               aria-label="담당"
-              value={assignee}
-              options={MOCK_TASK_MEMBERS.map((item) => ({
-                value: item.name,
-                label: item.name,
-              }))}
+              value={assigneeId === null ? '' : String(assigneeId)}
+              options={[
+                ...(assigneeId === null
+                  ? [{ value: '', label: '고르기' }]
+                  : []),
+                ...members.map((item) => ({
+                  value: String(item.userId),
+                  label: item.name,
+                })),
+              ]}
               onChange={(event) => {
-                setAssignee(event.target.value);
-                const next = MOCK_TASK_MEMBERS.find(
-                  (item) => item.name === event.target.value,
+                const next = members.find(
+                  (item) => String(item.userId) === event.target.value,
                 );
-                if (next) setRole(next.jobs[0]);
+                if (!next) return;
+                setAssigneeId(next.userId);
+                setRole(next.jobs[0]);
               }}
             />
           ) : (
-            task.assignee
+            (task.assignee?.name ?? <span className="text-fg-faint">없음</span>)
           )}
         </Row>
         <Row label="역할">
@@ -165,7 +177,7 @@ const TaskInfoPanel = ({
             <Select
               variant="dialog"
               aria-label="역할"
-              value={role}
+              value={role ?? ''}
               options={member.jobs.map((job) => ({
                 value: job,
                 label: JOB_LABEL[job],
@@ -174,10 +186,12 @@ const TaskInfoPanel = ({
             />
           ) : isEditing ? (
             <p className="flex h-10 items-center rounded-[10px] bg-fill px-3 text-fg-sub">
-              {JOB_LABEL[role]}
+              {role ? JOB_LABEL[role] : '없음'}
             </p>
-          ) : (
+          ) : task.role ? (
             JOB_LABEL[task.role]
+          ) : (
+            <span className="text-fg-faint">없음</span>
           )}
         </Row>
         <Row label="기간">
@@ -208,7 +222,7 @@ const TaskInfoPanel = ({
               )}
             </div>
           ) : (
-            task.period
+            (period ?? <span className="text-fg-faint">없음</span>)
           )}
         </Row>
         <Row label="상위 태스크">
@@ -216,26 +230,32 @@ const TaskInfoPanel = ({
             <Select
               variant="dialog"
               aria-label="상위 태스크"
-              value={parent}
+              value={parentId === null ? '' : String(parentId)}
               options={[
                 { value: '', label: '없음' },
                 ...parentOptions
-                  .filter((option) => option.label !== task.label)
+                  .filter((option) => option.taskId !== task.taskId)
                   .map((option) => ({
-                    value: `${option.label} ${option.title}`,
+                    value: String(option.taskId),
                     label: `${option.label} ${option.title}`,
                   })),
               ]}
-              onChange={(event) => setParent(event.target.value)}
+              onChange={(event) =>
+                setParentId(
+                  event.target.value === '' ? null : Number(event.target.value),
+                )
+              }
             />
+          ) : task.parent ? (
+            `${task.parent.label} ${task.parent.title}`
           ) : (
-            (detail.parent ?? <span className="text-fg-faint">없음</span>)
+            <span className="text-fg-faint">없음</span>
           )}
         </Row>
         {isGithubConnected && (
           <>
             <Row label="PR 머지">
-              {mergedCount} / {detail.pullRequests.length}
+              {mergedCount} / {pullRequests.length}
             </Row>
             <Row label="커밋">{commitCount}개</Row>
           </>
@@ -253,7 +273,7 @@ const TaskInfoPanel = ({
           <ul className="flex flex-col gap-2">
             {task.children.map((child) => (
               <li
-                key={child.id}
+                key={child.taskId}
                 className="flex items-center gap-2 text-[13px] leading-normal"
               >
                 <span
@@ -273,7 +293,7 @@ const TaskInfoPanel = ({
 
       <ConfirmDialog
         isOpen={isConfirmOpen}
-        title={`${task.label} 담당자를 ${assignee} 님으로 바꿀까요?`}
+        title={`${task.label} 담당자를 ${assigneeName} 님으로 바꿀까요?`}
         confirmLabel="바꾸기"
         onConfirm={save}
         onCancel={() => setIsConfirmOpen(false)}
