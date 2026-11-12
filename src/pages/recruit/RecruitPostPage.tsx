@@ -179,6 +179,11 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
 
   const handleSubmit = () => {
     if (isSubmitting) return;
+    // 수정에서 2단계로 바로 들어와도 올릴 때는 1단계 조건(기술 스택 1개 이상 등)을 지킴
+    if (isOpen && !validateStep1()) {
+      setStep(1);
+      return;
+    }
     if (!deadline) {
       setErrors({ deadline: '모집 마감일을 정해 주세요.' });
       return;
