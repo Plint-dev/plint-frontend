@@ -1,4 +1,4 @@
-import type { ScheduleKind } from '@/mocks/schedule';
+import type { ScheduleKind } from '@/features/schedule/types';
 
 export interface ScheduleKindStyle {
   label: string;
