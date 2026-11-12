@@ -5,18 +5,24 @@ import type { Job, Menu } from '@/types/code';
 interface MenuAccess {
   menu?: Menu;
   isOwnerOnly?: boolean;
+  isAdminOnly?: boolean;
 }
 
 interface Viewer {
   menus: readonly Menu[];
   isOwner: boolean;
+  isAdmin: boolean;
 }
 
-// 메뉴는 서버가 직무로 계산한 menus 기준 (GET /me). 팀원 모집 · 팀 설정은 서버 메뉴에 없어서 대표 관리자 여부로만
-export const canSeeMenu = (item: MenuAccess, viewer: Viewer) =>
-  item.isOwnerOnly
-    ? viewer.isOwner
-    : item.menu !== undefined && viewer.menus.includes(item.menu);
+// 메뉴는 서버가 직무로 계산한 menus 기준 (GET /me). 서버 메뉴가 없는 팀원 모집은 대표 관리자, 팀 설정은 관리자 여부로만
+export const canSeeMenu = (item: MenuAccess, viewer: Viewer) => {
+  if (item.isOwnerOnly) return viewer.isOwner;
+  if (item.isAdminOnly) return viewer.isAdmin;
+  return item.menu !== undefined && viewer.menus.includes(item.menu);
+};
+
+// 팀 설정의 팀 정보(이름 · 로고 · 도메인)는 대표 관리자만. 알림 탭은 관리자 누구나
+export const canEditTeamInfo = (viewer: { isOwner: boolean }) => viewer.isOwner;
 
 // 홈은 관리자 여부로 나뉨 (02a~02c 관리자 · 02d 그 외). 직무는 사이드바 메뉴에만 영향
 export const canSeeAdminHome = (viewer: { isAdmin: boolean }) => viewer.isAdmin;

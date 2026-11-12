@@ -20,9 +20,10 @@ export interface MenuItem {
   key: MenuKey;
   label: string;
   path: string;
-  // 서버 메뉴 키 (GET /me의 menus). 팀원 모집 · 팀 설정은 서버 메뉴가 없어 isOwnerOnly로
+  // 서버 메뉴 키 (GET /me의 menus). 서버 메뉴가 없는 팀원 모집은 isOwnerOnly, 팀 설정은 isAdminOnly로
   menu?: Menu;
   isOwnerOnly?: boolean;
+  isAdminOnly?: boolean;
   // plannerLabel: 기획 직무에게만 다르게 보이는 이름 (원문 검토 / 그 외 원문 확인)
   // jobs: 하위 메뉴를 볼 수 있는 직무 (없으면 상위 메뉴와 같음)
   children?: {
@@ -126,7 +127,7 @@ export const MENU_GROUPS: MenuGroup[] = [
         key: 'setting',
         label: '팀 설정',
         path: '/settings',
-        isOwnerOnly: true,
+        isAdminOnly: true,
       },
     ],
   },
@@ -136,6 +137,7 @@ export const MENU_GROUPS: MenuGroup[] = [
 export const getFirstMenuPath = (viewer: {
   menus: readonly Menu[];
   isOwner: boolean;
+  isAdmin: boolean;
 }) => {
   for (const group of MENU_GROUPS) {
     for (const item of group.items) {

@@ -22,6 +22,7 @@ interface SidebarProps {
   jobs: Job[];
   menus: Menu[];
   isOwner: boolean;
+  isAdmin: boolean;
   badges?: Partial<Record<MenuKey, MenuBadge>>;
 }
 
@@ -35,6 +36,7 @@ const Sidebar = ({
   jobs,
   menus,
   isOwner,
+  isAdmin,
   badges = {},
 }: SidebarProps) => {
   const { pathname } = useLocation();
@@ -45,7 +47,9 @@ const Sidebar = ({
 
   const visibleGroups = MENU_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => canSeeMenu(item, { menus, isOwner })),
+    items: group.items.filter((item) =>
+      canSeeMenu(item, { menus, isOwner, isAdmin }),
+    ),
   })).filter((group) => group.items.length > 0);
 
   const renderBadge = (key: MenuKey) => {
