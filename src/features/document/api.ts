@@ -3,6 +3,9 @@ import { http } from '@/lib/axios';
 import type {
   AiJob,
   AnalyzeResponse,
+  MatchChoice,
+  MatchChoiceResponse,
+  MatchCompleteResponse,
   ProjectCreateRequest,
   ProjectCreateResponse,
   ReviewParams,
@@ -12,7 +15,10 @@ import type {
   VersionEditResponse,
   VersionFileRequest,
   VersionFileResponse,
+  VersionMatchesResponse,
   VersionSummary,
+  VersionUploadRequest,
+  VersionUploadResponse,
 } from '@/features/document/types';
 
 // file(PDF) 또는 붙여넣은 글 중 하나를 form-data로
@@ -30,6 +36,12 @@ export const documentApi = {
     form.append('name', name);
     return http.post<ProjectCreateResponse>(`/teams/${teamId}/projects`, form);
   },
+  // DOC-02 새 버전 올리기 (글자 추출까지 끝나고 응답)
+  uploadVersion: ({ projectId, ...upload }: VersionUploadRequest) =>
+    http.post<VersionUploadResponse>(
+      `/projects/${projectId}/versions`,
+      toUploadForm(upload),
+    ),
   // DOC-03 버전 목록
   getVersions: (projectId: number) =>
     http.get<VersionSummary[]>(`/projects/${projectId}/versions`),
@@ -56,4 +68,15 @@ export const documentApi = {
   // DOC-09 실패한 AI 작업 다시 시도 (새 jobId)
   retryAiJob: (jobId: number) =>
     http.post<AnalyzeResponse>(`/ai-jobs/${jobId}/retry`),
+  // DOC-11 새 버전 확인 항목 (사람이 확인할 짝만)
+  getMatches: (versionId: number) =>
+    http.get<VersionMatchesResponse>(`/versions/${versionId}/matches`),
+  // DOC-12 매칭 확인. 확인을 마치기 전에는 다시 고를 수 있음
+  chooseMatch: (matchId: number, finalChoice: MatchChoice) =>
+    http.patch<MatchChoiceResponse>(`/version-matches/${matchId}`, {
+      finalChoice,
+    }),
+  // DOC-13 새 버전 확인 완료. 요구사항 번호를 확정하고 재검사 시작
+  completeMatches: (versionId: number) =>
+    http.post<MatchCompleteResponse>(`/versions/${versionId}/matches/complete`),
 };

@@ -4,50 +4,28 @@ import Button from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 import { diffText } from '@/lib/textDiff';
 
-import type { NewVersionCheck, NewVersionMatch } from '@/mocks/review';
+import type { MatchChoice, VersionMatchItem } from '@/features/document/types';
 
 interface NewVersionMatchFormProps {
-  check: NewVersionCheck;
+  check: VersionMatchItem;
   fromLabel: string;
   toLabel: string;
   position: { index: number; total: number };
-  // 다시 고른 항목이면 앞에서 고른 값, 아니면 AI 추천
-  initialMatch: NewVersionMatch;
-  onConfirm: (match: NewVersionMatch) => void;
+  isSubmitting: boolean;
+  onConfirm: (choice: MatchChoice) => void;
 }
 
 // R-번호 뒤 조사. 숫자 끝자리를 읽은 소리에 받침이 있는지로 고름 (일 · 삼 · 육 · 칠 · 팔 · 십)
 const withJosa = (label: string, josa: ['이', '가'] | ['은', '는']) =>
   label + (/[2459]$/.test(label) ? josa[1] : josa[0]);
 
-const countText = (proposalCount: number, taskCount: number) =>
-  [
-    proposalCount > 0 && `제안 ${proposalCount}개`,
-    taskCount > 0 && `태스크 ${taskCount}개`,
-  ]
-    .filter(Boolean)
-    .join('와 ');
+const describe = (label: string, choice: MatchChoice) =>
+  choice === 'SAME_EDITED'
+    ? `${withJosa(label, ['이', '가'])} 바뀐 것으로 처리해요. 이 문장의 이슈와 태스크가 그대로 이어져요.`
+    : `${withJosa(label, ['은', '는'])} 삭제하고 새 문장은 새 번호로 추가해요. ${label}의 열린 이슈는 닫혀요(이력에는 남아요). 태스크는 갱신안에서 정리해요.`;
 
-const describe = (check: NewVersionCheck, match: NewVersionMatch) => {
-  const { label, proposalCount, taskCount } = check;
-  if (match === 'SAME') {
-    const linked = countText(proposalCount, taskCount);
-    return `${withJosa(label, ['이', '가'])} 바뀐 것으로 처리해요.${
-      linked ? ` 이 문장의 ${linked}가 그대로 이어져요.` : ''
-    }`;
-  }
-  return [
-    `${withJosa(label, ['은', '는'])} 삭제하고 새 문장은 새 번호로 추가해요.`,
-    proposalCount > 0 &&
-      `${label}의 제안 ${proposalCount}개는 종료돼요(이력에는 남아요).`,
-    taskCount > 0 && '태스크는 갱신안에서 정리해요.',
-  ]
-    .filter(Boolean)
-    .join(' ');
-};
-
-const MATCH_TITLE: Record<NewVersionMatch, string> = {
-  SAME: '같은 문장을 고친 것',
+const MATCH_TITLE: Record<MatchChoice, string> = {
+  SAME_EDITED: '같은 문장을 고친 것',
   NEW: '새로 생긴 문장',
 };
 
@@ -57,12 +35,15 @@ const NewVersionMatchForm = ({
   fromLabel,
   toLabel,
   position,
-  initialMatch,
+  isSubmitting,
   onConfirm,
 }: NewVersionMatchFormProps) => {
-  const [match, setMatch] = useState(initialMatch);
+  // 다시 고르는 항목이면 앞에서 고른 값, 아니면 AI 추천
+  const [match, setMatch] = useState<MatchChoice>(
+    check.finalChoice ?? check.aiChoice ?? 'SAME_EDITED',
+  );
   const name = useId();
-  const parts = diffText(check.before, check.after, 'word');
+  const parts = diffText(check.oldText ?? '', check.newText ?? '', 'word');
 
   return (
     <div className="flex flex-col gap-5 leading-normal">
@@ -117,7 +98,7 @@ const NewVersionMatchForm = ({
 
       <fieldset className="flex flex-col gap-3.5 border-t border-line pt-5">
         <legend className="sr-only">문장 처리 방법</legend>
-        {(['SAME', 'NEW'] as const).map((value) => {
+        {(['SAME_EDITED', 'NEW'] as const).map((value) => {
           const isSelected = match === value;
           return (
             <label
@@ -141,7 +122,7 @@ const NewVersionMatchForm = ({
                   {MATCH_TITLE[value]}
                 </span>
                 <span className="text-xs text-fg-sub">
-                  {describe(check, value)}
+                  {describe(check.label, value)}
                 </span>
               </span>
             </label>
@@ -152,6 +133,7 @@ const NewVersionMatchForm = ({
       <Button
         size="sm"
         className="h-10 self-end px-3.5"
+        isLoading={isSubmitting}
         onClick={() => onConfirm(match)}
       >
         확인

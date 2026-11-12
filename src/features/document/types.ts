@@ -218,3 +218,58 @@ export interface ReviewResponse {
   // 분야 필터로 숨긴 이슈 수
   hiddenOtherField: number;
 }
+
+// DOC-02 새 버전 올리기. file(PDF) 또는 text 중 하나. 큰 버전 +1 (v2.1 → v3)
+export interface VersionUploadRequest {
+  projectId: number;
+  file?: File;
+  text?: string;
+}
+
+export type VersionUploadResponse = VersionFileResponse;
+
+// 새 버전 확인 (DOC-11 ~ 13). SAME_EDITED: 같은 문장을 고친 것, NEW: 새로 생긴 문장
+export type MatchChoice = 'SAME_EDITED' | 'NEW';
+export type MatchType = 'SAME' | 'MODIFIED' | 'ADDED' | 'DELETED';
+
+export interface VersionMatchItem {
+  matchId: number;
+  // 요구사항 번호 (옛 문장이 있으면 옛 번호)
+  label: string;
+  oldText: string | null;
+  newText: string | null;
+  matchType: MatchType;
+  similarity: number | null;
+  needsReview: boolean;
+  // AI가 미리 고른 답 (확인 항목만)
+  aiChoice: MatchChoice | null;
+  // 고른 답 (고르기 전 null)
+  finalChoice: MatchChoice | null;
+}
+
+export interface VersionMatchesResponse {
+  // 앞 버전 · 새 버전 (예: v2.1 · v3)
+  from: string | null;
+  to: string;
+  // 아직 고르지 않은 확인 항목 수
+  remaining: number;
+  items: VersionMatchItem[];
+}
+
+export interface MatchChoiceResponse {
+  matchId: number;
+  finalChoice: MatchChoice;
+  remaining: number;
+  // 다음 확인 항목 (없으면 null)
+  nextMatchId: number | null;
+}
+
+export interface MatchCompleteResponse {
+  // 재검사(REVERIFY) 작업
+  jobId: number;
+  kind: AiJobKind;
+  // 새로 생긴 문장으로 정해 닫힌 이슈 수
+  closedIssues: number;
+  // 바뀐 요구사항으로 생긴 태스크 갱신안 (태스크 기능 전이라 지금은 늘 null)
+  taskUpdateBatchId: number | null;
+}

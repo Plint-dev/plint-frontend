@@ -7,7 +7,11 @@ import { useAnalysisStore } from '@/store/analysisStore';
 import { useTeamStore } from '@/store/teamStore';
 
 import type { ExtractResult } from '@/components/document/ExtractReview';
-import type { ReviewParams, VersionDetail } from '@/features/document/types';
+import type {
+  MatchChoice,
+  ReviewParams,
+  VersionDetail,
+} from '@/features/document/types';
 
 // AI 작업 상태를 다시 부르는 간격 (서버 안내: 2~3초)
 const AI_JOB_POLL_MS = 2500;
@@ -21,6 +25,8 @@ export const documentKeys = {
   review: (versionId: number, params: ReviewParams) =>
     [...documentKeys.all, 'review', versionId, params] as const,
   aiJob: (jobId: number) => [...documentKeys.all, 'aiJob', jobId] as const,
+  matches: (versionId: number) =>
+    [...documentKeys.all, 'matches', versionId] as const,
   // 모든 버전의 원문 검토 · 버전 상세 (팀 규칙 재검사처럼 충돌 표시가 바뀔 때)
   reviews: () => [...documentKeys.all, 'review'] as const,
   versionDetails: () => [...documentKeys.all, 'version'] as const,
@@ -61,6 +67,19 @@ export const useCreateProject = () => {
         queryKey: teamKeys.projects(teamId),
       });
     },
+  });
+};
+
+// DOC-02 새 버전 올리기. 버전 목록에 새 버전이 생김
+export const useUploadVersion = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: documentApi.uploadVersion,
+    onSuccess: (_, { projectId }) =>
+      queryClient.invalidateQueries({
+        queryKey: documentKeys.versions(projectId),
+      }),
   });
 };
 
@@ -156,3 +175,53 @@ export const useRetryAnalysis = (projectId: number) =>
     onSuccess: ({ jobId }, { versionId }) =>
       useAnalysisStore.getState().setJob(projectId, { versionId, jobId }),
   });
+
+// DOC-11 새 버전 확인 항목. 확인 중(MATCHING)인 버전만 부름
+export const useVersionMatches = (versionId: number | null) =>
+  useQuery({
+    queryKey: documentKeys.matches(versionId ?? 0),
+    queryFn: () => documentApi.getMatches(versionId ?? 0),
+    enabled: versionId !== null,
+  });
+
+// DOC-12 매칭 확인. 고른 답 · 남은 수가 바뀜
+export const useChooseMatch = (versionId: number) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      matchId,
+      finalChoice,
+    }: {
+      matchId: number;
+      finalChoice: MatchChoice;
+    }) => documentApi.chooseMatch(matchId, finalChoice),
+    onSettled: () =>
+      queryClient.invalidateQueries({
+        queryKey: documentKeys.matches(versionId),
+      }),
+  });
+};
+
+// DOC-13 새 버전 확인 완료. 버전이 READY가 되고 재검사(REVERIFY)를 원문 검토 위에서 이어 봄
+export const useCompleteMatches = (projectId: number, versionId: number) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => documentApi.completeMatches(versionId),
+    onSuccess: ({ jobId }) =>
+      useAnalysisStore.getState().setJob(projectId, { versionId, jobId }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: documentKeys.versions(projectId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: documentKeys.version(versionId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: documentKeys.matches(versionId),
+        }),
+      ]),
+  });
+};
