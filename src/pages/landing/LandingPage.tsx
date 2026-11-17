@@ -6,6 +6,7 @@ import {
   IssuePreview,
   ReflectPreview,
 } from '@/components/landing/LandingPreview';
+import Reveal from '@/components/landing/Reveal';
 import { cn } from '@/lib/cn';
 
 // 로그인 전 소개 화면. Figma '랜딩 시안' · 랜딩 H (B 히어로 + A 기능 + F 파란 CTA)
@@ -144,7 +145,7 @@ const LandingPage = () => {
                 feature.isReversed ? 'lg:flex-row-reverse' : 'lg:flex-row',
               )}
             >
-              <div className="flex flex-col gap-4 lg:w-[460px] lg:shrink-0">
+              <Reveal className="flex flex-col gap-4 lg:w-[460px] lg:shrink-0">
                 <p className="text-[15px] leading-normal font-semibold text-primary">
                   {feature.number}
                 </p>
@@ -154,8 +155,10 @@ const LandingPage = () => {
                 <p className="text-base leading-normal text-fg-sub break-keep">
                   {feature.desc}
                 </p>
-              </div>
-              {feature.preview}
+              </Reveal>
+              <Reveal delay={120} className="flex min-w-0 flex-1">
+                {feature.preview}
+              </Reveal>
             </div>
           ))}
         </section>
