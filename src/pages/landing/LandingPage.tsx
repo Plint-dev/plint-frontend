@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -15,18 +15,7 @@ import { cn } from '@/lib/cn';
 const CTA_CLASS =
   'inline-flex items-center justify-center rounded-lg px-5 py-3 text-[15px] leading-normal font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2';
 
-// 같은 화면 안 섹션으로 부드럽게 이동 (주소는 #id로 남겨 새로고침 · 공유 가능)
-const scrollToSection = (event: MouseEvent<HTMLAnchorElement>) => {
-  const id = event.currentTarget.hash.slice(1);
-  const target = document.getElementById(id);
-  if (!target) return;
-  event.preventDefault();
-  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  window.history.replaceState(window.history.state, '', `#${id}`);
-};
-
 interface Feature {
-  id?: string;
   number: string;
   title: string;
   desc: string;
@@ -50,7 +39,6 @@ const FEATURES: Feature[] = [
     isReversed: true,
   },
   {
-    id: 'flow',
     number: '03',
     title: '결정은 기획서와 태스크까지 이어져요',
     desc: '결정을 반영하면 기획서 새 버전이 생기고, 바뀐 요구사항에 걸린 개발 태스크 갱신안을 바로 받아요.',
@@ -69,20 +57,6 @@ const LandingPage = () => {
           aria-label="주요 메뉴"
           className="flex items-center gap-5 text-sm font-medium md:gap-7"
         >
-          <a
-            href="#features"
-            onClick={scrollToSection}
-            className="hidden text-fg-sub sm:inline"
-          >
-            기능
-          </a>
-          <a
-            href="#flow"
-            onClick={scrollToSection}
-            className="hidden text-fg-sub sm:inline"
-          >
-            흐름
-          </a>
           <Link to="/find-team" className="text-fg-sub">
             팀 찾기
           </Link>
@@ -112,16 +86,14 @@ const LandingPage = () => {
         </section>
 
         <section
-          id="features"
           aria-label="기능"
           className="mx-auto flex max-w-[1440px] flex-col gap-20 px-5 pt-10 pb-[120px] md:px-12 lg:gap-[120px] xl:px-24"
         >
           {FEATURES.map((feature) => (
             <div
               key={feature.number}
-              id={feature.id}
               className={cn(
-                'flex scroll-mt-6 flex-col gap-10 lg:items-center lg:gap-16 xl:gap-24',
+                'flex flex-col gap-10 lg:items-center lg:gap-16 xl:gap-24',
                 feature.isReversed ? 'lg:flex-row-reverse' : 'lg:flex-row',
               )}
             >
