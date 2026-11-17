@@ -92,14 +92,6 @@ const LandingPage = () => {
 
       <main>
         <section className="flex flex-col items-center gap-6 px-5 pt-24 pb-[72px] text-center">
-          <p className="flex items-center gap-2 rounded-full border border-line bg-subtle py-1.5 pr-3.5 pl-1.5 leading-normal">
-            <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-white">
-              NEW
-            </span>
-            <span className="text-[13px] font-medium text-fg-sub">
-              결정이 바뀌면 태스크도 같이 바뀌어요
-            </span>
-          </p>
           <h1 className="text-[36px] leading-[1.25] font-bold tracking-[-0.025em] break-keep md:text-[60px]">
             기획서에서 태스크까지,
             <br />한 번에 이어지는 기획 흐름
@@ -108,27 +100,15 @@ const LandingPage = () => {
             흩어진 문서 · 회의 · 티켓 대신, 기획서 한 장에서 문제를 찾고
             결정하고 개발로 넘겨요.
           </p>
-          <div className="flex gap-3">
-            <Link
-              to="/signup"
-              className={cn(
-                CTA_CLASS,
-                'bg-primary text-white focus-visible:outline-primary',
-              )}
-            >
-              무료로 시작하기
-            </Link>
-            <a
-              href="#features"
-              onClick={scrollToSection}
-              className={cn(
-                CTA_CLASS,
-                'bg-secondary text-fg focus-visible:outline-primary',
-              )}
-            >
-              둘러보기
-            </a>
-          </div>
+          <Link
+            to="/signup"
+            className={cn(
+              CTA_CLASS,
+              'bg-primary text-white focus-visible:outline-primary',
+            )}
+          >
+            무료로 시작하기
+          </Link>
         </section>
 
         <section
