@@ -38,11 +38,12 @@ const Tabs = ({ items, value, onChange, label, className }: TabsProps) => {
     onChange(items[nextIndex].value);
   };
 
+  // 탭 줄 아래 선은 끝까지 이어지고, 선택된 탭이 그 위를 덮어 끊겨 보임 (인덱스 탭)
   return (
     <div
       role="tablist"
       aria-label={label}
-      className={cn('flex gap-6', className)}
+      className={cn('flex gap-1 border-b border-line', className)}
     >
       {items.map((item, index) => {
         const isActive = item.value === value;
@@ -60,15 +61,13 @@ const Tabs = ({ items, value, onChange, label, className }: TabsProps) => {
             onClick={() => onChange(item.value)}
             onKeyDown={handleKeyDown}
             className={cn(
-              'flex cursor-pointer flex-col gap-2 text-sm leading-normal whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-              isActive ? 'font-semibold text-fg' : 'text-fg-sub',
+              '-mb-px cursor-pointer rounded-t-[10px] border border-b-0 px-5 py-[11px] text-sm leading-normal whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+              isActive
+                ? 'border-line bg-surface font-bold text-fg'
+                : 'border-transparent font-medium text-fg-sub',
             )}
           >
             {item.label}
-            <span
-              aria-hidden="true"
-              className={cn('h-0.5 w-full', isActive && 'bg-fg')}
-            />
           </button>
         );
       })}
