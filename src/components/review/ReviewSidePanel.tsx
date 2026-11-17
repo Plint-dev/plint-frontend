@@ -19,7 +19,7 @@ interface ReviewSidePanelProps {
 const clamp = (width: number) =>
   Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, width));
 
-// 원문 오른쪽 패널. 왼쪽 경계를 끌어 320~560px로 너비 조절, 접으면 좁은 띠
+// 원문 오른쪽 패널. 트레이 위에 떠 있는 카드, 왼쪽 경계를 끌어 320~560px로 너비 조절, 접으면 좁은 띠
 const ReviewSidePanel = ({
   width,
   isCollapsed,
@@ -53,12 +53,12 @@ const ReviewSidePanel = ({
 
   if (isCollapsed) {
     return (
-      <aside className="sticky top-14 flex h-[calc(100vh-3.5rem)] w-11 shrink-0 flex-col items-center border-l border-line bg-surface py-5">
+      <aside className="sticky top-14 flex h-[calc(100vh-3.5rem)] w-11 shrink-0 flex-col items-center bg-tray py-5">
         <button
           type="button"
           aria-label={`${collapsedLabel} 패널 펼치기`}
           onClick={() => onCollapsedChange(false)}
-          className="flex h-11 w-9 cursor-pointer items-center justify-center rounded-lg text-lg font-medium text-fg-sub hover:bg-fill"
+          className="flex h-11 w-9 cursor-pointer items-center justify-center rounded-lg text-lg font-medium text-fg-sub hover:bg-secondary"
         >
           «
         </button>
@@ -72,7 +72,7 @@ const ReviewSidePanel = ({
   return (
     <aside
       style={{ width }}
-      className="sticky top-14 flex h-[calc(100vh-3.5rem)] shrink-0 flex-col border-l border-line bg-surface"
+      className="sticky top-14 flex h-[calc(100vh-3.5rem)] shrink-0 flex-col bg-tray p-4"
     >
       <div
         role="separator"
@@ -93,7 +93,9 @@ const ReviewSidePanel = ({
           'hover:bg-primary/20 focus-visible:bg-primary/30 focus-visible:outline-none',
         )}
       />
-      <div className="flex-1 overflow-y-auto p-5">{children}</div>
+      <div className="flex-1 overflow-y-auto rounded-xl border border-panel-border bg-surface p-5 shadow-panel">
+        {children}
+      </div>
     </aside>
   );
 };

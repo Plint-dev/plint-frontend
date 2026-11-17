@@ -550,218 +550,223 @@ const DocumentReviewPage = () => {
   return (
     // 오른쪽 패널을 화면 끝까지 붙이려고 레이아웃 여백을 상쇄
     <div className="-mx-8 -my-10 flex min-h-[calc(100vh-3.5rem)]">
-      <div className="flex min-w-0 flex-1 flex-col gap-6 px-8 py-10">
-        <div className="flex items-center gap-3">
-          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-            {pageTitle}
-          </h1>
-          <Dropdown
-            triggerLabel={`버전 선택, 현재 ${version.label}`}
-            triggerClassName="flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-secondary px-2.5 text-[13px] leading-normal font-medium"
-            trigger={
-              <>
-                {version.label}
-                <ArrowDownIcon size={12} />
-              </>
-            }
-          >
-            {versions.map((item) => (
-              <DropdownItem
-                key={item.id}
-                isSelected={item.id === version.id}
-                onClick={() => {
-                  setVersionId(item.id);
-                  // 이전 버전으로 바꾸면 쓰던 요구사항 패널은 닫음
-                  if (!item.isLatest && panelView.kind === 'form')
-                    setPanelView({ kind: 'list' });
-                }}
-              >
-                {item.label}
-                {item.isLatest && ' (최신)'}
-              </DropdownItem>
-            ))}
-          </Dropdown>
-          {isReadOnly ? (
-            <StatusDot color="gray" label="이전 버전 · 읽기 전용" />
-          ) : (
-            <StatusDot color="green" label="최신 버전" />
-          )}
-          <span className="flex-1" />
-          {!isReadOnly && !isCheckingNewVersion && canCheckVersion && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-auto px-3.5 py-[9px]"
-              onClick={() => navigate('/documents/new-version')}
-            >
-              새 버전 올리기
-            </Button>
-          )}
-        </div>
-
-        {project && (
-          <AnalysisBanner
-            projectId={project.projectId}
-            canRetry={canUploadDocument(viewer)}
-          />
-        )}
-
-        <div className="flex items-center gap-3">
-          <p className="text-xs leading-normal text-fg-sub">
-            {isAdmin ? '분야' : '담당'}
-          </p>
-          <SegmentedControl
-            label={isAdmin ? '분야' : '담당'}
-            value={fieldFilter}
-            onChange={setFieldFilter}
-            options={fieldOptions}
-          />
-          <span aria-hidden="true" className="h-5 w-px bg-disabled-bg" />
-          <Dropdown
-            triggerLabel={`이슈 유형, 현재 ${typeFilter === 'ALL' ? '전체' : CONFLICT_TYPE_LABEL[typeFilter]}`}
-            triggerClassName="flex h-9 cursor-pointer items-center gap-1 rounded-lg bg-secondary px-3.5 text-[13px] leading-normal text-fg-sub"
-            trigger={
-              <>
-                {typeFilter === 'ALL'
-                  ? '이슈 유형'
-                  : CONFLICT_TYPE_LABEL[typeFilter]}
-                <ArrowDownIcon size={13} />
-              </>
-            }
-          >
-            <DropdownItem
-              isSelected={typeFilter === 'ALL'}
-              onClick={() => setTypeFilter('ALL')}
-            >
-              전체
-            </DropdownItem>
-            {(Object.keys(CONFLICT_TYPE_LABEL) as ConflictType[]).map(
-              (type) => (
-                <DropdownItem
-                  key={type}
-                  isSelected={typeFilter === type}
-                  onClick={() => setTypeFilter(type)}
-                >
-                  {CONFLICT_TYPE_LABEL[type]}
-                </DropdownItem>
-              ),
-            )}
-          </Dropdown>
-        </div>
-
-        {serverVersionId !== null && detailQuery.isPending && (
-          <p role="status" className="py-20 text-center text-sm text-fg-sub">
-            원문을 불러오는 중이에요…
-          </p>
-        )}
-        {serverVersionId !== null && detailQuery.isError && (
-          <div className="flex flex-col items-center gap-3 py-20 text-center">
-            <p className="text-sm text-fg-sub">
-              {getErrorMessage(detailQuery.error)}
-            </p>
-            <Button
-              variant="outline"
-              onClick={() => void detailQuery.refetch()}
-            >
-              다시 시도
-            </Button>
-          </div>
-        )}
-        {matchesQuery.isError && isCheckingNewVersion && (
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* 제목 · 필터는 고정하고 아래 원문만 스크롤 (04c 헤더 고정) */}
+        <div className="sticky top-14 z-[5] flex flex-col gap-4 border-b border-line bg-surface px-8 pt-10 pb-4">
           <div className="flex items-center gap-3">
-            <p role="alert" className="text-[13px] text-danger">
-              새 버전 확인 항목을 불러오지 못했어요.{' '}
-              {getErrorMessage(matchesQuery.error)}
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void matchesQuery.refetch()}
+            <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+              {pageTitle}
+            </h1>
+            <Dropdown
+              triggerLabel={`버전 선택, 현재 ${version.label}`}
+              triggerClassName="flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-secondary px-2.5 text-[13px] leading-normal font-medium"
+              trigger={
+                <>
+                  {version.label}
+                  <ArrowDownIcon size={12} />
+                </>
+              }
             >
-              다시 시도
-            </Button>
-          </div>
-        )}
-        {reviewQuery.isError && (
-          <p role="alert" className="text-[13px] text-danger">
-            확인할 문제를 불러오지 못했어요.{' '}
-            {getErrorMessage(reviewQuery.error)}
-          </p>
-        )}
-        <ReviewDocument
-          blocks={documentBlocks}
-          focusField={fieldFilter === 'ALL' ? null : fieldFilter}
-          severeIssueNos={severeIssueNos}
-          activeIssueNo={activeIssueNo}
-          selectedSentenceId={
-            panelView.kind === 'form'
-              ? panelView.sentence.id
-              : focusedSentenceId
-          }
-          overrides={overrides}
-          proposalCounts={proposalCounts}
-          isReadOnly={isReadOnly}
-          selectLabel={canAdd ? '요구사항 추가' : '요구사항 제안'}
-          // 기획이 아니면 요구사항 문장(R-번호)에서만 제안할 수 있음
-          canSelectSentence={(sentence) =>
-            canAdd || Boolean(sentence.requirementLabel)
-          }
-          onIssueHover={setHoveredIssueNo}
-          onIssueSelect={selectIssue}
-          onSentenceSelect={(sentence) => {
-            setFocusLabel(null);
-            setPanelView({ kind: 'form', sentence });
-            setIsPanelCollapsed(false);
-          }}
-          onSelectBlocked={() =>
-            showToast({
-              type: 'info',
-              message: '밑줄 있는 요구사항 문장에서만 제안할 수 있어요.',
-            })
-          }
-          banner={
-            matchData && (
-              <>
-                <NewVersionBanner
-                  fromLabel={matchData.from ?? ''}
-                  toLabel={matchData.to}
-                  checks={matchChecks}
-                  activeId={activeCheckId}
-                  isCompleting={
-                    completeMatches.isPending || acceptAiMatches.isPending
-                  }
-                  onSelect={(matchId) => {
-                    setActiveCheckId(matchId);
-                    setIsPanelCollapsed(false);
-                    scrollToCheck(matchId);
+              {versions.map((item) => (
+                <DropdownItem
+                  key={item.id}
+                  isSelected={item.id === version.id}
+                  onClick={() => {
+                    setVersionId(item.id);
+                    // 이전 버전으로 바꾸면 쓰던 요구사항 패널은 닫음
+                    if (!item.isLatest && panelView.kind === 'form')
+                      setPanelView({ kind: 'list' });
                   }}
-                  onComplete={finishCheck}
-                  onAcceptAll={() => setIsAcceptAllOpen(true)}
-                />
-                <ConfirmDialog
-                  isOpen={isAcceptAllOpen}
-                  title={`남은 ${matchData.remaining}개를 AI 추천대로 확인할까요?`}
-                  description={`확인을 마치면 ${matchData.to} 기준으로 문제를 다시 찾아요. 새로 생긴 문장으로 정해진 요구사항의 열린 이슈는 닫혀요.`}
-                  confirmLabel="모두 확인"
-                  isConfirmDisabled={
-                    acceptAiMatches.isPending || completeMatches.isPending
+                >
+                  {item.label}
+                  {item.isLatest && ' (최신)'}
+                </DropdownItem>
+              ))}
+            </Dropdown>
+            {isReadOnly ? (
+              <StatusDot color="gray" label="이전 버전 · 읽기 전용" />
+            ) : (
+              <StatusDot color="green" label="최신 버전" />
+            )}
+            <span className="flex-1" />
+            {!isReadOnly && !isCheckingNewVersion && canCheckVersion && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-auto px-3.5 py-[9px]"
+                onClick={() => navigate('/documents/new-version')}
+              >
+                새 버전 올리기
+              </Button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <p className="text-xs leading-normal text-fg-sub">
+              {isAdmin ? '분야' : '담당'}
+            </p>
+            <SegmentedControl
+              label={isAdmin ? '분야' : '담당'}
+              value={fieldFilter}
+              onChange={setFieldFilter}
+              options={fieldOptions}
+            />
+            <span aria-hidden="true" className="h-5 w-px bg-disabled-bg" />
+            <Dropdown
+              triggerLabel={`이슈 유형, 현재 ${typeFilter === 'ALL' ? '전체' : CONFLICT_TYPE_LABEL[typeFilter]}`}
+              triggerClassName="flex h-9 cursor-pointer items-center gap-1 rounded-lg bg-secondary px-3.5 text-[13px] leading-normal text-fg-sub"
+              trigger={
+                <>
+                  {typeFilter === 'ALL'
+                    ? '이슈 유형'
+                    : CONFLICT_TYPE_LABEL[typeFilter]}
+                  <ArrowDownIcon size={13} />
+                </>
+              }
+            >
+              <DropdownItem
+                isSelected={typeFilter === 'ALL'}
+                onClick={() => setTypeFilter('ALL')}
+              >
+                전체
+              </DropdownItem>
+              {(Object.keys(CONFLICT_TYPE_LABEL) as ConflictType[]).map(
+                (type) => (
+                  <DropdownItem
+                    key={type}
+                    isSelected={typeFilter === type}
+                    onClick={() => setTypeFilter(type)}
+                  >
+                    {CONFLICT_TYPE_LABEL[type]}
+                  </DropdownItem>
+                ),
+              )}
+            </Dropdown>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-6 px-8 pt-5 pb-10">
+          {project && (
+            <AnalysisBanner
+              projectId={project.projectId}
+              canRetry={canUploadDocument(viewer)}
+            />
+          )}
+
+          {serverVersionId !== null && detailQuery.isPending && (
+            <p role="status" className="py-20 text-center text-sm text-fg-sub">
+              원문을 불러오는 중이에요…
+            </p>
+          )}
+          {serverVersionId !== null && detailQuery.isError && (
+            <div className="flex flex-col items-center gap-3 py-20 text-center">
+              <p className="text-sm text-fg-sub">
+                {getErrorMessage(detailQuery.error)}
+              </p>
+              <Button
+                variant="outline"
+                onClick={() => void detailQuery.refetch()}
+              >
+                다시 시도
+              </Button>
+            </div>
+          )}
+          {matchesQuery.isError && isCheckingNewVersion && (
+            <div className="flex items-center gap-3">
+              <p role="alert" className="text-[13px] text-danger">
+                새 버전 확인 항목을 불러오지 못했어요.{' '}
+                {getErrorMessage(matchesQuery.error)}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void matchesQuery.refetch()}
+              >
+                다시 시도
+              </Button>
+            </div>
+          )}
+          {reviewQuery.isError && (
+            <p role="alert" className="text-[13px] text-danger">
+              확인할 문제를 불러오지 못했어요.{' '}
+              {getErrorMessage(reviewQuery.error)}
+            </p>
+          )}
+          <ReviewDocument
+            blocks={documentBlocks}
+            focusField={fieldFilter === 'ALL' ? null : fieldFilter}
+            severeIssueNos={severeIssueNos}
+            activeIssueNo={activeIssueNo}
+            selectedSentenceId={
+              panelView.kind === 'form'
+                ? panelView.sentence.id
+                : focusedSentenceId
+            }
+            overrides={overrides}
+            proposalCounts={proposalCounts}
+            isReadOnly={isReadOnly}
+            selectLabel={canAdd ? '요구사항 추가' : '요구사항 제안'}
+            // 기획이 아니면 요구사항 문장(R-번호)에서만 제안할 수 있음
+            canSelectSentence={(sentence) =>
+              canAdd || Boolean(sentence.requirementLabel)
+            }
+            onIssueHover={setHoveredIssueNo}
+            onIssueSelect={selectIssue}
+            onSentenceSelect={(sentence) => {
+              setFocusLabel(null);
+              setPanelView({ kind: 'form', sentence });
+              setIsPanelCollapsed(false);
+            }}
+            onSelectBlocked={() =>
+              showToast({
+                type: 'info',
+                message: '밑줄 있는 요구사항 문장에서만 제안할 수 있어요.',
+              })
+            }
+            banner={
+              matchData && (
+                <>
+                  <NewVersionBanner
+                    fromLabel={matchData.from ?? ''}
+                    toLabel={matchData.to}
+                    checks={matchChecks}
+                    activeId={activeCheckId}
+                    isCompleting={
+                      completeMatches.isPending || acceptAiMatches.isPending
+                    }
+                    onSelect={(matchId) => {
+                      setActiveCheckId(matchId);
+                      setIsPanelCollapsed(false);
+                      scrollToCheck(matchId);
+                    }}
+                    onComplete={finishCheck}
+                    onAcceptAll={() => setIsAcceptAllOpen(true)}
+                  />
+                  <ConfirmDialog
+                    isOpen={isAcceptAllOpen}
+                    title={`남은 ${matchData.remaining}개를 AI 추천대로 확인할까요?`}
+                    description={`확인을 마치면 ${matchData.to} 기준으로 문제를 다시 찾아요. 새로 생긴 문장으로 정해진 요구사항의 열린 이슈는 닫혀요.`}
+                    confirmLabel="모두 확인"
+                    isConfirmDisabled={
+                      acceptAiMatches.isPending || completeMatches.isPending
+                    }
+                    onConfirm={acceptAllChecks}
+                    onCancel={() => setIsAcceptAllOpen(false)}
+                  />
+                </>
+              )
+            }
+            newVersionCheck={
+              isCheckingNewVersion
+                ? {
+                    activeSentenceId: activeCheck
+                      ? checkSentenceId(activeCheck.matchId)
+                      : null,
                   }
-                  onConfirm={acceptAllChecks}
-                  onCancel={() => setIsAcceptAllOpen(false)}
-                />
-              </>
-            )
-          }
-          newVersionCheck={
-            isCheckingNewVersion
-              ? {
-                  activeSentenceId: activeCheck
-                    ? checkSentenceId(activeCheck.matchId)
-                    : null,
-                }
-              : undefined
-          }
-        />
+                : undefined
+            }
+          />
+        </div>
       </div>
 
       <ReviewSidePanel
