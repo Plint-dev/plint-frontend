@@ -26,6 +26,7 @@ import TeamPostPage from '@/pages/find-team/TeamPostPage';
 import HomePage from '@/pages/home/HomePage';
 import IssueDetailPage from '@/pages/issue/IssueDetailPage';
 import IssueListPage from '@/pages/issue/IssueListPage';
+import LandingPage from '@/pages/landing/LandingPage';
 import MemberPage from '@/pages/member/MemberPage';
 import TeamSettingPage from '@/pages/member/TeamSettingPage';
 import NotFoundPage from '@/pages/NotFoundPage';
@@ -45,6 +46,9 @@ import { MENU } from '@/types/code';
 
 // 화면 번호는 Figma '와이어프레임_세부 화면' 기준
 const router = createBrowserRouter([
+  // 로그인 전 소개 (로그인 안 하고 홈 주소로 들어오면 여기로)
+  { path: '/landing', element: <LandingPage /> },
+
   // 01 로그인 · 가입 · 초대
   { path: '/login', element: <LoginPage /> },
   { path: '/signup', element: <SignupPage /> },
