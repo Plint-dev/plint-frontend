@@ -35,7 +35,7 @@ const SegmentedControl = <T extends string>({
       role="group"
       aria-label={label}
       className={cn(
-        'flex bg-line',
+        'flex bg-secondary',
         size === 'md' ? 'rounded-[9px] p-[3px]' : 'rounded-lg p-0.5',
         isFull ? 'w-full' : 'w-fit',
         disabled && 'opacity-50',

@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* Figma '컴포넌트 > 기초 · v4' 기준 */
+/* Figma '컴포넌트 > 기초 · v4' 기준, 색은 '와이어프레임_수정 페이지 > 픽스 색상' 확정값 */
 @theme {
   --font-sans: 'IBM Plex Sans KR', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
@@ -24,15 +24,15 @@
   /* 연한 바탕 */
   --color-primary-soft: #e8eefb;
   --color-success-soft: #e7f3ec;
-  --color-warning-soft: #fff4e0;
+  --color-warning-soft: #fff8ee;
   --color-conflict-soft: #fdeee6;
   --color-danger-soft: #fcebe8;
 
   /* 바탕 · 선 */
   --color-surface: #ffffff;
-  --color-page: #fafaf8;
-  --color-subtle: #f7f7f5;
-  --color-secondary: #f1f1ee;
+  --color-page: #f2f3f5;
+  --color-subtle: #f2f3f5;
+  --color-secondary: #e6e9f0;
   --color-avatar: #edeff1;
   --color-line: #e9e9e5;
   --color-input-border: #dededa;
@@ -49,7 +49,7 @@
   --color-toast-action: #8fb3ff;
   --color-toast-error: #ff7a6b;
   --color-dim: rgb(23 23 26 / 0.4);
-  --color-nav-active: #edede9;
+  --color-nav-active: #e6e9f0;
   --color-team-logo: #e6e6e2;
   --color-track: #e6e6e2;
 
