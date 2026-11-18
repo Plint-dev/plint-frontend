@@ -42,7 +42,7 @@ import {
   useAddRequirement,
   useUndoAddRequirement,
 } from '@/features/requirement/hooks';
-import { getErrorMessage } from '@/lib/apiError';
+import { getErrorMessage, isApiError } from '@/lib/apiError';
 import { canAddRequirement, canUploadDocument } from '@/lib/permission';
 import { REVIEW_FIELD_LABEL } from '@/mocks/review';
 import { useTeamStore } from '@/store/teamStore';
@@ -58,7 +58,11 @@ import type {
   ReviewSentence,
   ReviewVersion,
 } from '@/mocks/review';
-import type { MatchChoice } from '@/features/document/types';
+import type {
+  EditorDoc,
+  MatchChoice,
+  VersionMatchItem,
+} from '@/features/document/types';
 import type { IssueType } from '@/features/issue/types';
 import type { Job } from '@/types/code';
 
@@ -96,6 +100,56 @@ const findSentenceId = (blocks: ReviewBlock[], label: string) =>
   blocks
     .flatMap((block) => (block.type === 'paragraph' ? block.sentences : []))
     .find((sentence) => sentence.requirementLabel === label)?.id ?? null;
+
+// 요구사항 추가 중 다른 사람이 원문을 고쳤을 때 (REQ-04)
+const CONTENT_CHANGED_CODE = 'REQ_409_CONTENT_CHANGED';
+
+// 확인할 새 문장의 원문 위치 (원문에서 못 찾으면 표시 없이 목록에만)
+const toCheckMarks = (content: EditorDoc, matchChecks: VersionMatchItem[]) =>
+  matchChecks.flatMap((check) => {
+    const range = check.newText ? findTextRange(content, check.newText) : null;
+    return range
+      ? [
+          {
+            ...range,
+            matchId: check.matchId,
+            label: check.label,
+            isChanged: check.finalChoice !== null,
+          },
+        ]
+      : [];
+  });
+
+// 다시 불러온 원문에서 고르던 문장을 찾음. 같은 글 조각 중 원래 자리와 가장 가까운 것,
+// 밑줄이 바뀌어 조각이 합쳐졌으면 그 문장을 품은 조각 안의 위치로. 없으면 null
+const findSameSentence = (
+  blocks: ReviewBlock[],
+  sentence: ReviewSentence,
+): ReviewSentence | null => {
+  const oldStart = sentence.start ?? 0;
+  const candidates = blocks
+    .flatMap((block) => (block.type === 'paragraph' ? block.sentences : []))
+    .flatMap((item) => {
+      if (item.start === undefined) return [];
+      if (item.text === sentence.text) return [{ item, isExact: true }];
+      const index = item.text.indexOf(sentence.text);
+      return index >= 0
+        ? [
+            {
+              item: { ...item, text: sentence.text, start: item.start + index },
+              isExact: false,
+            },
+          ]
+        : [];
+    })
+    .sort(
+      (a, b) =>
+        Number(b.isExact) - Number(a.isExact) ||
+        Math.abs((a.item.start ?? 0) - oldStart) -
+          Math.abs((b.item.start ?? 0) - oldStart),
+    );
+  return candidates[0]?.item ?? null;
+};
 
 const GUIDE_HIDDEN_KEY = 'plint:review-guide-hidden';
 
@@ -216,10 +270,17 @@ const DocumentReviewPage = () => {
   );
   const review = isAnalyzed ? reviewQuery.data : undefined;
   const [panelView, setPanelView] = useState<PanelView>({ kind: 'list' });
+  // 비동기로 다시 불러온 뒤 지금 패널을 보려고 (그 사이 바뀌었을 수 있음)
+  const panelViewRef = useRef(panelView);
+  useEffect(() => {
+    panelViewRef.current = panelView;
+  }, [panelView]);
   const [hoveredIssueNo, setHoveredIssueNo] = useState<number | null>(null);
   const [panelWidth, setPanelWidth] = useState(PANEL_MIN_WIDTH + 40);
   const [isPanelCollapsed, setIsPanelCollapsed] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(() => !readGuideHidden());
+  // 원문이 바뀌어 다시 불러오는 중 (끝나면 쓰던 글 그대로 같은 문장에 다시 연결)
+  const [isRelinking, setIsRelinking] = useState(false);
   const [overrides, setOverrides] = useState<Record<string, SentenceOverride>>(
     {},
   );
@@ -237,26 +298,8 @@ const DocumentReviewPage = () => {
   );
   const projectName = project?.name ?? '';
   const detail = detailQuery.data;
-  // 확인할 새 문장의 원문 위치 (원문에서 못 찾으면 표시 없이 목록에만)
   const checkMarks = useMemo(
-    () =>
-      detail
-        ? matchChecks.flatMap((check) => {
-            const range = check.newText
-              ? findTextRange(detail.content, check.newText)
-              : null;
-            return range
-              ? [
-                  {
-                    ...range,
-                    matchId: check.matchId,
-                    label: check.label,
-                    isChanged: check.finalChoice !== null,
-                  },
-                ]
-              : [];
-          })
-        : [],
+    () => (detail ? toCheckMarks(detail.content, matchChecks) : []),
     [detail, matchChecks],
   );
   const serverBlocks = useMemo(
@@ -327,6 +370,42 @@ const DocumentReviewPage = () => {
     window.getSelection()?.removeAllRanges();
   };
 
+  // 다른 사람이 원문을 고쳐 추가가 막히면 원문 · 밑줄을 다시 불러와 같은 문장에 쓰던 글을 다시 붙임
+  const relinkAfterContentChange = async (
+    sentence: ReviewSentence,
+    draft: RequirementDraft,
+  ) => {
+    setIsRelinking(true);
+    const [detailResult, reviewResult] = await Promise.all([
+      detailQuery.refetch(),
+      isAnalyzed ? reviewQuery.refetch() : undefined,
+    ]);
+    setIsRelinking(false);
+    const nextDetail = detailResult.data;
+    const nextBlocks = nextDetail
+      ? toReviewBlocks(
+          projectName,
+          nextDetail.content,
+          isAnalyzed ? reviewResult?.data : undefined,
+          toCheckMarks(nextDetail.content, matchChecks),
+        )
+      : [];
+    const found = findSameSentence(nextBlocks, sentence);
+    // 그 사이 다른 문장을 골랐거나 닫았으면 건드리지 않음
+    const current = panelViewRef.current;
+    if (current.kind !== 'form' || current.sentence.id !== sentence.id) return;
+    if (found) {
+      setPanelView({ kind: 'form', sentence: found, draft });
+      return;
+    }
+    setPanelView({ kind: 'list' });
+    window.getSelection()?.removeAllRanges();
+    showToast({
+      type: 'error',
+      message: '고르던 문장이 바뀌어서 찾지 못했어요. 다시 골라 주세요.',
+    });
+  };
+
   const handleSubmit = (sentence: ReviewSentence, draft: RequirementDraft) => {
     if (serverVersionId === null || sentence.start === undefined) {
       showToast({
@@ -347,6 +426,8 @@ const DocumentReviewPage = () => {
           text: draft.text,
           reason: draft.reason,
           fields: draft.fields,
+          // 옛 서버는 원문 번호를 안 줌 → undefined면 요청에서 빠짐
+          contentRevision: detail?.contentRevision,
         },
         {
           onSuccess: ({ requirementId, label, undoUntil }) => {
@@ -379,7 +460,17 @@ const DocumentReviewPage = () => {
               },
             });
           },
-          onError: showApiError,
+          onError: (error) => {
+            if (!isApiError(error, CONTENT_CHANGED_CODE)) {
+              showApiError(error);
+              return;
+            }
+            showToast({
+              type: 'error',
+              message: '다른 사람이 기획서를 고쳤어요. 다시 불러올게요',
+            });
+            void relinkAfterContentChange(sentence, draft);
+          },
         },
       );
       return;
@@ -834,7 +925,9 @@ const DocumentReviewPage = () => {
               const sentenceId = findSentenceId(serverBlocks, label);
               if (sentenceId) scrollToSentence(sentenceId);
             }}
-            isSubmitting={addRequirement.isPending || createIssue.isPending}
+            isSubmitting={
+              addRequirement.isPending || createIssue.isPending || isRelinking
+            }
           />
         ) : (
           <div className="flex flex-col gap-3.5">

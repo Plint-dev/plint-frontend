@@ -98,6 +98,8 @@ export interface RequirementAddRequest {
   text: string;
   reason: string;
   fields: Field[];
+  // DOC-04에서 받은 원문 번호. 그 사이 원문이 바뀌었으면 409 REQ_409_CONTENT_CHANGED
+  contentRevision?: number;
 }
 
 export interface RequirementAddResponse {
