@@ -76,16 +76,19 @@ export const RowButton = ({
   children,
   onClick,
   tone = 'default',
+  disabled = false,
 }: {
   children: ReactNode;
   onClick: () => void;
   tone?: 'default' | 'danger';
+  disabled?: boolean;
 }) => (
   <button
     type="button"
     onClick={onClick}
+    disabled={disabled}
     className={cn(
-      'shrink-0 cursor-pointer rounded-lg border bg-surface px-3.5 py-2 text-[13px] leading-normal font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+      'shrink-0 cursor-pointer rounded-lg border bg-surface px-3.5 py-2 text-[13px] leading-normal font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50',
       tone === 'danger'
         ? 'border-danger text-danger'
         : 'border-frame-line text-fg hover:bg-subtle',
