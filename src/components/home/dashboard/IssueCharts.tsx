@@ -4,10 +4,10 @@ import {
 } from '@/components/home/dashboard/DashboardCard';
 import LineChart from '@/components/home/dashboard/LineChart';
 
-import type { ProjectIssuePoint, WeeklyIssuePoint } from '@/mocks/dashboard';
-
-// 이 건수 이상인 날을 이슈 많은 날로 강조
-const BUSY_DAY_COUNT = 5;
+import type {
+  ProjectIssuePoint,
+  WeeklyIssuePoint,
+} from '@/components/home/dashboard/types';
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
@@ -18,6 +18,8 @@ const chartMax = (values: number[]) =>
 interface WeeklyIssueCardProps {
   points: WeeklyIssuePoint[];
   lastWeekTotal: number;
+  // 이 건수 이상인 날을 이슈 많은 날로 강조 (서버 busyThreshold)
+  busyThreshold: number;
 }
 
 const diffText = (diff: number) => {
@@ -29,6 +31,7 @@ const diffText = (diff: number) => {
 export const WeeklyIssueCard = ({
   points,
   lastWeekTotal,
+  busyThreshold,
 }: WeeklyIssueCardProps) => {
   const counts = points.map((point) => point.count);
   const total = sum(counts);
@@ -39,7 +42,7 @@ export const WeeklyIssueCard = ({
       aside={
         <p className="flex shrink-0 items-center gap-1.5 text-xs leading-normal text-fg-sub">
           <span aria-hidden="true" className="size-2 rounded-full bg-danger" />
-          {BUSY_DAY_COUNT}건 이상 · 이슈 많은 날
+          {busyThreshold}건 이상 · 이슈 많은 날
         </p>
       }
     >
@@ -51,7 +54,7 @@ export const WeeklyIssueCard = ({
         days={points}
         yMax={Math.max(8, chartMax(counts))}
         yStep={2}
-        threshold={BUSY_DAY_COUNT}
+        threshold={busyThreshold}
         hasArea
         series={[
           {

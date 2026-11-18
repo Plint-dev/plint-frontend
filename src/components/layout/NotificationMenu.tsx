@@ -1,6 +1,7 @@
 import Dropdown from '@/components/ui/Dropdown';
 import DropdownDivider from '@/components/ui/DropdownDivider';
 import { cn } from '@/lib/cn';
+import { formatRelativeTime } from '@/lib/date';
 
 export interface AppNotification {
   id: number;
@@ -22,19 +23,6 @@ interface NotificationMenuProps {
   onReadAll: () => void;
   triggerClassName: string;
 }
-
-const MINUTE = 60 * 1000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-
-const formatReceivedAt = (createdAt: string, now: string) => {
-  const diff = new Date(now).getTime() - new Date(createdAt).getTime();
-  if (diff < MINUTE) return '방금';
-  if (diff < HOUR) return `${Math.floor(diff / MINUTE)}분 전`;
-  if (diff < DAY) return `${Math.floor(diff / HOUR)}시간 전`;
-  const date = new Date(createdAt);
-  return `${date.getMonth() + 1}/${date.getDate()}`;
-};
 
 // 헤더 알림: 안 읽은 수 · 목록 · 모두 읽음 (Figma 시안 없음, 기존 드롭다운 모양)
 const NotificationMenu = ({
@@ -96,7 +84,7 @@ const NotificationMenu = ({
                     {item.title}
                   </span>
                   <span className="text-xs leading-normal text-fg-muted">
-                    {formatReceivedAt(item.createdAt, now)}
+                    {formatRelativeTime(item.createdAt, now)}
                   </span>
                 </span>
               </button>

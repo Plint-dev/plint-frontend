@@ -6,7 +6,6 @@ import Button from '@/components/ui/Button';
 import { getGreetingName, useMember } from '@/features/auth/member';
 import { useCurrentProject } from '@/features/team/hooks';
 import { canSeeAdminHome } from '@/lib/permission';
-import { MOCK_DASHBOARD } from '@/mocks/dashboard';
 
 // 02 홈. 프로젝트가 있으면 02f 4분할 대시보드
 // 프로젝트가 없으면 시작하기: 관리자 02a · 그 외 빈 02d
@@ -37,12 +36,11 @@ const HomePage = () => {
   if (projectsQuery.isPending) return null;
 
   if (project) {
-    // TODO: 백엔드 #146~#151 연결 전까지 목 데이터
     return (
       <DashboardHome
         firstName={firstName}
         projectName={project.name}
-        dashboard={MOCK_DASHBOARD}
+        projectId={project.projectId}
       />
     );
   }
