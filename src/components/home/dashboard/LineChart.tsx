@@ -1,6 +1,6 @@
 import { cn } from '@/lib/cn';
 
-import type { DayPoint } from '@/mocks/dashboard';
+import type { DayPoint } from '@/components/home/dashboard/types';
 
 export interface ChartSeries {
   key: string;

@@ -28,6 +28,26 @@ export const formatMonthDay = (date: string) => {
   return `${month}/${day}`;
 };
 
+// 서버 날짜(YYYY-MM-DD, 서울 기준) → 요일 한 글자 (월 ~ 일)
+export const formatWeekdayKo = (date: string) =>
+  new Intl.DateTimeFormat('ko-KR', {
+    timeZone: 'Asia/Seoul',
+    weekday: 'short',
+  }).format(new Date(`${date}T00:00:00+09:00`));
+
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
+
+// 받은 시각을 '방금 · N분 전 · N시간 전 · M/D'로. now는 기준 시각(ISO)
+export const formatRelativeTime = (createdAt: string, now: string) => {
+  const diff = new Date(now).getTime() - new Date(createdAt).getTime();
+  if (diff < MINUTE_MS) return '방금';
+  if (diff < HOUR_MS) return `${Math.floor(diff / MINUTE_MS)}분 전`;
+  if (diff < DAY_MS) return `${Math.floor(diff / HOUR_MS)}시간 전`;
+  const date = new Date(createdAt);
+  return `${date.getMonth() + 1}/${date.getDate()}`;
+};
+
 // 오늘(서울)부터 days일 뒤 날짜 (YYYY-MM-DD)
 export const addDaysFromToday = (days: number) =>
   new Date(Date.parse(todayInSeoul()) + days * DAY_MS)

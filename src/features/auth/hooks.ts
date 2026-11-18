@@ -111,12 +111,26 @@ const ignoreUnauthorized = (error: unknown) => {
   if (toApiError(error).status !== 401) throw error;
 };
 
+// 이 브라우저의 로그인 상태(토큰 · 캐시 · 고른 팀)를 지우고 이동. 로그아웃 · 계정 삭제 뒤
+export const useClearSession = () => {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  return ({ keepInvite = false, to = '/login' } = {}) => {
+    useAuthStore.getState().clearAccessToken();
+    if (!keepInvite) inviteTokenStorage.clear();
+    queryClient.clear();
+    // Google 로그인은 로그인 훅을 거치지 않아서, 다음 계정이 이전 팀으로 열리지 않게 여기서 비움
+    useTeamStore.getState().clearCurrentTeam();
+    useAnalysisStore.getState().clearAll();
+    navigate(to, { replace: true });
+  };
+};
+
 // 로그아웃 · 계정 바꾸기: 서버에서 Refresh 쿠키를 지운 뒤에만 토큰 · 캐시를 지우고 로그인 화면으로
 // 쿠키는 httpOnly라 서버 로그아웃이 실패하면 로그인 상태를 유지하고 다시 시도하게 함
 // 계정 바꾸기는 받은 초대를 남겨 두고, 다른 계정으로 로그인하면 그 초대로 돌아감
 export const useLogout = ({ keepInvite = false } = {}) => {
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
+  const clearSession = useClearSession();
   const { showToast } = useToast();
 
   return useMutation({
@@ -132,15 +146,7 @@ export const useLogout = ({ keepInvite = false } = {}) => {
       }
       await authApi.logout().catch(ignoreUnauthorized);
     },
-    onSuccess: () => {
-      useAuthStore.getState().clearAccessToken();
-      if (!keepInvite) inviteTokenStorage.clear();
-      queryClient.clear();
-      // Google 로그인은 로그인 훅을 거치지 않아서, 다음 계정이 이전 팀으로 열리지 않게 여기서 비움
-      useTeamStore.getState().clearCurrentTeam();
-      useAnalysisStore.getState().clearAll();
-      navigate('/login', { replace: true });
-    },
+    onSuccess: () => clearSession({ keepInvite }),
     onError: () =>
       showToast({
         type: 'error',

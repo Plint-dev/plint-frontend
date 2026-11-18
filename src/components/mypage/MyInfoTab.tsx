@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import {
@@ -8,12 +8,24 @@ import {
   OutlineChip,
   RowButton,
 } from '@/components/mypage/MySection';
+import Modal from '@/components/ui/Modal';
+import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import { useRename } from '@/features/account/hooks';
+import {
+  useApplicantProfileActions,
+  useApplicantProfiles,
+} from '@/features/matching/hooks';
+import { getErrorMessage } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
-import { MOCK_APPLY_PROFILES } from '@/mocks/mypage';
 import { JOB_LABEL } from '@/types/code';
 
 import type { MeTeam } from '@/features/auth/types';
+import type { ApplicantProfile } from '@/features/matching/types';
+
+// 서버 MAT-22 상한
+const PROFILE_LIMIT = 5;
+const PROFILE_PATH = '/find-team/profile';
 
 interface MyInfoTabProps {
   name: string;
@@ -33,17 +45,55 @@ const roleChip = (team: MeTeam) => {
 const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  // TODO: 이름 변경 API 연결 전까지 화면에서만 바뀜
-  const [savedName, setSavedName] = useState(name);
+  const showApiError = useApiErrorToast();
+  const rename = useRename();
   const [draftName, setDraftName] = useState<string | null>(null);
   const isEditing = draftName !== null;
   const trimmed = draftName?.trim() ?? '';
 
+  const profilesQuery = useApplicantProfiles();
+  const { remove, makeDefault } = useApplicantProfileActions();
+  const profiles = profilesQuery.data ?? [];
+  const [deleting, setDeleting] = useState<ApplicantProfile | null>(null);
+  const deleteTitleId = useId();
+
+  // AUTH-13. 성공하면 내 정보(Me)가 바뀌어 name으로 다시 내려옴
   const saveName = () => {
-    if (!trimmed) return;
-    setSavedName(trimmed);
-    setDraftName(null);
-    showToast({ message: '이름을 바꿨어요' });
+    if (!trimmed || rename.isPending) return;
+    if (trimmed === name) {
+      setDraftName(null);
+      return;
+    }
+    rename.mutate(trimmed, {
+      onSuccess: () => {
+        setDraftName(null);
+        showToast({ message: '이름을 바꿨어요' });
+      },
+      onError: showApiError,
+    });
+  };
+
+  // MAT-25
+  const handleMakeDefault = (profile: ApplicantProfile) =>
+    makeDefault.mutate(profile.profileId, {
+      onSuccess: () =>
+        showToast({ message: `'${profile.title}'을 기본 프로필로 정했어요` }),
+      onError: showApiError,
+    });
+
+  // MAT-24
+  const confirmDelete = () => {
+    if (!deleting) return;
+    remove.mutate(deleting.profileId, {
+      onSuccess: () => {
+        setDeleting(null);
+        showToast({ message: '프로필을 삭제했어요' });
+      },
+      onError: (error) => {
+        setDeleting(null);
+        showApiError(error);
+      },
+    });
   };
 
   return (
@@ -56,16 +106,19 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
               isEditing ? (
                 <div className="flex shrink-0 gap-2">
                   <RowButton onClick={() => setDraftName(null)}>취소</RowButton>
-                  <RowButton onClick={saveName}>저장</RowButton>
+                  <RowButton
+                    onClick={saveName}
+                    disabled={!trimmed || rename.isPending}
+                  >
+                    저장
+                  </RowButton>
                 </div>
               ) : (
                 <>
                   <p className="shrink-0 text-xs text-fg-sub">
                     팀원에게 해당 이름으로 보입니다.
                   </p>
-                  <RowButton onClick={() => setDraftName(savedName)}>
-                    변경
-                  </RowButton>
+                  <RowButton onClick={() => setDraftName(name)}>변경</RowButton>
                 </>
               )
             }
@@ -84,7 +137,7 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
                 className="h-9 w-full max-w-60 rounded-lg border border-input-border bg-surface px-3 text-sm focus:border-primary focus:outline-none"
               />
             ) : (
-              <p className="truncate">{savedName}</p>
+              <p className="truncate">{name}</p>
             )}
           </InfoRow>
           <InfoRow label="이메일">
@@ -151,67 +204,139 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
         title={
           <>
             지원용 프로필
-            <span className="text-sm text-fg-sub">
-              {MOCK_APPLY_PROFILES.length}
-            </span>
+            <span className="text-sm text-fg-sub">{profiles.length}</span>
           </>
         }
         aside={
-          <button
-            type="button"
-            onClick={() => navigate('/find-team/profile')}
-            className="cursor-pointer text-[13px] leading-normal font-medium text-primary"
-          >
-            + 새 프로필
-          </button>
+          profiles.length < PROFILE_LIMIT && (
+            <button
+              type="button"
+              onClick={() => navigate(`${PROFILE_PATH}?new=1`)}
+              className="cursor-pointer text-[13px] leading-normal font-medium text-primary"
+            >
+              + 새 프로필
+            </button>
+          )
         }
       >
-        <ul className="flex flex-col gap-2">
-          {MOCK_APPLY_PROFILES.map((profile) => (
-            <li
-              key={profile.id}
-              className="flex items-center gap-4 rounded-lg bg-subtle px-5 py-4 leading-normal"
-            >
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-[15px] font-semibold">{profile.title}</p>
-                  {profile.isDefault && (
-                    <span className="rounded bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
-                      기본
-                    </span>
-                  )}
-                  <span
-                    className={cn(
-                      'rounded px-2 py-0.5 text-xs font-medium',
-                      profile.isPublic
-                        ? 'bg-success-soft text-success'
-                        : 'bg-secondary text-fg-sub',
+        {profilesQuery.isPending ? (
+          <p className="py-6 text-center text-sm text-fg-sub">
+            불러오는 중이에요
+          </p>
+        ) : profilesQuery.error ? (
+          <div className="flex flex-col items-center gap-2 py-6 text-center">
+            <p className="text-sm text-fg-sub">
+              {getErrorMessage(profilesQuery.error)}
+            </p>
+            <RowButton onClick={() => void profilesQuery.refetch()}>
+              다시 시도
+            </RowButton>
+          </div>
+        ) : profiles.length === 0 ? (
+          <p className="rounded-lg bg-subtle px-5 py-6 text-center text-sm leading-normal text-fg-sub">
+            아직 지원용 프로필이 없어요. 공고에 지원하려면 하나 만들어 주세요.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {profiles.map((profile) => (
+              <li
+                key={profile.profileId}
+                className="flex items-center gap-4 rounded-lg bg-subtle px-5 py-4 leading-normal"
+              >
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-[15px] font-semibold">{profile.title}</p>
+                    {profile.isDefault && (
+                      <span className="rounded bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
+                        기본
+                      </span>
                     )}
+                    <p className="text-xs text-fg-sub">
+                      {profile.roles.map((role) => JOB_LABEL[role]).join(' · ')}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {profile.skills.map((skill) => (
+                      <OutlineChip key={skill} muted>
+                        {skill}
+                      </OutlineChip>
+                    ))}
+                    {profile.skills.length > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="h-3 w-px bg-frame-line"
+                      />
+                    )}
+                    <p className="text-xs text-fg-sub">
+                      {profile.githubUrl
+                        ? `GitHub ${profile.githubUrl.replace(/^https?:\/\/(www\.)?github\.com\//i, '')}`
+                        : 'GitHub 연결 안 함'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  {!profile.isDefault && (
+                    <RowButton
+                      onClick={() => handleMakeDefault(profile)}
+                      disabled={makeDefault.isPending}
+                    >
+                      기본으로
+                    </RowButton>
+                  )}
+                  <RowButton
+                    onClick={() =>
+                      navigate(`${PROFILE_PATH}?id=${profile.profileId}`)
+                    }
                   >
-                    {profile.isPublic ? '공개' : '비공개'}
-                  </span>
+                    수정
+                  </RowButton>
+                  <RowButton tone="danger" onClick={() => setDeleting(profile)}>
+                    삭제
+                  </RowButton>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {profile.skills.map((skill) => (
-                    <OutlineChip key={skill} muted>
-                      {skill}
-                    </OutlineChip>
-                  ))}
-                  <span aria-hidden="true" className="h-3 w-px bg-frame-line" />
-                  <p className="text-xs text-fg-sub">
-                    {profile.github
-                      ? `GitHub ${profile.github}`
-                      : 'GitHub 연결 안 함'}
-                  </p>
-                </div>
-              </div>
-              <RowButton onClick={() => navigate('/find-team/profile')}>
-                수정
-              </RowButton>
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
+        )}
       </MySection>
+
+      <Modal
+        isOpen={deleting !== null}
+        onClose={() => setDeleting(null)}
+        closeOnBackdrop={false}
+        labelledBy={deleteTitleId}
+        className="flex w-[420px] flex-col gap-4 px-7 py-6"
+      >
+        <h2 id={deleteTitleId} className="text-lg leading-normal font-bold">
+          &apos;{deleting?.title}&apos; 프로필을 삭제할까요?
+        </h2>
+        <p className="text-sm leading-normal">
+          이미 보낸 지원서는 그대로 남아요.
+          {deleting?.isDefault && profiles.length > 1
+            ? ' 기본 프로필은 가장 최근에 고친 프로필로 바뀌어요.'
+            : ''}
+          {profiles.length === 1
+            ? ' 마지막 프로필이라, 지원하려면 다시 만들어야 해요.'
+            : ''}
+        </p>
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setDeleting(null)}
+            className="cursor-pointer rounded-lg border border-frame-line bg-surface px-[18px] py-2.5 text-sm leading-normal font-medium"
+          >
+            취소
+          </button>
+          <button
+            type="button"
+            disabled={remove.isPending}
+            onClick={confirmDelete}
+            className="cursor-pointer rounded-lg bg-danger-soft px-[18px] py-2.5 text-sm leading-normal font-medium text-danger disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            삭제
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 };

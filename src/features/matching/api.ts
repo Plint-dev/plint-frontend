@@ -2,6 +2,8 @@ import { http } from '@/lib/axios';
 
 import type {
   ApplicantListResponse,
+  ApplicantProfile,
+  ApplicantProfileRequest,
   ApplicantStage,
   ApplicationDetail,
   ApplicationRequest,
@@ -52,6 +54,20 @@ export const matchingApi = {
     http.get<{ authorizeUrl: string }>('/me/profile/github/authorize', {
       params: { redirect },
     }),
+  // MAT-21 지원용 프로필 목록 (기본 먼저, 그다음 최근에 고친 순)
+  getApplicantProfiles: () => http.get<ApplicantProfile[]>('/me/profiles'),
+  // MAT-22 지원용 프로필 추가 (5개까지, 첫 프로필이면 기본)
+  createApplicantProfile: (body: ApplicantProfileRequest) =>
+    http.post<ApplicantProfile>('/me/profiles', body),
+  // MAT-23 지원용 프로필 수정 (통째로)
+  updateApplicantProfile: (profileId: number, body: ApplicantProfileRequest) =>
+    http.put<ApplicantProfile>(`/me/profiles/${profileId}`, body),
+  // MAT-24 지원용 프로필 삭제 (기본을 지우면 최근에 고친 것이 기본)
+  deleteApplicantProfile: (profileId: number) =>
+    http.delete<null>(`/me/profiles/${profileId}`),
+  // MAT-25 기본 지원용 프로필 지정
+  makeDefaultApplicantProfile: (profileId: number) =>
+    http.put<ApplicantProfile>(`/me/profiles/${profileId}/default`),
   // MAT-11 지원하기 · 임시 저장
   apply: (postId: number, body: ApplicationRequest) =>
     http.post<ApplicationStatusResponse>(

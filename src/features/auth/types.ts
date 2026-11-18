@@ -106,6 +106,8 @@ export interface Me {
   id: number;
   name: string;
   email: string;
+  // 1시간 동안 열리는 프로필 이미지 링크 (없으면 null → 글자 아바타)
+  profileImageUrl: string | null;
   loginMethods: LoginMethod[];
   teams: MeTeam[];
   unreadNotifications: number;

@@ -5,19 +5,90 @@ import previewWeek from '@/assets/icons/preview-week.svg';
 import swapIcon from '@/assets/icons/swap.svg';
 import Button from '@/components/ui/Button';
 import useToast from '@/components/ui/useToast';
+import { useHomeSettings, useSaveHomeSettings } from '@/features/account/hooks';
+import { getErrorMessage } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
-import { DEFAULT_HOME_SLOTS, HOME_WIDGETS } from '@/mocks/mypage';
 
-import type { HomeWidget, HomeWidgetOption } from '@/mocks/mypage';
+import type { HomeWidget } from '@/features/account/types';
 
 interface HomeSettingTabProps {
   firstName: string;
 }
 
-const widgetTitle = (option: HomeWidgetOption, firstName: string) =>
-  option.value === 'MY_REQUEST' ? `${firstName} 님 요청 건` : option.title;
+type Preview = 'week' | 'project' | 'list';
 
-const SlotPreview = ({ kind }: { kind: HomeWidgetOption['preview'] }) => {
+interface WidgetMeta {
+  title: string;
+  // 홈 미리보기 칸 설명
+  summary: string;
+  // 고르는 목록 설명
+  description: string;
+  audience: string;
+  preview: Preview;
+}
+
+// 홈 4칸 중 관리자 공지(4칸, 고정)를 뺀, 고를 수 있는 정보. 서버 HomeWidget enum 기준
+const WIDGET_META: Record<HomeWidget, WidgetMeta> = {
+  WEEK_ISSUES: {
+    title: '이번 주 이슈',
+    summary: '꺾은선 · 이슈 많은 날 강조',
+    description: '날짜별 새 이슈 수 · 이슈 많은 날 강조',
+    audience: '모두',
+    preview: 'week',
+  },
+  PROJECT_ISSUES: {
+    title: '프로젝트 이슈',
+    summary: '새 이슈 · 해결 꺾은선',
+    description: '지금 프로젝트의 새 이슈 · 해결 추이',
+    audience: '모두',
+    preview: 'project',
+  },
+  ISSUES_TO_DECIDE: {
+    title: '결정할 이슈',
+    summary: '결정 전 이슈 모음',
+    description: '논의 · 의견 요청 · 보류 중인 이슈',
+    audience: '관리자 · 기획',
+    preview: 'list',
+  },
+  MY_TASKS: {
+    title: '내 태스크',
+    summary: '진행 중 태스크',
+    description: '진행 중 태스크 · 갱신안',
+    audience: '개발',
+    preview: 'list',
+  },
+  MY_REQUESTS: {
+    title: '요청 건',
+    summary: '안 읽은 요청 목록',
+    description: '안 읽은 의견 요청 · 담당 지정',
+    audience: '모두',
+    preview: 'list',
+  },
+  RECRUITING: {
+    title: '모집 현황',
+    summary: '팀 모집 공고 · 지원 현황',
+    description: '팀 모집 공고와 지원자 현황',
+    audience: '관리자',
+    preview: 'list',
+  },
+};
+
+// 고르는 목록에 보여 줄 순서
+const WIDGET_ORDER: HomeWidget[] = [
+  'WEEK_ISSUES',
+  'PROJECT_ISSUES',
+  'ISSUES_TO_DECIDE',
+  'MY_TASKS',
+  'MY_REQUESTS',
+  'RECRUITING',
+];
+
+const widgetTitle = (value: HomeWidget, firstName: string) =>
+  value === 'MY_REQUESTS'
+    ? `${firstName} 님 요청 건`
+    : WIDGET_META[value].title;
+
+const SlotPreview = ({ kind }: { kind: Preview }) => {
   if (kind === 'list') {
     return (
       <div aria-hidden="true" className="flex flex-col gap-1.5">
@@ -40,16 +111,67 @@ const SlotPreview = ({ kind }: { kind: HomeWidgetOption['preview'] }) => {
 // 20b 마이페이지 · 홈 화면 설정. 4칸 중 1~3칸을 고르고 4칸(관리자 공지)은 고정
 const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
   const { showToast } = useToast();
-  // TODO: 홈 화면 설정 API 연결 전까지 화면에서만 저장
-  const [slots, setSlots] = useState<HomeWidget[]>(DEFAULT_HOME_SLOTS);
-  const [selected, setSelected] = useState(0);
-  const optionOf = (value: HomeWidget) =>
-    HOME_WIDGETS.find((option) => option.value === value) ?? HOME_WIDGETS[0];
+  const settingsQuery = useHomeSettings(); // AUTH-15
+  const saveSettings = useSaveHomeSettings(); // AUTH-16
 
-  const pick = (value: HomeWidget) =>
-    setSlots((prev) =>
-      prev.map((slot, index) => (index === selected ? value : slot)),
+  const settings = settingsQuery.data;
+  // 고치는 중인 칸. null이면 서버에서 받은 내 칸 그대로 (저장한 적 없으면 서버 기본값)
+  const [draft, setDraft] = useState<HomeWidget[] | null>(null);
+  const [selected, setSelected] = useState(0);
+
+  if (settingsQuery.error) {
+    return (
+      <div className="flex flex-col items-start gap-2 leading-normal">
+        <p className="text-[13px] text-fg-sub">
+          {getErrorMessage(settingsQuery.error)}
+        </p>
+        <Button variant="outline" onClick={() => void settingsQuery.refetch()}>
+          다시 시도
+        </Button>
+      </div>
     );
+  }
+  if (!settings) {
+    return (
+      <p className="text-[13px] leading-normal text-fg-sub">불러오는 중…</p>
+    );
+  }
+
+  const slots = draft ?? settings.widgets;
+  const available = WIDGET_ORDER.filter((value) =>
+    settings.available.includes(value),
+  );
+
+  // 고른 값이 다른 칸에 이미 있으면 서로 자리를 바꿔 3칸이 겹치지 않게
+  const pick = (value: HomeWidget) =>
+    setDraft((current) => {
+      const prev = current ?? settings.widgets;
+      const taken = prev.indexOf(value);
+      return prev.map((slot, index) => {
+        if (index === selected) return value;
+        if (index === taken) return prev[selected];
+        return slot;
+      });
+    });
+
+  const reset = () => {
+    setDraft(null);
+    setSelected(0);
+  };
+
+  const save = () =>
+    saveSettings.mutate(slots, {
+      onSuccess: () => {
+        // 저장한 값이 서버 값이 되므로 고치던 칸은 비움
+        setDraft(null);
+        showToast({ message: '홈 화면 설정을 저장했어요' });
+      },
+      onError: () =>
+        showToast({
+          type: 'error',
+          message: '설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        }),
+    });
 
   return (
     <div className="flex flex-col gap-9">
@@ -60,9 +182,7 @@ const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
             칸을 선택한 뒤 넣을 정보를 고르세요. 저장하면 내 홈에만 적용됩니다.
           </p>
         </div>
-        <Button
-          onClick={() => showToast({ message: '홈 화면 설정을 저장했어요' })}
-        >
+        <Button onClick={save} isLoading={saveSettings.isPending}>
           저장
         </Button>
       </div>
@@ -76,10 +196,7 @@ const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
             <p>내 홈 미리보기</p>
             <button
               type="button"
-              onClick={() => {
-                setSlots(DEFAULT_HOME_SLOTS);
-                setSelected(0);
-              }}
+              onClick={reset}
               className="cursor-pointer underline"
             >
               ↺ 기본으로 되돌리기
@@ -87,14 +204,14 @@ const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
           </div>
           <div className="grid grid-cols-2 gap-3">
             {slots.map((slot, index) => {
-              const option = optionOf(slot);
+              const meta = WIDGET_META[slot];
               const isSelected = index === selected;
               return (
                 <button
                   key={index}
                   type="button"
                   aria-pressed={isSelected}
-                  aria-label={`${index + 1}번 칸, ${widgetTitle(option, firstName)}`}
+                  aria-label={`${index + 1}번 칸, ${widgetTitle(slot, firstName)}`}
                   onClick={() => setSelected(index)}
                   className={cn(
                     'flex h-[150px] cursor-pointer flex-col gap-1.5 overflow-hidden rounded-[10px] bg-surface px-4 py-3.5 text-left leading-normal',
@@ -120,11 +237,11 @@ const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
                     </span>
                   </span>
                   <span className="text-base font-semibold">
-                    {widgetTitle(option, firstName)}
+                    {widgetTitle(slot, firstName)}
                   </span>
-                  <span className="text-xs text-fg-sub">{option.summary}</span>
+                  <span className="text-xs text-fg-sub">{meta.summary}</span>
                   <span className="mt-auto">
-                    <SlotPreview kind={option.preview} />
+                    <SlotPreview kind={meta.preview} />
                   </span>
                 </button>
               );
@@ -151,11 +268,12 @@ const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
           <legend className="mb-2.5 text-[15px] leading-normal font-semibold">
             {selected + 1}번 칸에 넣을 정보
           </legend>
-          {HOME_WIDGETS.map((option) => {
-            const isChecked = slots[selected] === option.value;
+          {available.map((value) => {
+            const meta = WIDGET_META[value];
+            const isChecked = slots[selected] === value;
             return (
               <label
-                key={option.value}
+                key={value}
                 className={cn(
                   'flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 leading-normal has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary',
                   isChecked
@@ -167,19 +285,19 @@ const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
                   type="radio"
                   name="home-slot"
                   checked={isChecked}
-                  onChange={() => pick(option.value)}
+                  onChange={() => pick(value)}
                   className="size-4 shrink-0 accent-primary"
                 />
                 <span className="flex min-w-0 flex-1 flex-col gap-px">
                   <span className="text-sm font-semibold">
-                    {widgetTitle(option, firstName)}
+                    {widgetTitle(value, firstName)}
                   </span>
                   <span className="text-xs text-fg-sub">
-                    {option.description}
+                    {meta.description}
                   </span>
                 </span>
                 <span className="shrink-0 rounded bg-secondary px-1.5 py-px text-[11px] font-medium text-fg-sub">
-                  {option.audience}
+                  {meta.audience}
                 </span>
               </label>
             );

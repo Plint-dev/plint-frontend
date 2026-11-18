@@ -8,8 +8,15 @@ import {
 } from '@/components/mypage/MySection';
 import Modal from '@/components/ui/Modal';
 import useToast from '@/components/ui/useToast';
-import { MOCK_LOGIN_DEVICES } from '@/mocks/mypage';
+import {
+  useDeleteAccount,
+  useLoginSessions,
+  useLogoutSessions,
+} from '@/features/account/hooks';
+import { useClearSession } from '@/features/auth/hooks';
+import { formatMonthDay, toSeoulDate } from '@/lib/date';
 
+import type { LoginSession } from '@/features/account/types';
 import type { LoginMethod, MeTeam } from '@/features/auth/types';
 
 interface AccountTabProps {
@@ -18,6 +25,12 @@ interface AccountTabProps {
   teams: MeTeam[];
   onLogout: () => void;
 }
+
+// 2026-11-15T.. → 11/15 (서울 기준)
+const deviceLabel = (session: LoginSession) =>
+  session.lastUsedAt
+    ? `${session.device} · 마지막 접속 ${formatMonthDay(toSeoulDate(session.lastUsedAt))}`
+    : session.device;
 
 // 20c 마이페이지 · 계정 (로그인 · 로그인 기기 · 계정 삭제) + 20d 삭제 확인 창
 const AccountTab = ({
@@ -29,10 +42,33 @@ const AccountTab = ({
   const { showToast } = useToast();
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const titleId = useId();
+  const sessionsQuery = useLoginSessions();
+  const { logoutOthers } = useLogoutSessions();
+  const deleteAccount = useDeleteAccount();
+  const clearSession = useClearSession();
+
+  const sessions = sessionsQuery.data ?? [];
+  const currentDevice = sessions.find((session) => session.current);
+  const otherDevices = sessions.filter((session) => !session.current);
   const ownedTeams = teams.filter((team) => team.isOwner);
   const canDelete = ownedTeams.length === 0;
-  const currentDevice = MOCK_LOGIN_DEVICES.find((device) => device.isCurrent);
-  const otherDevices = MOCK_LOGIN_DEVICES.filter((device) => !device.isCurrent);
+
+  const confirmDelete = () => {
+    deleteAccount.mutate(undefined, {
+      onSuccess: () => {
+        setIsDeleteOpen(false);
+        // 로그아웃과 같은 정리 (토큰 · 캐시 · 고른 팀 비우고 로그인 화면으로)
+        clearSession();
+      },
+      onError: () => {
+        setIsDeleteOpen(false);
+        showToast({
+          type: 'error',
+          message: '계정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        });
+      },
+    });
+  };
 
   return (
     <div className="flex flex-col gap-9">
@@ -58,38 +94,44 @@ const AccountTab = ({
         </InfoList>
       </MySection>
 
-      {/* TODO: 로그인 기기 API 연결 전까지 목 데이터 */}
       <MySection title="로그인 기기">
         <InfoList>
-          {currentDevice && (
-            <InfoRow
-              label="이 기기"
-              action={<RowButton onClick={onLogout}>로그아웃</RowButton>}
-            >
-              <span
-                aria-hidden="true"
-                className="size-[7px] shrink-0 rounded-full bg-success"
-              />
-              <p className="truncate">{currentDevice.name}</p>
+          {sessionsQuery.isPending ? (
+            <InfoRow label="이 기기">
+              <p className="truncate text-fg-sub">불러오는 중…</p>
             </InfoRow>
-          )}
-          {otherDevices.length > 0 && (
-            <InfoRow
-              label="다른 기기"
-              action={
-                <RowButton onClick={onLogout}>모든 기기에서 로그아웃</RowButton>
-              }
-            >
-              <p className="truncate">
-                {otherDevices
-                  .map((device) =>
-                    device.lastSeen
-                      ? `${device.name} · 마지막 접속 ${device.lastSeen}`
-                      : device.name,
-                  )
-                  .join(', ')}
-              </p>
-            </InfoRow>
+          ) : (
+            <>
+              {currentDevice && (
+                <InfoRow
+                  label="이 기기"
+                  action={<RowButton onClick={onLogout}>로그아웃</RowButton>}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="size-[7px] shrink-0 rounded-full bg-success"
+                  />
+                  <p className="truncate">{currentDevice.device}</p>
+                </InfoRow>
+              )}
+              {otherDevices.length > 0 && (
+                <InfoRow
+                  label="다른 기기"
+                  action={
+                    <RowButton
+                      onClick={() => logoutOthers.mutate()}
+                      disabled={logoutOthers.isPending}
+                    >
+                      모든 기기에서 로그아웃
+                    </RowButton>
+                  }
+                >
+                  <p className="truncate">
+                    {otherDevices.map(deviceLabel).join(', ')}
+                  </p>
+                </InfoRow>
+              )}
+            </>
           )}
         </InfoList>
       </MySection>
@@ -156,15 +198,8 @@ const AccountTab = ({
           </button>
           <button
             type="button"
-            disabled={!canDelete}
-            onClick={() => {
-              // TODO: 계정 삭제 API 연결
-              setIsDeleteOpen(false);
-              showToast({
-                type: 'error',
-                message: '계정 삭제는 아직 준비 중이에요',
-              });
-            }}
+            disabled={!canDelete || deleteAccount.isPending}
+            onClick={confirmDelete}
             className="cursor-pointer rounded-lg bg-danger-soft px-[18px] py-2.5 text-sm leading-normal font-medium text-danger disabled:cursor-not-allowed disabled:opacity-50"
           >
             계정 삭제
