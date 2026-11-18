@@ -11,7 +11,7 @@ interface VersionSelectProps {
   value: CompareVersion | null;
   latestId: string | null;
   // 고를 수 없는 버전이면 이유 (예: '앞에서 고른 버전')
-  getDisabledReason: (version: CompareVersion) => string | null;
+  getDisabledReason?: (version: CompareVersion) => string | null;
   onChange: (id: string) => void;
 }
 
@@ -52,7 +52,7 @@ const VersionSelect = ({
       }
     >
       {[...versions].reverse().map((version) => {
-        const disabledReason = getDisabledReason(version);
+        const disabledReason = getDisabledReason?.(version) ?? null;
         return (
           <DropdownItem
             key={version.id}
