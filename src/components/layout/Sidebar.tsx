@@ -127,7 +127,7 @@ const Sidebar = ({
   };
 
   return (
-    <aside className="sticky top-0 flex h-screen w-66 shrink-0 flex-col bg-page px-4 pt-5">
+    <aside className="sticky top-0 flex h-screen w-66 shrink-0 flex-col border-r border-sidebar-line bg-page px-4 pt-5">
       <p className="flex h-10 shrink-0 items-center px-3 text-[15px] leading-normal font-semibold">
         Plint
       </p>

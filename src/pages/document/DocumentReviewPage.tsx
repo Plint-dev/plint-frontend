@@ -552,7 +552,7 @@ const DocumentReviewPage = () => {
     <div className="-mx-8 -my-10 flex min-h-[calc(100vh-3.5rem)]">
       <div className="flex min-w-0 flex-1 flex-col">
         {/* 제목 · 필터는 고정하고 아래 원문만 스크롤 (04c 헤더 고정) */}
-        <div className="sticky top-14 z-[5] flex flex-col gap-4 border-b border-line bg-surface px-8 pt-10 pb-4">
+        <div className="sticky top-14 z-[5] flex flex-col gap-4 border-b border-frame-line bg-surface px-8 pt-10 pb-4">
           <div className="flex items-center gap-3">
             <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
               {pageTitle}

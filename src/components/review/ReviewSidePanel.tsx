@@ -93,7 +93,7 @@ const ReviewSidePanel = ({
           'hover:bg-primary/20 focus-visible:bg-primary/30 focus-visible:outline-none',
         )}
       />
-      <div className="flex-1 overflow-y-auto rounded-xl border border-panel-border bg-surface p-5 shadow-panel">
+      <div className="flex-1 overflow-y-auto rounded-xl border border-frame-line bg-surface p-5 shadow-panel">
         {children}
       </div>
     </aside>
