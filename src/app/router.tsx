@@ -27,6 +27,7 @@ import HomePage from '@/pages/home/HomePage';
 import IssueDetailPage from '@/pages/issue/IssueDetailPage';
 import IssueListPage from '@/pages/issue/IssueListPage';
 import MemberPage from '@/pages/member/MemberPage';
+import MyPage from '@/pages/mypage/MyPage';
 import TeamSettingPage from '@/pages/member/TeamSettingPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import OnboardingPage from '@/pages/onboarding/OnboardingPage';
@@ -72,6 +73,8 @@ const router = createBrowserRouter([
             children: [{ path: '/', element: <HomePage /> }],
           },
           { path: '/welcome', element: <WelcomePage /> },
+          // 20 마이페이지 (메뉴 권한과 상관없이 모두)
+          { path: '/mypage', element: <MyPage /> },
 
           // 03 ~ 07 기획서
           {

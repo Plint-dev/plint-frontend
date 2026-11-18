@@ -14,7 +14,8 @@ export type MenuKey =
   | 'teamRule'
   | 'member'
   | 'recruit'
-  | 'setting';
+  | 'setting'
+  | 'mypage';
 
 export interface MenuItem {
   key: MenuKey;
@@ -24,6 +25,8 @@ export interface MenuItem {
   menu?: Menu;
   isOwnerOnly?: boolean;
   isAdminOnly?: boolean;
+  // 팀 메뉴 권한과 상관없이 모두에게 (마이페이지)
+  isEveryone?: boolean;
   // plannerLabel: 기획 직무에게만 다르게 보이는 이름 (원문 검토 / 그 외 원문 확인)
   // jobs: 하위 메뉴를 볼 수 있는 직무 (없으면 상위 메뉴와 같음)
   children?: {
@@ -36,6 +39,8 @@ export interface MenuItem {
 
 export interface MenuGroup {
   label?: string;
+  // 앞 묶음과 살짝 띄움 (마이페이지)
+  isSpaced?: boolean;
   items: MenuItem[];
 }
 
@@ -129,6 +134,12 @@ export const MENU_GROUPS: MenuGroup[] = [
         path: '/settings',
         isAdminOnly: true,
       },
+    ],
+  },
+  {
+    isSpaced: true,
+    items: [
+      { key: 'mypage', label: '마이페이지', path: '/mypage', isEveryone: true },
     ],
   },
 ];

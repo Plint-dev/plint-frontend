@@ -60,10 +60,6 @@ const PageLayout = () => {
         menus={team.menus}
         isOwner={team.isOwner}
         isAdmin={team.isAdmin}
-        badges={{
-          issue: { label: '3', tone: 'conflict' },
-          task: { label: '갱신', tone: 'warning' },
-        }}
       />
       <div className="flex min-w-0 flex-1 flex-col bg-surface">
         <Header

@@ -1,29 +1,22 @@
 import AdminHome from '@/components/home/AdminHome';
+import DashboardHome from '@/components/home/dashboard/DashboardHome';
 import HomeHeading from '@/components/home/HomeHeading';
 import MemberHome from '@/components/home/MemberHome';
 import Button from '@/components/ui/Button';
 import { getGreetingName, useMember } from '@/features/auth/member';
-import { useMyOpinionRequests } from '@/features/issue/hooks';
-import { useCurrentProject, useHome } from '@/features/team/hooks';
+import { useCurrentProject } from '@/features/team/hooks';
 import { canSeeAdminHome } from '@/lib/permission';
+import { MOCK_DASHBOARD } from '@/mocks/dashboard';
 
-// 02 홈. 관리자면 02a~02c, 아니면 02d
-// 프로젝트가 없으면 홈 API 없이 02a(관리자) · 빈 02d(그 외)
+// 02 홈. 프로젝트가 있으면 02f 4분할 대시보드
+// 프로젝트가 없으면 시작하기: 관리자 02a · 그 외 빈 02d
 const HomePage = () => {
   const { me, team } = useMember();
   const { isAdmin, isOwner } = team;
-  const isAdminHome = canSeeAdminHome({ isAdmin });
   const { projectsQuery, project } = useCurrentProject();
-  const projectId = project?.projectId;
-  const homeQuery = useHome(projectId);
-  const opinionQuery = useMyOpinionRequests(
-    isAdminHome ? undefined : projectId,
-  );
   const firstName = getGreetingName(me.name);
 
-  const queries = [projectsQuery, homeQuery, opinionQuery];
-  const failed = queries.find((query) => query.isError);
-  if (failed) {
+  if (projectsQuery.isError) {
     return (
       <div className="flex flex-col items-start gap-4">
         <HomeHeading
@@ -32,12 +25,8 @@ const HomePage = () => {
         />
         <Button
           variant="secondary"
-          isLoading={queries.some((query) => query.isRefetching)}
-          onClick={() =>
-            queries
-              .filter((query) => query.isError)
-              .forEach((query) => void query.refetch())
-          }
+          isLoading={projectsQuery.isRefetching}
+          onClick={() => void projectsQuery.refetch()}
         >
           다시 시도
         </Button>
@@ -45,29 +34,30 @@ const HomePage = () => {
     );
   }
 
-  const isLoading =
-    projectsQuery.isPending ||
-    (projectId !== undefined &&
-      (homeQuery.isPending || (!isAdminHome && opinionQuery.isPending)));
-  if (isLoading) return null;
+  if (projectsQuery.isPending) return null;
 
-  const home = homeQuery.data ?? null;
+  if (project) {
+    // TODO: 백엔드 #146~#151 연결 전까지 목 데이터
+    return (
+      <DashboardHome
+        firstName={firstName}
+        projectName={project.name}
+        dashboard={MOCK_DASHBOARD}
+      />
+    );
+  }
 
-  return isAdminHome ? (
+  return canSeeAdminHome({ isAdmin }) ? (
     <AdminHome
       firstName={firstName}
       isOwner={isOwner}
       teamName={team.teamName}
-      project={project}
-      home={home}
+      project={null}
+      home={null}
       isTeamNamed={team.teamName !== `${me.name}의 팀`}
     />
   ) : (
-    <MemberHome
-      firstName={firstName}
-      home={home}
-      opinionRequests={opinionQuery.data ?? []}
-    />
+    <MemberHome firstName={firstName} home={null} opinionRequests={[]} />
   );
 };
 

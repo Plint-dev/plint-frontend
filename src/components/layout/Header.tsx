@@ -177,6 +177,9 @@ const Header = ({
           <p className="text-xs text-fg-sub">{userJobLabel}</p>
         </div>
         <DropdownDivider />
+        <DropdownItem onClick={() => navigate('/mypage')}>
+          마이페이지
+        </DropdownItem>
         <DropdownItem onClick={onLogout}>로그아웃</DropdownItem>
       </Dropdown>
     </header>

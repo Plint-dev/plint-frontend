@@ -6,6 +6,7 @@ interface MenuAccess {
   menu?: Menu;
   isOwnerOnly?: boolean;
   isAdminOnly?: boolean;
+  isEveryone?: boolean;
 }
 
 interface Viewer {
@@ -16,6 +17,7 @@ interface Viewer {
 
 // 메뉴는 서버가 직무로 계산한 menus 기준 (GET /me). 서버 메뉴가 없는 팀원 모집은 대표 관리자, 팀 설정은 관리자 여부로만
 export const canSeeMenu = (item: MenuAccess, viewer: Viewer) => {
+  if (item.isEveryone) return true;
   if (item.isOwnerOnly) return viewer.isOwner;
   if (item.isAdminOnly) return viewer.isAdmin;
   return item.menu !== undefined && viewer.menus.includes(item.menu);
