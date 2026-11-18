@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 
 import Header from '@/components/layout/Header';
+import NotificationBanners from '@/components/layout/NotificationBanners';
 import Sidebar from '@/components/layout/Sidebar';
 import { useLogout } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
@@ -27,6 +29,8 @@ const PageLayout = () => {
   const notificationsQuery = useNotifications();
   const readNotifications = useReadNotifications();
   const notificationItems = notificationsQuery.data?.items ?? [];
+  // 헤더 알림 목록 열림. 새 알림 배너의 '알림 N'으로도 열고, 열리면 배너를 닫음
+  const [isNotificationMenuOpen, setIsNotificationMenuOpen] = useState(false);
 
   // 알림을 누르면 읽음 처리하고, 다른 팀 · 프로젝트 알림이면 그쪽으로 바꾼 뒤 그 화면으로
   const openNotification = (id: number) => {
@@ -76,6 +80,8 @@ const PageLayout = () => {
           }))}
           notificationUnread={notificationsQuery.data?.unread ?? 0}
           notificationNow={new Date().toISOString()}
+          isNotificationMenuOpen={isNotificationMenuOpen}
+          onNotificationMenuOpenChange={setIsNotificationMenuOpen}
           onNotificationOpen={openNotification}
           onNotificationReadAll={() => readNotifications.mutate([])}
           userName={me.name}
@@ -87,6 +93,12 @@ const PageLayout = () => {
         <main className="flex-1 px-8 py-10">
           <Outlet />
         </main>
+        <NotificationBanners
+          items={notificationsQuery.data?.items}
+          isMenuOpen={isNotificationMenuOpen}
+          onOpen={openNotification}
+          onShowAll={() => setIsNotificationMenuOpen(true)}
+        />
       </div>
     </div>
   );

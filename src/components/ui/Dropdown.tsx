@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { cn } from '@/lib/cn';
@@ -8,6 +8,9 @@ interface DropdownProps {
   triggerLabel?: string;
   triggerClassName?: string;
   align?: 'left' | 'right';
+  // 바깥에서 열고 닫을 때 (없으면 혼자 관리)
+  isOpen?: boolean;
+  onOpenChange?: (isOpen: boolean) => void;
   children: ReactNode;
 }
 
@@ -17,9 +20,19 @@ const Dropdown = ({
   triggerLabel,
   triggerClassName,
   align = 'left',
+  isOpen: controlledIsOpen,
+  onOpenChange,
   children,
 }: DropdownProps) => {
-  const [isOpen, setIsOpen] = useState(false);
+  const [innerIsOpen, setInnerIsOpen] = useState(false);
+  const isOpen = controlledIsOpen ?? innerIsOpen;
+  const setIsOpen = useCallback(
+    (next: boolean) => {
+      if (controlledIsOpen === undefined) setInnerIsOpen(next);
+      onOpenChange?.(next);
+    },
+    [controlledIsOpen, onOpenChange],
+  );
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -42,7 +55,7 @@ const Dropdown = ({
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, setIsOpen]);
 
   return (
     <div ref={rootRef} className="relative">
@@ -52,7 +65,7 @@ const Dropdown = ({
         aria-label={triggerLabel}
         aria-expanded={isOpen}
         aria-controls={panelId}
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => setIsOpen(!isOpen)}
         className={triggerClassName}
       >
         {trigger}

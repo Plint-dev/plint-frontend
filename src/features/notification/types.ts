@@ -34,6 +34,9 @@ export interface NotificationItem {
   read: boolean;
   // ISO 시각
   createdAt: string;
+  // 프로젝트 알림이면 프로젝트 이름, 팀 알림이면 팀 이름만 (없으면 null)
+  projectName: string | null;
+  teamName: string | null;
 }
 
 export interface NotificationListResponse {
