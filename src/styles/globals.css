@@ -51,7 +51,12 @@
   --color-dim: rgb(23 23 26 / 0.4);
   --color-nav-active: #e6e9f0;
   --color-team-logo: #e6e6e2;
-  --color-track: #e6e6e2;
+  --color-track: #e6e9f0;
+  /* 화면 틀 경계 (상단 바 아래 · 고정 헤더 아래 · 떠 있는 패널) / 사이드바 오른쪽 경계 */
+  --color-frame-line: #e4e2dd;
+  --color-sidebar-line: #dadfeb;
+  /* 원문 검토 오른쪽 트레이 */
+  --color-tray: #dfe3eb;
 
   /* 원문 검토 밑줄 (문제 문장 · 최근 변경 · 제안 · 빠진 내용 상자) */
   --color-issue-line: #e08a4a;
@@ -59,9 +64,10 @@
   --color-proposal-line: #7fa0e6;
   --color-missing-line: #e0a93b;
 
-  /* 그림자 (확인 창 · 토스트 / 펼친 메뉴) */
+  /* 그림자 (확인 창 · 토스트 / 펼친 메뉴 / 원문 검토 오른쪽 패널) */
   --shadow-pop: 0 8px 12px rgb(0 0 0 / 0.16);
   --shadow-menu: 0 6px 20px rgb(0 0 0 / 0.12);
+  --shadow-panel: 0 6px 24px rgb(0 0 0 / 0.18);
 }
 
 body {
