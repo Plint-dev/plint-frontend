@@ -33,8 +33,8 @@ const AdminNoticeListPage = () => {
       message: getErrorMessage(error, ADMIN_NOTICE_ERRORS),
     });
 
-  // 지워서 마지막 쪽이 비면 앞 쪽으로
-  const totalPages = noticesQuery.data?.totalPages ?? 1;
+  // 지워서 마지막 쪽이 비면 앞 쪽으로. 공지가 없으면 서버가 0쪽이라 해도 1쪽 (page는 1 이상)
+  const totalPages = Math.max(1, noticesQuery.data?.totalPages ?? 1);
   if (noticesQuery.data && page > totalPages) setPage(totalPages);
 
   const toggleHidden = (target: AdminNoticeItem) => {
@@ -83,7 +83,7 @@ const AdminNoticeListPage = () => {
     if (noticesQuery.data.items.length === 0) {
       return (
         <p className="rounded-lg bg-subtle px-5 py-10 text-center text-sm leading-normal text-fg-sub">
-          올린 공지가 없어요
+          아직 올린 공지가 없어요
         </p>
       );
     }
