@@ -1,3 +1,4 @@
+import bellIcon from '@/assets/icons/bell.svg';
 import Dropdown from '@/components/ui/Dropdown';
 import DropdownDivider from '@/components/ui/DropdownDivider';
 import { cn } from '@/lib/cn';
@@ -24,7 +25,10 @@ interface NotificationMenuProps {
   triggerClassName: string;
 }
 
-// 헤더 알림: 안 읽은 수 · 목록 · 모두 읽음 (Figma 시안 없음, 기존 드롭다운 모양)
+// 99 넘으면 '99+'
+const formatUnread = (unread: number) => (unread > 99 ? '99+' : String(unread));
+
+// 헤더 알림: 종 아이콘 + 안 읽은 수 배지 (Figma '헤더/알림') · 목록 · 모두 읽음
 const NotificationMenu = ({
   notifications,
   unread,
@@ -38,7 +42,19 @@ const NotificationMenu = ({
       align="right"
       triggerLabel={unread > 0 ? `알림, 안 읽은 알림 ${unread}개` : '알림'}
       triggerClassName={triggerClassName}
-      trigger={<span aria-hidden="true">알림{unread > 0 && ` ${unread}`}</span>}
+      trigger={
+        <>
+          <img src={bellIcon} alt="" width={20} height={20} />
+          {unread > 0 && (
+            <span
+              aria-hidden="true"
+              className="absolute top-0.5 left-[17px] flex h-4 min-w-4 items-center justify-center rounded-full border-[1.5px] border-surface bg-danger px-1 text-[10px] leading-none font-semibold text-white"
+            >
+              {formatUnread(unread)}
+            </span>
+          )}
+        </>
+      }
     >
       <div className="flex w-[320px] items-center justify-between px-2.5 py-1.5">
         <span className="text-[13px] leading-normal font-semibold">알림</span>
