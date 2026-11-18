@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import { MENU_GROUPS } from '@/components/layout/menu';
 import SidebarLink from '@/components/layout/SidebarLink';
@@ -9,13 +9,8 @@ import { cn } from '@/lib/cn';
 import { canSeeMenu } from '@/lib/permission';
 import { JOB, JOB_LABEL } from '@/types/code';
 
-import type { MenuItem, MenuKey } from '@/components/layout/menu';
+import type { MenuItem } from '@/components/layout/menu';
 import type { Job, Menu } from '@/types/code';
-
-interface MenuBadge {
-  label: string;
-  tone: 'conflict' | 'warning';
-}
 
 interface SidebarProps {
   userName: string;
@@ -23,22 +18,9 @@ interface SidebarProps {
   menus: Menu[];
   isOwner: boolean;
   isAdmin: boolean;
-  badges?: Partial<Record<MenuKey, MenuBadge>>;
 }
 
-const BADGE_TONE_CLASS: Record<MenuBadge['tone'], string> = {
-  conflict: 'text-conflict',
-  warning: 'text-warning',
-};
-
-const Sidebar = ({
-  userName,
-  jobs,
-  menus,
-  isOwner,
-  isAdmin,
-  badges = {},
-}: SidebarProps) => {
+const Sidebar = ({ userName, jobs, menus, isOwner, isAdmin }: SidebarProps) => {
   const { pathname } = useLocation();
   const groupIdPrefix = useId();
   const [isSubMenuOpen, setIsSubMenuOpen] = useState(() =>
@@ -52,30 +34,11 @@ const Sidebar = ({
     ),
   })).filter((group) => group.items.length > 0);
 
-  const renderBadge = (key: MenuKey) => {
-    const badge = badges[key];
-    if (!badge) return null;
-
-    return (
-      <span
-        className={cn(
-          'ml-auto text-xs font-medium',
-          BADGE_TONE_CLASS[badge.tone],
-        )}
-      >
-        {badge.label}
-      </span>
-    );
-  };
-
   const renderItem = (item: MenuItem) => {
     if (!item.children) {
       return (
         <li key={item.key}>
-          <SidebarLink to={item.path}>
-            {item.label}
-            {renderBadge(item.key)}
-          </SidebarLink>
+          <SidebarLink to={item.path}>{item.label}</SidebarLink>
         </li>
       );
     }
@@ -139,7 +102,10 @@ const Sidebar = ({
           const labelId = `${groupIdPrefix}-${index}`;
 
           return (
-            <div key={group.label ?? index} className="flex flex-col gap-0.5">
+            <div
+              key={group.label ?? index}
+              className={cn('flex flex-col gap-0.5', group.isSpaced && 'mt-2')}
+            >
               {group.label && (
                 <p
                   id={labelId}
@@ -158,7 +124,11 @@ const Sidebar = ({
           );
         })}
       </nav>
-      <div className="flex shrink-0 items-center gap-2.5 border-t border-line px-3 pt-4 pb-6">
+      <Link
+        to="/mypage"
+        aria-label={`${userName} 마이페이지`}
+        className="flex shrink-0 items-center gap-2.5 border-t border-line px-3 pt-4 pb-6 focus-visible:outline-2 focus-visible:outline-primary"
+      >
         <Avatar name={userName} />
         <div className="flex min-w-0 flex-col leading-normal">
           <p className="truncate text-[13px] font-medium">{userName}</p>
@@ -166,7 +136,7 @@ const Sidebar = ({
             {jobs.map((job) => JOB_LABEL[job]).join(' · ')}
           </p>
         </div>
-      </div>
+      </Link>
     </aside>
   );
 };
