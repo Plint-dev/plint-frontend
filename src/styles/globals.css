@@ -71,6 +71,44 @@
   --shadow-pop: 0 8px 12px rgb(0 0 0 / 0.16);
   --shadow-menu: 0 6px 20px rgb(0 0 0 / 0.12);
   --shadow-panel: 0 6px 24px rgb(0 0 0 / 0.18);
+  /* 새 알림 배너 / 배너 아래 '알림 N' */
+  --shadow-banner: 0 8px 24px rgb(15 23 41 / 0.12);
+  --shadow-banner-more: 0 4px 12px rgb(15 23 41 / 0.08);
+
+  /* 새 알림 배너: 오른쪽에서 나오고 오른쪽으로 빠짐 · 동작 줄이기면 흐려지기만 · 남은 시간 막대 */
+  --animate-banner-in: banner-in 0.24s ease-out;
+  --animate-banner-out: banner-out 0.18s ease-in forwards;
+  --animate-banner-fade-in: banner-fade-in 0.24s ease-out;
+  --animate-banner-fade-out: banner-fade-out 0.18s ease-in forwards;
+  --animate-banner-timer: banner-timer 5s linear forwards;
+
+  @keyframes banner-in {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+  @keyframes banner-out {
+    to {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+  @keyframes banner-fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes banner-fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes banner-timer {
+    to {
+      transform: scaleX(0);
+    }
+  }
 }
 
 body {

@@ -25,6 +25,8 @@ interface HeaderProps {
   notifications: AppNotification[];
   notificationUnread: number;
   notificationNow: string;
+  isNotificationMenuOpen: boolean;
+  onNotificationMenuOpenChange: (isOpen: boolean) => void;
   userName: string;
   userJobLabel: string;
   onTeamSelect: (teamId: number) => void;
@@ -83,6 +85,8 @@ const Header = ({
   notifications,
   notificationUnread,
   notificationNow,
+  isNotificationMenuOpen,
+  onNotificationMenuOpenChange,
   userName,
   userJobLabel,
   onTeamSelect,
@@ -163,6 +167,8 @@ const Header = ({
           now={notificationNow}
           onOpen={onNotificationOpen}
           onReadAll={onNotificationReadAll}
+          isOpen={isNotificationMenuOpen}
+          onOpenChange={onNotificationMenuOpenChange}
           triggerClassName={`relative flex size-8 cursor-pointer items-center justify-center rounded-md hover:bg-secondary ${FOCUS_CLASS}`}
         />
       </div>

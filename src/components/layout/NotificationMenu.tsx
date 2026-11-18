@@ -22,6 +22,9 @@ interface NotificationMenuProps {
   // 누르면 읽음 처리하고 그 화면으로
   onOpen: (id: number) => void;
   onReadAll: () => void;
+  // 새 알림 배너의 '알림 N'으로도 열리고 열리면 배너를 닫아서 바깥에서 관리
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
   triggerClassName: string;
 }
 
@@ -35,11 +38,15 @@ const NotificationMenu = ({
   now,
   onOpen,
   onReadAll,
+  isOpen,
+  onOpenChange,
   triggerClassName,
 }: NotificationMenuProps) => {
   return (
     <Dropdown
       align="right"
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
       triggerLabel={unread > 0 ? `알림, 안 읽은 알림 ${unread}개` : '알림'}
       triggerClassName={triggerClassName}
       trigger={
