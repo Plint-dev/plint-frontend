@@ -52,6 +52,9 @@
   --color-nav-active: #e6e9f0;
   --color-team-logo: #e6e6e2;
   --color-track: #e6e9f0;
+  /* 운영 콘솔 사이드바 바탕 / 고른 메뉴 · 숨김 표시 */
+  --color-admin-side: #fafaf8;
+  --color-admin-active: #edede9;
   /* 화면 틀 경계 (상단 바 아래 · 고정 헤더 아래 · 떠 있는 패널) / 사이드바 오른쪽 경계 */
   --color-frame-line: #e4e2dd;
   --color-sidebar-line: #dadfeb;

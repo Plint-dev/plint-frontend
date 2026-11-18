@@ -1,7 +1,9 @@
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Navigate } from 'react-router';
 
 import RequireMember from '@/app/RequireMember';
 import RequireMenu from '@/app/RequireMenu';
+import RequireOperator from '@/app/RequireOperator';
+import AdminLayout from '@/components/admin/AdminLayout';
 import PageLayout from '@/components/layout/PageLayout';
 import AuthCallbackPage from '@/pages/auth/AuthCallbackPage';
 import EmailVerifyPage from '@/pages/auth/EmailVerifyPage';
@@ -41,6 +43,9 @@ import TaskDetailPage from '@/pages/task/TaskDetailPage';
 import TaskListPage from '@/pages/task/TaskListPage';
 import TaskUpdatePage from '@/pages/task/TaskUpdatePage';
 import TeamRulePage from '@/pages/team-rule/TeamRulePage';
+import AdminNoticeEditPage from '@/pages/admin/AdminNoticeEditPage';
+import AdminNoticeListPage from '@/pages/admin/AdminNoticeListPage';
+import AdminNoticeNewPage from '@/pages/admin/AdminNoticeNewPage';
 import { canUploadDocument, isPlanner } from '@/lib/permission';
 import { MENU } from '@/types/code';
 
@@ -193,6 +198,28 @@ const router = createBrowserRouter([
       {
         path: '/find-team/applications/:applicationId/interview',
         element: <InterviewPickPage />,
+      },
+    ],
+  },
+
+  // A 운영 콘솔 (Plint 운영자만, 팀과 상관없음). 운영자가 아니면 없는 화면처럼
+  {
+    element: <RequireOperator />,
+    children: [
+      {
+        element: <AdminLayout />,
+        children: [
+          {
+            path: '/admin',
+            element: <Navigate to="/admin/notices" replace />,
+          },
+          { path: '/admin/notices', element: <AdminNoticeListPage /> },
+          { path: '/admin/notices/new', element: <AdminNoticeNewPage /> },
+          {
+            path: '/admin/notices/:noticeId/edit',
+            element: <AdminNoticeEditPage />,
+          },
+        ],
       },
     ],
   },
