@@ -1,0 +1,66 @@
+import { Fragment } from 'react';
+import { Link, Outlet, useLocation } from 'react-router';
+
+import AdminSidebar from '@/components/admin/AdminSidebar';
+import { useMe } from '@/features/auth/hooks';
+
+// 상단 바 위치 표시: 운영 콘솔 / 공지사항 (/ 공지 올리기 · 공지 수정)
+const getCrumbs = (pathname: string) => {
+  const crumbs: { label: string; to?: string }[] = [
+    { label: '운영 콘솔' },
+    { label: '공지사항', to: '/admin/notices' },
+  ];
+  if (pathname.endsWith('/new')) crumbs.push({ label: '공지 올리기' });
+  if (pathname.endsWith('/edit')) crumbs.push({ label: '공지 수정' });
+  return crumbs;
+};
+
+// 운영 콘솔 공통 틀 (관리자 사이드바 + 상단 바). RequireOperator 안에서만 씀
+const AdminLayout = () => {
+  const { pathname } = useLocation();
+  const { data: me } = useMe();
+  const crumbs = getCrumbs(pathname);
+
+  return (
+    <div className="flex min-h-screen">
+      <AdminSidebar name={me?.name ?? ''} email={me?.email ?? ''} />
+      <div className="flex min-w-0 flex-1 flex-col bg-surface">
+        <nav
+          aria-label="현재 위치"
+          className="flex h-14 shrink-0 items-center border-b border-line px-8"
+        >
+          <ol className="flex items-center gap-2 text-[13px] leading-normal">
+            {crumbs.map((crumb, index) => {
+              const isLast = index === crumbs.length - 1;
+              return (
+                <Fragment key={crumb.label}>
+                  {index > 0 && (
+                    <li aria-hidden="true" className="text-fg-sub">
+                      /
+                    </li>
+                  )}
+                  <li className="font-medium">
+                    {crumb.to && !isLast ? (
+                      <Link to={crumb.to} className="hover:underline">
+                        {crumb.label}
+                      </Link>
+                    ) : (
+                      <span aria-current={isLast ? 'page' : undefined}>
+                        {crumb.label}
+                      </span>
+                    )}
+                  </li>
+                </Fragment>
+              );
+            })}
+          </ol>
+        </nav>
+        <main className="flex-1">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default AdminLayout;
