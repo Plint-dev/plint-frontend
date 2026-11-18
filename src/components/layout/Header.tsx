@@ -156,14 +156,14 @@ const Header = ({
           </Dropdown>
         </>
       )}
-      <div className="ml-auto">
+      <div className="mr-2 ml-auto">
         <NotificationMenu
           notifications={notifications}
           unread={notificationUnread}
           now={notificationNow}
           onOpen={onNotificationOpen}
           onReadAll={onNotificationReadAll}
-          triggerClassName={`cursor-pointer rounded-md text-[13px] leading-normal text-fg-sub ${FOCUS_CLASS}`}
+          triggerClassName={`relative flex size-8 cursor-pointer items-center justify-center rounded-md hover:bg-secondary ${FOCUS_CLASS}`}
         />
       </div>
       <Dropdown
