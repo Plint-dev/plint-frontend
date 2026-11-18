@@ -156,7 +156,7 @@ const Header = ({
           </Dropdown>
         </>
       )}
-      <div className="mr-6 ml-auto">
+      <div className="mr-1 ml-auto">
         <NotificationMenu
           notifications={notifications}
           unread={notificationUnread}
