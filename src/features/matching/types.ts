@@ -164,6 +164,27 @@ export interface ProfileRequest {
   githubUrl?: string;
 }
 
+// MAT-21 ~ 25 지원용 프로필 여러 개 (공고에 지원할 때 하나를 골라 보냄)
+export interface ApplicantProfile {
+  profileId: number;
+  // 목록에서 구분할 이름 (예: "백엔드용")
+  title: string;
+  isDefault: boolean;
+  roles: Job[];
+  skills: string[];
+  availableHours: string | null;
+  workType: WorkType | null;
+  portfolioUrl: string | null;
+  // GitHub을 연결했으면 연결한 계정 주소
+  githubUrl: string | null;
+  updatedAt: string;
+}
+
+// MAT-22 · 23 (통째로 바꿈). 칸 규칙은 MAT-08과 같고 title(50자) 필수
+export interface ApplicantProfileRequest extends ProfileRequest {
+  title: string;
+}
+
 // MAT-11 지원하기. 같은 역할 임시 저장이 있으면 그 지원서를 고침
 export interface ApplicationRequest {
   postRoleId: number;

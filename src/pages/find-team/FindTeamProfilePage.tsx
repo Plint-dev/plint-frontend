@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import ChoiceChips from '@/components/recruit/ChoiceChips';
 import FormCard, { FIELD_LABEL_CLASS } from '@/components/recruit/FormCard';
@@ -10,15 +10,25 @@ import Input from '@/components/ui/Input';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { matchingApi } from '@/features/matching/api';
-import { useProfile, useSaveProfile } from '@/features/matching/hooks';
+import {
+  useApplicantProfileActions,
+  useApplicantProfiles,
+  useProfile,
+  useSaveProfile,
+} from '@/features/matching/hooks';
 import { getErrorMessage } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
 import { JOB_LABEL } from '@/types/code';
 
-import type { Profile, WorkType } from '@/features/matching/types';
+import type {
+  ApplicantProfile,
+  Profile,
+  WorkType,
+} from '@/features/matching/types';
 import type { Job } from '@/types/code';
 
 const PROFILE_PATH = '/find-team/profile';
+const TITLE_LIMIT = 50;
 
 // GitHub 연결 콜백(MAT-10)이 ?error=코드로 돌려보낼 때의 문구
 const GITHUB_ERROR_MESSAGE: Record<string, string> = {
@@ -38,55 +48,107 @@ const toggle = <T,>(list: T[], value: T) =>
     ? list.filter((item) => item !== value)
     : [...list, value];
 
+// 어떤 프로필을 고치는지. 주소 ?new=1 · ?id=N 으로 마이페이지 지원용 프로필(MAT-22 · 23)
+// 주소에 아무것도 없으면 기본 프로필(MAT-07 · 08)
+type ProfileTarget =
+  | { kind: 'default' }
+  | { kind: 'create' }
+  | { kind: 'edit'; applicant: ApplicantProfile };
+
+interface ProfileFormProps {
+  profile: Profile;
+  target: ProfileTarget;
+}
+
 // 18a 팀 찾기 · 내 프로필 (지원서에 그대로 붙음, MAT-07 · 08)
-const ProfileForm = ({ profile }: { profile: Profile }) => {
+// 20a 마이페이지의 지원용 프로필 추가 · 수정도 같은 칸을 씀 (MAT-22 · 23)
+const ProfileForm = ({ profile, target }: ProfileFormProps) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { showToast } = useToast();
   const showApiError = useApiErrorToast();
   const saveProfile = useSaveProfile();
-  const [jobs, setJobs] = useState<Job[]>(profile.roles);
-  const [skills, setSkills] = useState(profile.skills);
+  const { create, update } = useApplicantProfileActions();
+  const isApplicant = target.kind !== 'default';
+  // 새 프로필은 빈 칸에서 시작 (GitHub을 연결했으면 서버가 연결한 계정 주소로 채움)
+  const initial =
+    target.kind === 'edit'
+      ? target.applicant
+      : target.kind === 'create'
+        ? {
+            roles: [],
+            skills: [],
+            availableHours: null,
+            workType: null,
+            portfolioUrl: null,
+            githubUrl: profile.githubConnected ? profile.githubUrl : null,
+          }
+        : profile;
+  const [title, setTitle] = useState(
+    target.kind === 'edit' ? target.applicant.title : '',
+  );
+  const [jobs, setJobs] = useState<Job[]>(initial.roles);
+  const [skills, setSkills] = useState(initial.skills);
   const [availability, setAvailability] = useState(
-    profile.availableHours ?? '',
+    initial.availableHours ?? '',
   );
   const [workType, setWorkType] = useState<WorkType | undefined>(
-    profile.workType ?? undefined,
+    initial.workType ?? undefined,
   );
-  const [portfolio, setPortfolio] = useState(profile.portfolioUrl ?? '');
-  const [github, setGithub] = useState(profile.githubUrl ?? '');
+  const [portfolio, setPortfolio] = useState(initial.portfolioUrl ?? '');
+  const [github, setGithub] = useState(initial.githubUrl ?? '');
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string>();
+  const isSaving =
+    saveProfile.isPending || create.isPending || update.isPending;
 
   const handleSave = () => {
-    if (saveProfile.isPending) return;
+    if (isSaving) return;
+    if (isApplicant && !title.trim()) {
+      setError('프로필 이름을 적어 주세요.');
+      return;
+    }
     if (jobs.length === 0) {
       setError('역할을 1개 이상 골라 주세요.');
       return;
     }
-    saveProfile.mutate(
-      {
-        roles: jobs,
-        skills,
-        availableHours: availability.trim() || undefined,
-        workType,
-        portfolioUrl: toUrl(portfolio),
-        githubUrl: toUrl(github),
+    const body = {
+      roles: jobs,
+      skills,
+      availableHours: availability.trim() || undefined,
+      workType,
+      portfolioUrl: toUrl(portfolio),
+      githubUrl: toUrl(github),
+    };
+    const options = {
+      onSuccess: () => {
+        showToast({ message: '프로필을 저장했어요' });
+        navigate(isApplicant ? '/mypage' : '/find-team');
       },
-      {
-        onSuccess: () => {
-          showToast({ message: '프로필을 저장했어요' });
-          navigate('/find-team');
+      onError: showApiError,
+    };
+    if (target.kind === 'default') {
+      saveProfile.mutate(body, options);
+    } else if (target.kind === 'create') {
+      create.mutate({ ...body, title: title.trim() }, options);
+    } else {
+      update.mutate(
+        {
+          profileId: target.applicant.profileId,
+          body: { ...body, title: title.trim() },
         },
-        onError: showApiError,
-      },
-    );
+        options,
+      );
+    }
   };
 
-  // MAT-09. 받은 GitHub 주소로 이동하고, 연결 뒤 이 화면으로 돌아옴
+  // MAT-09. 받은 GitHub 주소로 이동하고, 연결 뒤 이 화면(고치던 프로필 그대로)으로 돌아옴
   const handleConnectGithub = async () => {
     setIsConnecting(true);
     try {
-      const { authorizeUrl } = await matchingApi.authorizeGithub(PROFILE_PATH);
+      const { authorizeUrl } = await matchingApi.authorizeGithub(
+        `${PROFILE_PATH}${location.search}`,
+      );
       window.location.assign(authorizeUrl);
     } catch (connectError) {
       setIsConnecting(false);
@@ -97,10 +159,27 @@ const ProfileForm = ({ profile }: { profile: Profile }) => {
   return (
     <div className="mx-auto flex w-[580px] max-w-full flex-col gap-5">
       <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-        내 프로필
+        {target.kind === 'create'
+          ? '새 지원용 프로필'
+          : target.kind === 'edit'
+            ? '지원용 프로필 수정'
+            : '내 프로필'}
       </h1>
 
       <FormCard title="기본 정보">
+        {isApplicant && (
+          <Input
+            variant="dialog"
+            label="프로필 이름"
+            placeholder="예: 백엔드용"
+            value={title}
+            maxLength={TITLE_LIMIT}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              setError(undefined);
+            }}
+          />
+        )}
         <div className="grid grid-cols-2 gap-2.5">
           <Input variant="dialog" label="이름" value={profile.name} readOnly />
           <Input
@@ -226,21 +305,26 @@ const ProfileForm = ({ profile }: { profile: Profile }) => {
       <Button
         size="lg"
         className="self-start"
-        isLoading={saveProfile.isPending}
+        isLoading={isSaving}
         onClick={handleSave}
       >
-        저장하고 공고 보기
+        {isApplicant ? '저장' : '저장하고 공고 보기'}
       </Button>
     </div>
   );
 };
 
 const FindTeamProfilePage = () => {
+  const navigate = useNavigate();
   const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const profileQuery = useProfile();
   const githubResult = searchParams.get('github');
   const githubError = searchParams.get('error');
+  const isCreate = searchParams.get('new') === '1';
+  const editId = Number(searchParams.get('id')) || null;
+  const isApplicant = isCreate || editId !== null;
+  const applicantsQuery = useApplicantProfiles();
 
   // GitHub 연결에서 돌아오면 결과를 알리고 주소의 결과 값을 지움
   useEffect(() => {
@@ -255,23 +339,66 @@ const FindTeamProfilePage = () => {
           'GitHub 연결에 실패했어요. 다시 시도해 주세요.',
       });
     }
-    setSearchParams({}, { replace: true });
+    // 고치던 프로필(?new · ?id)은 남기고 결과 값만 지움
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('github');
+        next.delete('error');
+        return next;
+      },
+      { replace: true },
+    );
   }, [githubResult, githubError, showToast, setSearchParams]);
 
-  if (profileQuery.error) {
+  const error = profileQuery.error ?? (isApplicant && applicantsQuery.error);
+  if (error) {
     return (
       <div className="flex flex-col items-center gap-3 py-20 text-center">
-        <p className="text-sm text-fg-sub">
-          {getErrorMessage(profileQuery.error)}
-        </p>
-        <Button variant="outline" onClick={() => void profileQuery.refetch()}>
+        <p className="text-sm text-fg-sub">{getErrorMessage(error)}</p>
+        <Button
+          variant="outline"
+          onClick={() => {
+            void profileQuery.refetch();
+            if (isApplicant) void applicantsQuery.refetch();
+          }}
+        >
           다시 시도
         </Button>
       </div>
     );
   }
   if (!profileQuery.data) return null;
-  return <ProfileForm profile={profileQuery.data} />;
+  if (editId === null) {
+    return (
+      <ProfileForm
+        profile={profileQuery.data}
+        target={{ kind: isCreate ? 'create' : 'default' }}
+      />
+    );
+  }
+  if (!applicantsQuery.data) return null;
+  const applicant = applicantsQuery.data.find(
+    (item) => item.profileId === editId,
+  );
+  if (!applicant) {
+    return (
+      <div className="flex flex-col items-center gap-3 py-20 text-center">
+        <p className="text-sm text-fg-sub">지원용 프로필을 찾을 수 없어요.</p>
+        <Button variant="outline" onClick={() => navigate('/mypage')}>
+          마이페이지로
+        </Button>
+      </div>
+    );
+  }
+  // 다른 프로필로 옮기면 칸을 새로 채우도록 key를 줌
+  return (
+    <ProfileForm
+      key={applicant.profileId}
+      profile={profileQuery.data}
+      target={{ kind: 'edit', applicant }}
+    />
+  );
 };
 
 export default FindTeamProfilePage;

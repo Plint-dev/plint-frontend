@@ -8,6 +8,7 @@ import {
 import { matchingApi } from '@/features/matching/api';
 
 import type {
+  ApplicantProfileRequest,
   ApplicantStage,
   ApplicationRequest,
   InterviewSlotRequest,
@@ -27,6 +28,7 @@ export const matchingKeys = {
   post: (postId: number) =>
     [...matchingKeys.posts(), 'detail', postId] as const,
   profile: () => [...matchingKeys.all, 'profile'] as const,
+  applicantProfiles: () => [...matchingKeys.all, 'applicantProfiles'] as const,
   myApplications: () => [...matchingKeys.all, 'myApplications'] as const,
   applicants: (postId: number) =>
     [...matchingKeys.all, 'applicants', postId] as const,
@@ -177,11 +179,58 @@ export const useSaveProfile = () => {
     mutationFn: (body: ProfileRequest) => matchingApi.saveProfile(body),
     onSuccess: async () => {
       void queryClient.invalidateQueries({ queryKey: matchingKeys.posts() });
+      // 기본 지원용 프로필을 바꾸는 것이라 마이페이지 목록도 다시 받음
+      void queryClient.invalidateQueries({
+        queryKey: matchingKeys.applicantProfiles(),
+      });
       await queryClient.invalidateQueries({
         queryKey: matchingKeys.profile(),
       });
     },
   });
+};
+
+// MAT-21
+export const useApplicantProfiles = () =>
+  useQuery({
+    queryKey: matchingKeys.applicantProfiles(),
+    queryFn: matchingApi.getApplicantProfiles,
+  });
+
+// MAT-22 ~ 25. 기본 프로필이 바뀌면 MAT-07 프로필 · 공고 맞는 정도도 달라져 함께 다시 받음
+export const useApplicantProfileActions = () => {
+  const queryClient = useQueryClient();
+  const refresh = async () => {
+    void queryClient.invalidateQueries({ queryKey: matchingKeys.posts() });
+    void queryClient.invalidateQueries({ queryKey: matchingKeys.profile() });
+    await queryClient.invalidateQueries({
+      queryKey: matchingKeys.applicantProfiles(),
+    });
+  };
+  const create = useMutation({
+    mutationFn: (body: ApplicantProfileRequest) =>
+      matchingApi.createApplicantProfile(body),
+    onSuccess: refresh,
+  });
+  const update = useMutation({
+    mutationFn: ({
+      profileId,
+      body,
+    }: {
+      profileId: number;
+      body: ApplicantProfileRequest;
+    }) => matchingApi.updateApplicantProfile(profileId, body),
+    onSuccess: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: matchingApi.deleteApplicantProfile,
+    onSuccess: refresh,
+  });
+  const makeDefault = useMutation({
+    mutationFn: matchingApi.makeDefaultApplicantProfile,
+    onSuccess: refresh,
+  });
+  return { create, update, remove, makeDefault };
 };
 
 // MAT-03. 조건 · 페이지를 바꾸는 동안 이전 목록을 보여 줌
