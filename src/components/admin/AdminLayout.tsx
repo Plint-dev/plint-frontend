@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 
 import AdminSidebar from '@/components/admin/AdminSidebar';
-import { useMe } from '@/features/auth/hooks';
+import { useLogout, useMe } from '@/features/auth/hooks';
 
 // 상단 바 위치 표시: 운영 콘솔 / 공지사항 (/ 공지 올리기 · 공지 수정)
 const getCrumbs = (pathname: string) => {
@@ -19,11 +19,17 @@ const getCrumbs = (pathname: string) => {
 const AdminLayout = () => {
   const { pathname } = useLocation();
   const { data: me } = useMe();
+  const logout = useLogout();
   const crumbs = getCrumbs(pathname);
 
   return (
     <div className="flex min-h-screen">
-      <AdminSidebar name={me?.name ?? ''} email={me?.email ?? ''} />
+      <AdminSidebar
+        name={me?.name ?? ''}
+        email={me?.email ?? ''}
+        isLoggingOut={logout.isPending}
+        onLogout={() => logout.mutate()}
+      />
       <div className="flex min-w-0 flex-1 flex-col bg-surface">
         <nav
           aria-label="현재 위치"

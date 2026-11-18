@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router';
 
+import OperatorGate from '@/app/OperatorGate';
 import RequireMember from '@/app/RequireMember';
 import RequireMenu from '@/app/RequireMenu';
 import RequireOperator from '@/app/RequireOperator';
@@ -51,180 +52,189 @@ import { MENU } from '@/types/code';
 
 // 화면 번호는 Figma '와이어프레임_세부 화면' 기준
 const router = createBrowserRouter([
-  // 01 로그인 · 가입 · 초대
-  { path: '/login', element: <LoginPage /> },
-  { path: '/signup', element: <SignupPage /> },
-  { path: '/signup/verify', element: <EmailVerifyPage /> },
-  { path: '/invite/:inviteCode', element: <InviteAcceptPage /> },
-  // 공개 피드백 폼 (로그인 없이, 서버가 만든 링크 /f/{slug})
-  { path: '/f/:slug', element: <PublicFeedbackFormPage /> },
-  { path: '/invite-waiting', element: <InviteWaitingPage /> },
-  { path: '/auth/callback', element: <AuthCallbackPage /> },
-
-  // 16 가입 후 선택
-  { path: '/onboarding', element: <OnboardingPage /> },
-
-  // 로그인 후 화면: 사이드바 + 상단 바. 승인된 팀이 있어야 들어옴
-  // 메뉴 화면은 내 메뉴(GET /me)에 있어야 들어옴
+  // 운영자 계정은 운영 콘솔 밖 화면에 오면 공지 목록으로
   {
-    element: <RequireMember />,
+    element: <OperatorGate />,
     children: [
+      // 01 로그인 · 가입 · 초대
+      { path: '/login', element: <LoginPage /> },
+      { path: '/signup', element: <SignupPage /> },
+      { path: '/signup/verify', element: <EmailVerifyPage /> },
+      { path: '/invite/:inviteCode', element: <InviteAcceptPage /> },
+      // 공개 피드백 폼 (로그인 없이, 서버가 만든 링크 /f/{slug})
+      { path: '/f/:slug', element: <PublicFeedbackFormPage /> },
+      { path: '/invite-waiting', element: <InviteWaitingPage /> },
+      { path: '/auth/callback', element: <AuthCallbackPage /> },
+
+      // 16 가입 후 선택
+      { path: '/onboarding', element: <OnboardingPage /> },
+
+      // 로그인 후 화면: 사이드바 + 상단 바. 승인된 팀이 있어야 들어옴
+      // 메뉴 화면은 내 메뉴(GET /me)에 있어야 들어옴
       {
-        element: <PageLayout />,
+        element: <RequireMember />,
         children: [
-          // 02 홈 (홈 메뉴가 없는 직무는 볼 수 있는 첫 메뉴로) · 19 합류 첫 화면
           {
-            element: <RequireMenu menu={MENU.HOME} />,
-            children: [{ path: '/', element: <HomePage /> }],
-          },
-          { path: '/welcome', element: <WelcomePage /> },
-          // 20 마이페이지 (메뉴 권한과 상관없이 모두)
-          { path: '/mypage', element: <MyPage /> },
-
-          // 03 ~ 07 기획서
-          {
-            element: <RequireMenu menu={MENU.DOCUMENT} />,
+            element: <PageLayout />,
             children: [
-              { path: '/documents/review', element: <DocumentReviewPage /> },
-              // 버전 비교는 기획만 (사이드바와 같은 기준)
+              // 02 홈 (홈 메뉴가 없는 직무는 볼 수 있는 첫 메뉴로) · 19 합류 첫 화면
               {
-                element: <RequireMenu allow={isPlanner} />,
+                element: <RequireMenu menu={MENU.HOME} />,
+                children: [{ path: '/', element: <HomePage /> }],
+              },
+              { path: '/welcome', element: <WelcomePage /> },
+              // 20 마이페이지 (메뉴 권한과 상관없이 모두)
+              { path: '/mypage', element: <MyPage /> },
+
+              // 03 ~ 07 기획서
+              {
+                element: <RequireMenu menu={MENU.DOCUMENT} />,
                 children: [
                   {
-                    path: '/documents/compare',
-                    element: <DocumentComparePage />,
+                    path: '/documents/review',
+                    element: <DocumentReviewPage />,
+                  },
+                  // 버전 비교는 기획만 (사이드바와 같은 기준)
+                  {
+                    element: <RequireMenu allow={isPlanner} />,
+                    children: [
+                      {
+                        path: '/documents/compare',
+                        element: <DocumentComparePage />,
+                      },
+                    ],
+                  },
+                  // 기획서 올리기 · 새 버전 올리기는 관리자 + 기획
+                  {
+                    element: <RequireMenu allow={canUploadDocument} />,
+                    children: [
+                      {
+                        path: '/documents/upload',
+                        element: <DocumentUploadPage />,
+                      },
+                      {
+                        path: '/documents/new-version',
+                        element: <DocumentNewVersionPage />,
+                      },
+                    ],
                   },
                 ],
               },
-              // 기획서 올리기 · 새 버전 올리기는 관리자 + 기획
+
+              // 08 요구사항
               {
-                element: <RequireMenu allow={canUploadDocument} />,
+                element: <RequireMenu menu={MENU.REQUIREMENT} />,
                 children: [
-                  {
-                    path: '/documents/upload',
-                    element: <DocumentUploadPage />,
-                  },
-                  {
-                    path: '/documents/new-version',
-                    element: <DocumentNewVersionPage />,
-                  },
+                  { path: '/requirements', element: <RequirementListPage /> },
                 ],
               },
-            ],
-          },
 
-          // 08 요구사항
-          {
-            element: <RequireMenu menu={MENU.REQUIREMENT} />,
-            children: [
-              { path: '/requirements', element: <RequirementListPage /> },
-            ],
-          },
-
-          // 09 이슈 · 결정
-          {
-            element: <RequireMenu menu={MENU.ISSUE} />,
-            children: [
-              { path: '/issues', element: <IssueListPage /> },
-              { path: '/issues/:issueId', element: <IssueDetailPage /> },
-            ],
-          },
-
-          // 10 · 11 태스크 (10j ~ 10l 갱신안)
-          {
-            element: <RequireMenu menu={MENU.TASK} />,
-            children: [
-              { path: '/tasks', element: <TaskListPage /> },
-              { path: '/tasks/updates', element: <TaskUpdatePage /> },
-              { path: '/tasks/:taskId', element: <TaskDetailPage /> },
-            ],
-          },
-
-          // 12 일정 · 13 사용자 피드백 · 14 팀 규칙
-          {
-            element: <RequireMenu menu={MENU.SCHEDULE} />,
-            children: [{ path: '/schedule', element: <SchedulePage /> }],
-          },
-          {
-            element: <RequireMenu menu={MENU.FEEDBACK} />,
-            children: [
-              { path: '/feedback', element: <FeedbackPage /> },
-              { path: '/feedback/upload', element: <FeedbackUploadPage /> },
-            ],
-          },
-          {
-            element: <RequireMenu menu={MENU.TEAM_RULE} />,
-            children: [{ path: '/team-rules', element: <TeamRulePage /> }],
-          },
-
-          // 15 멤버 · 역할 · 팀 설정
-          {
-            element: <RequireMenu menu={MENU.MEMBER} />,
-            children: [{ path: '/members', element: <MemberPage /> }],
-          },
-
-          // 15 팀 설정 (관리자. 팀 정보 탭은 화면 안에서 대표 관리자만)
-          {
-            element: <RequireMenu isAdminOnly />,
-            children: [{ path: '/settings', element: <TeamSettingPage /> }],
-          },
-
-          // 17 팀원 모집 (대표 관리자만)
-          {
-            element: <RequireMenu isOwnerOnly />,
-            children: [
-              { path: '/recruit', element: <RecruitPage /> },
-              { path: '/recruit/new', element: <RecruitPostPage /> },
+              // 09 이슈 · 결정
               {
-                path: '/recruit/interview/:applicantId',
-                element: <InterviewSlotPage />,
+                element: <RequireMenu menu={MENU.ISSUE} />,
+                children: [
+                  { path: '/issues', element: <IssueListPage /> },
+                  { path: '/issues/:issueId', element: <IssueDetailPage /> },
+                ],
+              },
+
+              // 10 · 11 태스크 (10j ~ 10l 갱신안)
+              {
+                element: <RequireMenu menu={MENU.TASK} />,
+                children: [
+                  { path: '/tasks', element: <TaskListPage /> },
+                  { path: '/tasks/updates', element: <TaskUpdatePage /> },
+                  { path: '/tasks/:taskId', element: <TaskDetailPage /> },
+                ],
+              },
+
+              // 12 일정 · 13 사용자 피드백 · 14 팀 규칙
+              {
+                element: <RequireMenu menu={MENU.SCHEDULE} />,
+                children: [{ path: '/schedule', element: <SchedulePage /> }],
+              },
+              {
+                element: <RequireMenu menu={MENU.FEEDBACK} />,
+                children: [
+                  { path: '/feedback', element: <FeedbackPage /> },
+                  { path: '/feedback/upload', element: <FeedbackUploadPage /> },
+                ],
+              },
+              {
+                element: <RequireMenu menu={MENU.TEAM_RULE} />,
+                children: [{ path: '/team-rules', element: <TeamRulePage /> }],
+              },
+
+              // 15 멤버 · 역할 · 팀 설정
+              {
+                element: <RequireMenu menu={MENU.MEMBER} />,
+                children: [{ path: '/members', element: <MemberPage /> }],
+              },
+
+              // 15 팀 설정 (관리자. 팀 정보 탭은 화면 안에서 대표 관리자만)
+              {
+                element: <RequireMenu isAdminOnly />,
+                children: [{ path: '/settings', element: <TeamSettingPage /> }],
+              },
+
+              // 17 팀원 모집 (대표 관리자만)
+              {
+                element: <RequireMenu isOwnerOnly />,
+                children: [
+                  { path: '/recruit', element: <RecruitPage /> },
+                  { path: '/recruit/new', element: <RecruitPostPage /> },
+                  {
+                    path: '/recruit/interview/:applicantId',
+                    element: <InterviewSlotPage />,
+                  },
+                ],
               },
             ],
           },
         ],
       },
-    ],
-  },
 
-  // 18 팀 찾기 (팀 없이 들어오는 화면)
-  {
-    element: <FindTeamLayout />,
-    children: [
-      { path: '/find-team', element: <FindTeamPage /> },
-      { path: '/find-team/profile', element: <FindTeamProfilePage /> },
-      { path: '/find-team/posts/:postId', element: <TeamPostPage /> },
-      { path: '/find-team/posts/:postId/apply', element: <ApplyPage /> },
-      { path: '/find-team/applications', element: <MyApplicationsPage /> },
+      // 18 팀 찾기 (팀 없이 들어오는 화면)
       {
-        path: '/find-team/applications/:applicationId/interview',
-        element: <InterviewPickPage />,
-      },
-    ],
-  },
-
-  // A 운영 콘솔 (Plint 운영자만, 팀과 상관없음). 운영자가 아니면 없는 화면처럼
-  {
-    element: <RequireOperator />,
-    children: [
-      {
-        element: <AdminLayout />,
+        element: <FindTeamLayout />,
         children: [
+          { path: '/find-team', element: <FindTeamPage /> },
+          { path: '/find-team/profile', element: <FindTeamProfilePage /> },
+          { path: '/find-team/posts/:postId', element: <TeamPostPage /> },
+          { path: '/find-team/posts/:postId/apply', element: <ApplyPage /> },
+          { path: '/find-team/applications', element: <MyApplicationsPage /> },
           {
-            path: '/admin',
-            element: <Navigate to="/admin/notices" replace />,
-          },
-          { path: '/admin/notices', element: <AdminNoticeListPage /> },
-          { path: '/admin/notices/new', element: <AdminNoticeNewPage /> },
-          {
-            path: '/admin/notices/:noticeId/edit',
-            element: <AdminNoticeEditPage />,
+            path: '/find-team/applications/:applicationId/interview',
+            element: <InterviewPickPage />,
           },
         ],
       },
+
+      // A 운영 콘솔 (Plint 운영자만, 팀과 상관없음). 운영자가 아니면 없는 화면처럼
+      {
+        element: <RequireOperator />,
+        children: [
+          {
+            element: <AdminLayout />,
+            children: [
+              {
+                path: '/admin',
+                element: <Navigate to="/admin/notices" replace />,
+              },
+              { path: '/admin/notices', element: <AdminNoticeListPage /> },
+              { path: '/admin/notices/new', element: <AdminNoticeNewPage /> },
+              {
+                path: '/admin/notices/:noticeId/edit',
+                element: <AdminNoticeEditPage />,
+              },
+            ],
+          },
+        ],
+      },
+
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
-
-  { path: '*', element: <NotFoundPage /> },
 ]);
 
 export default router;
