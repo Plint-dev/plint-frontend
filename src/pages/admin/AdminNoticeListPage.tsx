@@ -8,50 +8,93 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Pagination from '@/components/ui/Pagination';
 import useToast from '@/components/ui/useToast';
 import {
-  ADMIN_NOTICE_PAGE_SIZE,
-  getMockAdminNoticePage,
-  MOCK_ADMIN_NOTICES,
-} from '@/mocks/admin';
+  ADMIN_NOTICE_ERRORS,
+  useAdminNotices,
+  useDeleteNotice,
+  useUpdateNoticeHidden,
+} from '@/features/admin/hooks';
+import { getErrorMessage } from '@/lib/apiError';
 
 import type { AdminNoticeItem } from '@/features/admin/types';
 
 // A1 운영 콘솔 · 공지 목록 (10개씩)
-// TODO: 운영자 공지 API 연결 후 목 데이터 대신 조회 · 숨기기 · 삭제 요청으로
 const AdminNoticeListPage = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const [notices, setNotices] = useState(MOCK_ADMIN_NOTICES);
   const [page, setPage] = useState(1);
   const [deleting, setDeleting] = useState<AdminNoticeItem | null>(null);
+  const noticesQuery = useAdminNotices(page);
+  const updateHidden = useUpdateNoticeHidden();
+  const deleteNotice = useDeleteNotice();
+
+  const showError = (error: unknown) =>
+    showToast({
+      type: 'error',
+      message: getErrorMessage(error, ADMIN_NOTICE_ERRORS),
+    });
 
   // 지워서 마지막 쪽이 비면 앞 쪽으로
-  const lastPage = Math.max(
-    1,
-    Math.ceil(notices.length / ADMIN_NOTICE_PAGE_SIZE),
-  );
-  const currentPage = Math.min(page, lastPage);
-  const current = getMockAdminNoticePage(notices, currentPage);
+  const totalPages = noticesQuery.data?.totalPages ?? 1;
+  if (noticesQuery.data && page > totalPages) setPage(totalPages);
 
   const toggleHidden = (target: AdminNoticeItem) => {
-    setNotices((prev) =>
-      prev.map((notice) =>
-        notice.noticeId === target.noticeId
-          ? { ...notice, hidden: !notice.hidden }
-          : notice,
-      ),
+    updateHidden.mutate(
+      { noticeId: target.noticeId, hidden: !target.hidden },
+      {
+        onSuccess: ({ hidden }) =>
+          showToast({
+            message: hidden ? '공지를 숨겼어요' : '공지 숨김을 해제했어요',
+          }),
+        onError: showError,
+      },
     );
-    showToast({
-      message: target.hidden ? '공지 숨김을 해제했어요' : '공지를 숨겼어요',
-    });
   };
 
   const confirmDelete = () => {
     if (!deleting) return;
-    setNotices((prev) =>
-      prev.filter((notice) => notice.noticeId !== deleting.noticeId),
+    deleteNotice.mutate(deleting.noticeId, {
+      onSuccess: () => {
+        setDeleting(null);
+        showToast({ message: '공지를 삭제했어요' });
+      },
+      onError: (error) => {
+        setDeleting(null);
+        showError(error);
+      },
+    });
+  };
+
+  const renderBody = () => {
+    if (noticesQuery.isPending) return null;
+    if (noticesQuery.isError) {
+      return (
+        <div className="flex flex-col items-center gap-3 rounded-lg bg-subtle px-5 py-10 text-sm leading-normal text-fg-sub">
+          <p>{getErrorMessage(noticesQuery.error, ADMIN_NOTICE_ERRORS)}</p>
+          <Button
+            variant="outline"
+            isLoading={noticesQuery.isRefetching}
+            onClick={() => void noticesQuery.refetch()}
+          >
+            다시 시도
+          </Button>
+        </div>
+      );
+    }
+    if (noticesQuery.data.items.length === 0) {
+      return (
+        <p className="rounded-lg bg-subtle px-5 py-10 text-center text-sm leading-normal text-fg-sub">
+          올린 공지가 없어요
+        </p>
+      );
+    }
+    return (
+      <AdminNoticeTable
+        notices={noticesQuery.data.items}
+        onEdit={(notice) => navigate(`/admin/notices/${notice.noticeId}/edit`)}
+        onToggleHidden={toggleHidden}
+        onDelete={setDeleting}
+      />
     );
-    setDeleting(null);
-    showToast({ message: '공지를 삭제했어요' });
   };
 
   return (
@@ -65,26 +108,11 @@ const AdminNoticeListPage = () => {
         </Button>
       </div>
 
-      {current.items.length === 0 ? (
-        <p className="rounded-lg bg-subtle px-5 py-10 text-center text-sm leading-normal text-fg-sub">
-          올린 공지가 없어요
-        </p>
-      ) : (
-        <AdminNoticeTable
-          notices={current.items}
-          onEdit={(notice) =>
-            navigate(`/admin/notices/${notice.noticeId}/edit`)
-          }
-          onToggleHidden={toggleHidden}
-          onDelete={setDeleting}
-        />
-      )}
+      {renderBody()}
 
-      <Pagination
-        page={currentPage}
-        totalPages={current.totalPages}
-        onChange={setPage}
-      />
+      {noticesQuery.data && (
+        <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+      )}
 
       {/* A5 삭제 확인 */}
       <ConfirmDialog
@@ -103,6 +131,7 @@ const AdminNoticeListPage = () => {
           )
         }
         confirmLabel="삭제"
+        isConfirmDisabled={deleteNotice.isPending}
         onConfirm={confirmDelete}
         onCancel={() => setDeleting(null)}
       />

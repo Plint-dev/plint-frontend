@@ -29,6 +29,8 @@ interface NoticeEditorProps {
   // 이 공지가 홈에 보일 날짜와 N 표시. 새 공지는 지금 · N
   createdAt: string;
   isNew: boolean;
+  // 보내는 중 (올리기 · 수정하기 버튼 로딩)
+  isSubmitting?: boolean;
   onSubmit: (value: AdminNoticeForm) => void;
 }
 
@@ -51,6 +53,7 @@ const NoticeEditor = ({
   otherNotices,
   createdAt,
   isNew,
+  isSubmitting = false,
   onSubmit,
 }: NoticeEditorProps) => {
   const navigate = useNavigate();
@@ -82,7 +85,7 @@ const NoticeEditor = ({
     .slice(0, PREVIEW_SIZE);
 
   const submit = () => {
-    if (!canSubmit) return;
+    if (!canSubmit || isSubmitting) return;
     setIsPreviewOpen(false);
     onSubmit(trimmed);
   };
@@ -214,7 +217,11 @@ const NoticeEditor = ({
             >
               취소
             </Button>
-            <Button type="submit" disabled={!canSubmit}>
+            <Button
+              type="submit"
+              disabled={!canSubmit}
+              isLoading={isSubmitting}
+            >
               {submitLabel}
             </Button>
           </div>

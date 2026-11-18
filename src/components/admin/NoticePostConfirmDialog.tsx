@@ -10,6 +10,7 @@ interface NoticePostConfirmDialogProps {
   isOpen: boolean;
   notice: AdminNoticeForm;
   createdAt: string;
+  isSubmitting?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -19,6 +20,7 @@ const NoticePostConfirmDialog = ({
   isOpen,
   notice,
   createdAt,
+  isSubmitting = false,
   onCancel,
   onConfirm,
 }: NoticePostConfirmDialogProps) => {
@@ -44,7 +46,9 @@ const NoticePostConfirmDialog = ({
         <Button variant="outline" onClick={onCancel}>
           취소
         </Button>
-        <Button onClick={onConfirm}>올리기</Button>
+        <Button isLoading={isSubmitting} onClick={onConfirm}>
+          올리기
+        </Button>
       </div>
     </Modal>
   );

@@ -3,7 +3,6 @@ import { Navigate, Outlet } from 'react-router';
 import AuthCard from '@/components/auth/AuthCard';
 import Button from '@/components/ui/Button';
 import { useMe } from '@/features/auth/hooks';
-import { MOCK_IS_OPERATOR } from '@/mocks/admin';
 import NotFoundPage from '@/pages/NotFoundPage';
 import { useAuthStore } from '@/store/authStore';
 
@@ -34,9 +33,7 @@ const RequireOperator = () => {
     );
   }
 
-  // TODO: 운영자 API 연결 후 목 값(MOCK_IS_OPERATOR) 없이 me.operator만
-  const isOperator = me.operator ?? MOCK_IS_OPERATOR;
-  if (!isOperator) return <NotFoundPage />;
+  if (!me.operator) return <NotFoundPage />;
 
   return <Outlet />;
 };

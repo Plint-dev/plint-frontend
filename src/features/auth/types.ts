@@ -112,7 +112,7 @@ export interface Me {
   teams: MeTeam[];
   unreadNotifications: number;
   // Plint 운영자 (서버 설정 PLINT_OPERATOR_EMAILS). true면 운영 콘솔(/admin)을 볼 수 있음
-  operator?: boolean;
+  operator: boolean;
 }
 
 export interface InviteAcceptResponse {

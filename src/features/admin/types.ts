@@ -1,15 +1,16 @@
 import type { NoticeKind } from '@/features/home/types';
 
-// 백엔드 admin notice DTO와 같은 필드 이름 (PR #161). 시각은 오프셋 포함
+// 백엔드 notice DTO와 같은 필드 이름. 시각은 오프셋 포함
 
-// 운영자 공지 목록 GET /admin/notices (최신순, 숨긴 공지 포함)
+// NOTICE-07 운영자 공지 목록 (최신순, 숨긴 공지 포함)
 export interface AdminNoticeItem {
   noticeId: number;
   kind: NoticeKind;
   title: string;
   hidden: boolean;
   createdAt: string;
-  updatedAt: string;
+  // 고친 적 없으면 null
+  updatedAt: string | null;
 }
 
 export interface AdminNoticeListResponse {
@@ -21,14 +22,25 @@ export interface AdminNoticeListResponse {
   hasNext: boolean;
 }
 
-// 운영자 공지 상세 GET /admin/notices/{id}
+// NOTICE-08 운영자 공지 상세 · NOTICE-04 수정 결과
 export interface AdminNoticeDetail extends AdminNoticeItem {
   content: string;
 }
 
-// 공지 올리기 · 수정 입력
+// NOTICE-01 올리기 · NOTICE-04 수정 본문
 export interface AdminNoticeForm {
   kind: NoticeKind;
   title: string;
   content: string;
+}
+
+// NOTICE-01
+export interface AdminNoticeCreateResponse {
+  noticeId: number;
+}
+
+// NOTICE-06
+export interface AdminNoticeHiddenResponse {
+  noticeId: number;
+  hidden: boolean;
 }
