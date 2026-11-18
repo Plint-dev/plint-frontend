@@ -74,6 +74,9 @@ export interface VersionDetail {
   content: EditorDoc;
   // 원본 PDF 10분 임시 링크 (붙여넣은 글이면 null)
   originalFileUrl: string | null;
+  // 원문을 고칠 때마다 1씩 늘어남 (처음 0). 요구사항 추가 때 그대로 보내 위치 밀림을 막음
+  // 옛 서버는 안 줌 → 없으면 보내지 않음
+  contentRevision?: number;
 }
 
 // DOC-05 추출 확인 · 원문 수정. content와 checks 중 하나 이상
