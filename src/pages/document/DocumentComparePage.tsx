@@ -114,18 +114,34 @@ const DocumentComparePage = () => {
     versions.find((version) => version.id === key || version.label === key)
       ?.id ?? null;
 
-  const [pickedFromId, setFromId] = useState<string | null>(null);
+  // 항상 이웃한 두 버전만 비교 → 뒤 버전만 고르고 앞 버전은 바로 앞 버전
   const [pickedToId, setToId] = useState<string | null>(null);
   const [filter, setFilter] = useState<CompareFilter>('ALL');
 
-  // 고르기 전에는 들어올 때 받은 버전, 그것도 없으면 처음 · 최신 버전
-  const fromId =
-    pickedFromId ?? idOf(locationState.fromId) ?? versions[0]?.id ?? null;
-  const toId = pickedToId ?? idOf(locationState.toId) ?? latest?.id ?? null;
-  const fromIndex = indexOf(fromId);
-  const toIndex = indexOf(toId);
+  // 고르기 전에는 들어올 때 받은 뒤 버전(없으면 받은 앞 버전의 바로 다음), 그것도 없으면 최신
+  // 받은 두 버전이 이웃이 아니면 뒤 버전 기준으로 앞 버전을 맞춤
+  const initialToIndex = () => {
+    const toIndexFromState = indexOf(idOf(locationState.toId));
+    if (toIndexFromState >= 0) return toIndexFromState;
+    const fromIndexFromState = indexOf(idOf(locationState.fromId));
+    if (fromIndexFromState >= 0) return fromIndexFromState + 1;
+    return versions.length - 1;
+  };
+  const toIndex = Math.max(
+    1,
+    Math.min(
+      versions.length - 1,
+      pickedToId !== null ? indexOf(pickedToId) : initialToIndex(),
+    ),
+  );
+  const fromIndex = toIndex - 1;
   const from = hasTarget ? versions[fromIndex] : null;
   const to = hasTarget ? versions[toIndex] : null;
+  const fromId = from?.id ?? null;
+  const toId = to?.id ?? null;
+  // 앞 버전 목록은 최신 빼고, 뒤 버전 목록은 처음 버전 빼고
+  const fromOptions = versions.slice(0, -1);
+  const toOptions = versions.slice(1);
 
   const compareQuery = useVersionCompare(
     project?.projectId,
@@ -308,15 +324,11 @@ const DocumentComparePage = () => {
       <div className="flex flex-wrap items-center gap-x-2 gap-y-3 text-xs leading-normal text-fg-muted">
         <VersionSelect
           label="앞 버전"
-          versions={versions}
+          versions={fromOptions}
           value={from}
           latestId={latest?.id ?? null}
-          getDisabledReason={(version) => {
-            const index = indexOf(version.id);
-            if (index === toIndex) return '뒤에서 고른 버전';
-            return index > toIndex ? '뒤 버전보다 이후' : null;
-          }}
-          onChange={setFromId}
+          // 앞 버전을 고르면 뒤 버전은 바로 다음 버전
+          onChange={(id) => setToId(versions[indexOf(id) + 1]?.id ?? null)}
         />
         {from && <span>{from.date}</span>}
         <span aria-hidden="true" className="mx-1 text-sm text-fg-sub">
@@ -324,14 +336,9 @@ const DocumentComparePage = () => {
         </span>
         <VersionSelect
           label="뒤 버전"
-          versions={versions}
+          versions={toOptions}
           value={to}
           latestId={latest?.id ?? null}
-          getDisabledReason={(version) => {
-            const index = indexOf(version.id);
-            if (index === fromIndex) return '앞에서 고른 버전';
-            return index < fromIndex ? '앞 버전보다 이전' : null;
-          }}
           onChange={setToId}
         />
         {to && <span>{to.date}</span>}
