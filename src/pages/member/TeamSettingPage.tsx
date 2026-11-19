@@ -55,12 +55,13 @@ const TeamSettingContent = ({
 
   return (
     <div className="flex flex-col gap-6">
-      <PageTop gap={6}>
+      <PageTop endsWithTabs gap={6}>
         <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
           팀 설정
         </h1>
 
         <Tabs
+          hasLine={false}
           label="팀 설정"
           items={tabs}
           value={tab}

@@ -15,9 +15,18 @@ interface TabsProps {
   // 탭 목록 이름 (화면 읽기 프로그램용)
   label?: string;
   className?: string;
+  // 아래 선. 화면 윗부분(PageTop) 맨 아래에 놓이면 그 선과 겹치지 않게 끔
+  hasLine?: boolean;
 }
 
-const Tabs = ({ items, value, onChange, label, className }: TabsProps) => {
+const Tabs = ({
+  items,
+  value,
+  onChange,
+  label,
+  className,
+  hasLine = true,
+}: TabsProps) => {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // 탭 목록은 Tab 키로 한 번만 들어가고, 안에서는 화살표 · Home · End로 이동
@@ -43,7 +52,7 @@ const Tabs = ({ items, value, onChange, label, className }: TabsProps) => {
     <div
       role="tablist"
       aria-label={label}
-      className={cn('flex gap-1 border-b border-line', className)}
+      className={cn('flex gap-1', hasLine && 'border-b border-line', className)}
     >
       {items.map((item, index) => {
         const isActive = item.value === value;

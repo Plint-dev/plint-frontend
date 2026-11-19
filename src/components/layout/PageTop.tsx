@@ -18,6 +18,8 @@ interface PageTopProps {
   gap?: keyof typeof GAP_CLASS;
   // 가운데 좁은 칸 화면(팀 찾기)에서 바탕 · 아래 선을 화면 양 끝까지 늘림. 옆에 사이드바가 없는 레이아웃에서만
   bleed?: boolean;
+  // 맨 아래가 탭 줄이면 탭 바로 아래에서 끝내고 아래 선은 이 영역 선 하나만 (탭 자체 선은 Tabs hasLine={false})
+  endsWithTabs?: boolean;
   children: ReactNode;
 }
 
@@ -26,7 +28,12 @@ interface PageTopProps {
 // 오른쪽에 옆 패널이 붙는 화면은 --page-x-end로 오른쪽만 줄임
 // z-[5]: 상단 바(z-10)보다 아래, 스크롤되는 본문보다 위. 모달 · 새 알림 배너는 맨 위 레이어라 상관없음
 // 높이는 --page-top-height로 알려 줌 → 본문 옆에 붙어 따라오는 패널이 이 영역 아래에 붙게
-const PageTop = ({ gap = 4, bleed = false, children }: PageTopProps) => {
+const PageTop = ({
+  gap = 4,
+  bleed = false,
+  endsWithTabs = false,
+  children,
+}: PageTopProps) => {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -50,7 +57,8 @@ const PageTop = ({ gap = 4, bleed = false, children }: PageTopProps) => {
     <div
       ref={ref}
       className={cn(
-        'sticky top-(--page-sticky-top) z-[5] mt-[calc(var(--page-top)*-1)] mr-[calc(var(--page-x-end,var(--page-x))*-1)] ml-[calc(var(--page-x)*-1)] flex flex-col bg-surface pt-(--page-top) pr-[var(--page-x-end,var(--page-x))] pb-4 pl-(--page-x)',
+        'sticky top-(--page-sticky-top) z-[5] mt-[calc(var(--page-top)*-1)] mr-[calc(var(--page-x-end,var(--page-x))*-1)] ml-[calc(var(--page-x)*-1)] flex flex-col bg-surface pt-(--page-top) pr-[var(--page-x-end,var(--page-x))] pl-(--page-x)',
+        endsWithTabs ? 'pb-0' : 'pb-4',
         GAP_CLASS[gap],
         // 바탕은 그림자로 양옆까지 늘리고, 아래 선은 같은 너비의 1px 막대로
         bleed
