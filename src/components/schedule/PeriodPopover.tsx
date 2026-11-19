@@ -34,14 +34,17 @@ interface PeriodPopoverProps {
 interface PeriodFormProps {
   period: SchedulePeriod | null;
   baseMonth: string;
+  // 최대 기간(일). null이면 제한 없음 (태스크 기간 필터)
+  maxDays?: number | null;
   onCancel: () => void;
   onApply: (period: SchedulePeriod) => void;
 }
 
-// 열 때마다 새로 그려서 적용하지 않은 값은 버려짐
-const PeriodForm = ({
+// 열 때마다 새로 그려서 적용하지 않은 값은 버려짐. 태스크 기간 필터(직접 지정)에서도 씀
+export const PeriodForm = ({
   period,
   baseMonth,
+  maxDays = MAX_PERIOD_DAYS,
   onCancel,
   onApply,
 }: PeriodFormProps) => {
@@ -75,7 +78,7 @@ const PeriodForm = ({
       setError('시작일은 종료일보다 이전이어야 합니다.');
       return;
     }
-    if (diffDays(start, end) > MAX_PERIOD_DAYS) {
+    if (maxDays !== null && diffDays(start, end) > maxDays) {
       setError('기간은 최대 6개월까지만 설정할 수 있습니다.');
       return;
     }
@@ -133,7 +136,7 @@ const PeriodForm = ({
           error ? 'text-danger' : 'text-fg-muted',
         )}
       >
-        {error ?? '최대 6개월까지 볼 수 있어요'}
+        {error ?? (maxDays !== null ? '최대 6개월까지 볼 수 있어요' : '')}
       </p>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" size="md" onClick={onCancel}>
