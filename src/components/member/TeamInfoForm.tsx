@@ -90,12 +90,13 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
     );
   };
 
+  // 넓은 화면은 팀 정보 | 회사 메일 도메인 나란히 (높이 같게), 좁으면 위아래
   return (
-    <div className="flex flex-col gap-6">
+    <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
       <form
         onSubmit={handleSubmit}
         aria-labelledby={titleId}
-        className="flex w-[680px] max-w-full flex-col gap-5 rounded-xl bg-subtle p-5"
+        className="flex w-full flex-col gap-5 rounded-xl bg-subtle p-5"
       >
         <h2
           id={titleId}
@@ -148,7 +149,7 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
 
         <Button
           type="submit"
-          className="self-start"
+          className="mt-auto self-start"
           disabled={!isChanged}
           isLoading={isSavingName}
         >

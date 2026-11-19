@@ -76,7 +76,7 @@ const TeamDomainForm = ({ teamId, savedDomain }: TeamDomainFormProps) => {
     <form
       onSubmit={handleSubmit}
       aria-labelledby={titleId}
-      className="flex w-[680px] max-w-full flex-col gap-5 rounded-xl bg-subtle p-5"
+      className="flex w-full flex-col gap-5 rounded-xl bg-subtle p-5"
     >
       <h2
         id={titleId}
@@ -93,7 +93,7 @@ const TeamDomainForm = ({ teamId, savedDomain }: TeamDomainFormProps) => {
         hint={
           domain && !error
             ? `@${domain} 메일로 초대를 수락한 사람은 바로 팀에 들어와요`
-            : '비워 두면 초대할 사람의 메일을 지정해야 해요. gmail.com 같은 공용 메일 도메인은 쓸 수 없어요'
+            : undefined
         }
         onChange={(event) => {
           setDraft(event.target.value);
@@ -101,7 +101,7 @@ const TeamDomainForm = ({ teamId, savedDomain }: TeamDomainFormProps) => {
         }}
       />
 
-      <div className="flex items-center gap-2">
+      <div className="mt-auto flex items-center gap-2">
         <Button
           type="submit"
           disabled={!isChanged}

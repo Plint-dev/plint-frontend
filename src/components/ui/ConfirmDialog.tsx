@@ -50,7 +50,10 @@ const ConfirmDialog = ({
         <h2 id={titleId} className="text-lg font-semibold">
           {title}
         </h2>
-        {description && <p className="text-sm text-fg-sub">{description}</p>}
+        {/* 한글이 단어 중간에서 끊기지 않게 단어 단위로 줄바꿈 */}
+        {description && (
+          <p className="text-sm break-keep text-fg-sub">{description}</p>
+        )}
       </div>
       {children}
       {target && (
