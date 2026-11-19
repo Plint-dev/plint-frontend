@@ -163,10 +163,10 @@ const OpinionRequestModal = ({
             {memberJobLabel(member)}
           </span>
           {isDisabled ? (
-            <span className="text-xs">이미 답함</span>
+            <span className="text-xs">답변 완료</span>
           ) : (
             member.alreadyRequested && (
-              <span className="text-xs text-fg-muted">요청함</span>
+              <span className="text-xs text-fg-muted">답변 기다리는 중</span>
             )
           )}
         </label>

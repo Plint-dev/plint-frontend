@@ -15,6 +15,7 @@ import {
 } from '@/components/issue/issueLabels';
 import OpinionForm from '@/components/issue/OpinionForm';
 import OpinionList from '@/components/issue/OpinionList';
+import OpinionRequestList from '@/components/issue/OpinionRequestList';
 import OpinionRequestModal from '@/components/issue/OpinionRequestModal';
 import Button from '@/components/ui/Button';
 import StatusDot from '@/components/ui/StatusDot';
@@ -105,6 +106,7 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
   const dDay = issue.deadline ? daysUntil(issue.deadline) : null;
   const opinions: IssueOpinion[] = issue.opinions.items.map((opinion) => ({
     id: opinion.opinionId,
+    requestId: opinion.opinionRequestId,
     name: opinion.name,
     jobs: opinion.jobs,
     date: formatMonthDay(opinion.answeredAt.slice(0, 10)),
@@ -297,11 +299,32 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
                 </Button>
               )}
             </div>
-            <OpinionList
-              opinions={opinions}
-              canEdit={isPending}
-              onEdit={handleOpinionEdit}
-            />
+            {/* 요청마다 그 요청에 대한 답을 바로 아래에 (요청이 없으면 빈 안내) */}
+            {issue.opinions.requests.length > 0 ? (
+              <OpinionRequestList
+                requests={issue.opinions.requests}
+                renderAnswers={(opinionRequestId) => {
+                  const answers = opinions.filter(
+                    (opinion) => opinion.requestId === opinionRequestId,
+                  );
+                  return (
+                    answers.length > 0 && (
+                      <OpinionList
+                        opinions={answers}
+                        canEdit={isPending}
+                        onEdit={handleOpinionEdit}
+                      />
+                    )
+                  );
+                }}
+              />
+            ) : (
+              <OpinionList
+                opinions={opinions}
+                canEdit={isPending}
+                onEdit={handleOpinionEdit}
+              />
+            )}
           </section>
 
           {/* 의견 요청을 받은 멤버만, 보내기 전까지 */}
@@ -351,7 +374,8 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
               isAdmin
                 ? {
                     label: '요청한 의견',
-                    value: `${issue.opinions.answered}/${issue.opinions.requested} 답함`,
+                    // 1/3만 쓰면 날짜처럼 읽혀 문장으로
+                    value: `${issue.opinions.requested}명 중 ${issue.opinions.answered}명 답변`,
                   }
                 : (myAnswerRow ?? undefined)
             }

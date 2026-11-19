@@ -70,7 +70,7 @@ export const STATUS: Record<IssueStatus, { label: string; color: DotColor }> = {
 };
 
 export const SOURCE_LABEL: Record<IssueSource, string> = {
-  AI: 'AI 이슈',
+  AI: 'AI가 찾음',
   FEEDBACK: '사용자 피드백',
   MANUAL: '직접 올림',
 };

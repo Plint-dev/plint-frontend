@@ -35,7 +35,7 @@ const OpinionStatusIcon = ({ isAnswered }: OpinionStatusIconProps) => {
           />
         )}
       </svg>
-      <span className="sr-only">{isAnswered ? '답함' : '아직 안 함'}</span>
+      <span className="sr-only">{isAnswered ? '답변 완료' : '답변 전'}</span>
     </>
   );
 };
