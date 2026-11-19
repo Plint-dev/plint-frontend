@@ -50,7 +50,9 @@ import type { TaskPeriodFilter as TaskPeriodValue } from '@/components/task/task
 import type {
   TaskCreateRequest,
   TaskListChild,
+  TaskListItem,
   TaskListParams,
+  TaskRequirement,
   TaskStatus,
 } from '@/features/task/types';
 import type { Job } from '@/types/code';
@@ -95,6 +97,19 @@ const toListParams = (
 });
 
 const SCOPE_LABEL = { ALL: '전체', MINE: '내 태스크' } as const;
+
+// 검색: 제목 · T-번호 · 연결된 R-번호 (대소문자 무시). 세부 태스크가 맞으면 상위째로 보임
+const matchesTaskSearch = (
+  task: TaskListItem,
+  requirement: TaskRequirement | null,
+  keyword: string,
+) =>
+  [task, ...task.children].some((item) =>
+    [item.title, item.label].some((text) =>
+      text.toLowerCase().includes(keyword),
+    ),
+  ) ||
+  (requirement?.label.toLowerCase().includes(keyword) ?? false);
 
 const heading = (
   <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
@@ -179,6 +194,13 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
     setPeriod(next);
     setPage(1);
     scrollPageTop();
+  };
+  // 검색도 TSK-02가 전체를 주니 화면에서 거름 (요청이 없어 바로 반영)
+  const [query, setQuery] = useState('');
+  const keyword = query.trim().toLowerCase();
+  const changeQuery = (next: string) => {
+    setQuery(next);
+    setPage(1);
   };
   // TODO: #54 번호 없는 PR 목록(TSK-15) · 직접 연결(TSK-16) 연결
 
@@ -320,7 +342,7 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
       ? allGroups
       : (filteredQuery.data?.groups ?? []);
   // 기간에 맞는 상위 태스크만 남기고, 남은 태스크가 없는 요구사항 묶음은 뺌
-  const groups =
+  const periodGroups =
     period.kind === 'ALL'
       ? serverGroups
       : serverGroups.flatMap((group) => {
@@ -329,7 +351,18 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
           );
           return tasks.length > 0 ? [{ ...group, tasks }] : [];
         });
+  // 검색어에 맞는 상위 태스크만 (담당 · 필터 · 기간을 거친 뒤)
+  const groups = keyword
+    ? periodGroups.flatMap((group) => {
+        const tasks = group.tasks.filter((task) =>
+          matchesTaskSearch(task, group.requirement, keyword),
+        );
+        return tasks.length > 0 ? [{ ...group, tasks }] : [];
+      })
+    : periodGroups;
   const isFiltered = !isDefaultView || isNothingPicked || period.kind !== 'ALL';
+  // 필터로는 남았는데 검색어 때문에 비면 검색 결과 없음
+  const isSearchEmpty = keyword !== '' && periodGroups.length > 0;
   // 지금 쪽에 보일 상위 태스크 범위. 요구사항 머리글은 이 쪽에 걸친 그룹만
   const topCount = groups.reduce((sum, group) => sum + group.tasks.length, 0);
   const totalPages = Math.max(1, Math.ceil(topCount / pageSize));
@@ -541,7 +574,15 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
                 }
               />
             )}
-          <span className="flex-1" />
+          {/* 필터 다음 검색 (남는 폭을 채움, 좁으면 줄바꿈) */}
+          <input
+            type="search"
+            aria-label="태스크 검색"
+            placeholder="제목, T-번호, R-번호 검색"
+            value={query}
+            onChange={(event) => changeQuery(event.target.value)}
+            className="h-10 min-w-[240px] flex-1 rounded-[10px] border border-input-border bg-surface px-3 text-[13px] leading-normal outline-none placeholder:text-fg-sub focus:border-primary"
+          />
           {/* 한 쪽 개수: 필터 줄 오른쪽 끝 */}
           <PageSizeSelect
             value={pageSize}
@@ -573,6 +614,22 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
                 onClick={() => void filteredQuery.refetch()}
               >
                 다시 시도
+              </Button>
+            </div>
+          ) : isSearchEmpty ? (
+            <div className="flex flex-col items-center gap-3 py-16 leading-normal">
+              <p className="text-sm font-semibold">
+                &apos;{query.trim()}&apos;에 맞는 태스크가 없어요
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  changeQuery('');
+                  scrollPageTop();
+                }}
+              >
+                검색 지우기
               </Button>
             </div>
           ) : isFiltered ? (
