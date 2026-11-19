@@ -34,6 +34,8 @@ export interface ExtractResult {
   editedTexts: Record<number, string>;
   // 확인하지 않은 항목이 남았는데 시작
   force: boolean;
+  // 붙여넣은 글에서 확인 항목이 아닌 문단까지 고쳤으면 그 문단들을 바꾼 전체 문단 (없으면 그대로)
+  editedParagraphs?: EditorParagraph[];
 }
 
 // 분석 시작 결과. 서버가 처리 안 한 표가 있다고 막으면(409) 다시 받은 항목 중 그 표 번호들
@@ -187,6 +189,94 @@ const CheckBox = ({
   );
 };
 
+interface EditableParagraphProps {
+  original: string;
+  // 고친 글 (없으면 원래 글)
+  edited: string | undefined;
+  isEditing: boolean;
+  onStart: () => void;
+  onCommit: (value: string) => void;
+  onRevert: () => void;
+}
+
+const paragraphClass = (text: string) =>
+  cn(HEADING_PATTERN.test(text) && 'text-[15px] font-semibold');
+
+// 붙여넣은 글의 일반 문단: 누르면 그 자리에서 고침 (엔터로 문단 나누기, 다 지우면 문단 지움). 고친 문단은 옅게 '고침'
+const EditableParagraph = ({
+  original,
+  edited,
+  isEditing,
+  onStart,
+  onCommit,
+  onRevert,
+}: EditableParagraphProps) => {
+  const value = edited ?? original;
+  const [draft, setDraft] = useState(value);
+
+  if (isEditing) {
+    return (
+      <textarea
+        aria-label="문단 고치기"
+        // 누른 문단을 바로 고치게
+        autoFocus
+        value={draft}
+        rows={Math.max(1, draft.split('\n').length)}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={() => onCommit(draft)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            setDraft(value);
+            onCommit(value);
+          }
+        }}
+        className="w-full resize-none rounded-md border border-primary bg-surface px-2.5 py-1.5 text-sm leading-normal outline-none"
+      />
+    );
+  }
+
+  const lines = value
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const isChanged = edited !== undefined;
+
+  return (
+    <div className="group relative -mx-2 flex flex-col gap-3 rounded-md px-2 py-0.5 hover:bg-surface">
+      <button
+        type="button"
+        onClick={() => {
+          setDraft(value);
+          onStart();
+        }}
+        className="flex cursor-text flex-col gap-3 text-left"
+      >
+        {lines.length > 0 ? (
+          lines.map((line, index) => (
+            <span key={index} className={paragraphClass(line)}>
+              {line}
+            </span>
+          ))
+        ) : (
+          <span className="text-fg-muted line-through">{original}</span>
+        )}
+      </button>
+      {isChanged && (
+        <p className="flex items-center gap-2 text-[11px] text-fg-muted">
+          {lines.length > 0 ? '고침' : '지운 문단'}
+          <button
+            type="button"
+            onClick={onRevert}
+            className="cursor-pointer text-primary hover:underline"
+          >
+            되돌리기
+          </button>
+        </p>
+      )}
+    </div>
+  );
+};
+
 // 분석에서 뺀 구간: 흐리게 + 되돌리기 (원문에는 남음)
 const ExcludedBox = ({
   label,
@@ -234,6 +324,11 @@ const ExtractReview = (props: ExtractReviewProps) => {
   );
   const [editedTexts, setEditedTexts] = useState<Record<number, string>>({});
   const [isEditing, setIsEditing] = useState(false);
+  // 확인 항목이 아닌 문단을 직접 고친 글: 원래 문단 순번 → 고친 글 (줄마다 문단, 빈 글이면 지움)
+  const [paragraphEdits, setParagraphEdits] = useState<Record<number, string>>(
+    {},
+  );
+  const [editingParagraph, setEditingParagraph] = useState<number | null>(null);
   const [isReuploadOpen, setIsReuploadOpen] = useState(false);
   const [isUncheckedOpen, setIsUncheckedOpen] = useState(false);
   const checkRefs = useRef<Record<number, HTMLDivElement | null>>({});
@@ -281,12 +376,47 @@ const ExtractReview = (props: ExtractReviewProps) => {
       !confirmedIds.includes(check.id),
   ).length;
   // 고친 곳: 직접 고쳤거나 확인함 처리한 항목
-  const changedCount = checks.filter(
-    (check) =>
-      confirmedIds.includes(check.id) ||
-      (editedTexts[check.id] !== undefined &&
-        editedTexts[check.id] !== getOriginalText(check.id)),
-  ).length;
+  const changedCount =
+    checks.filter(
+      (check) =>
+        confirmedIds.includes(check.id) ||
+        (editedTexts[check.id] !== undefined &&
+          editedTexts[check.id] !== getOriginalText(check.id)),
+    ).length + Object.keys(paragraphEdits).length;
+
+  // 고친 문단을 줄마다 문단으로 바꾼 전체 문단. 확인 항목 문단(attrs.extractionCheck)은 그대로 둠
+  const editedParagraphs =
+    props.mode === 'text' && Object.keys(paragraphEdits).length > 0
+      ? props.content.content.flatMap((paragraph, index): EditorParagraph[] =>
+          paragraphEdits[index] === undefined
+            ? [paragraph]
+            : paragraphEdits[index]
+                .split('\n')
+                .map((line) => line.trim())
+                .filter(Boolean)
+                .map((line) => ({
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: line }],
+                })),
+        )
+      : undefined;
+  // 문단 고치기 끝: 원래와 같으면 고친 것 없음으로
+  const commitParagraph = (index: number, value: string, original: string) => {
+    setEditingParagraph(null);
+    setIsEditing(false);
+    setParagraphEdits((prev) => {
+      const next = { ...prev };
+      if (value.trim() === original.trim()) delete next[index];
+      else next[index] = value;
+      return next;
+    });
+  };
+  const revertParagraph = (index: number) =>
+    setParagraphEdits((prev) => {
+      const next = { ...prev };
+      delete next[index];
+      return next;
+    });
 
   // 붙여넣은 글은 한 화면에 다 보이므로 확인 항목으로 스크롤
   useEffect(() => {
@@ -392,6 +522,7 @@ const ExtractReview = (props: ExtractReviewProps) => {
       ),
       // 표는 force로도 넘길 수 없음 (서버도 409). 남은 건 2단 같은 항목뿐
       force: uncheckedOthers > 0,
+      editedParagraphs,
     });
     // 화면의 항목은 다시 받기 전 값이라 서버가 알려 준 번호로 이동
     if (outcome && outcome.pendingTableIds.length > 0) {
@@ -440,7 +571,7 @@ const ExtractReview = (props: ExtractReviewProps) => {
           <p className="text-[13px] text-fg-sub">
             {mode === 'pdf'
               ? '아직 AI 분석 전이에요. 원본과 같게 옮겨졌는지만 보면 돼요.'
-              : '아직 AI 분석 전이에요. 표가 줄글로 풀린 것 같은 곳만 보면 돼요.'}
+              : '아직 AI 분석 전이에요. 표로 보이는 곳을 확인하고, 다른 문단도 눌러서 고칠 수 있어요.'}
           </p>
         </div>
       </PageTop>
@@ -531,7 +662,7 @@ const ExtractReview = (props: ExtractReviewProps) => {
             <div className="flex items-center leading-normal">
               <p className="flex-1 text-[13px] font-medium">붙여넣은 내용</p>
               <p className="text-xs text-fg-sub">
-                틀린 곳은 직접 고칠 수 있어요
+                문단을 누르면 바로 고칠 수 있어요
               </p>
             </div>
             <div className="flex flex-1 flex-col gap-3 overflow-y-auto rounded-xl bg-subtle p-7 text-sm leading-normal">
@@ -562,15 +693,21 @@ const ExtractReview = (props: ExtractReviewProps) => {
                 const line = paragraphText(paragraph);
                 if (!line.trim()) return null;
                 return (
-                  <p
-                    // 같은 문장이 여러 문단에 있을 수 있어 문단 번호를 같이 씀
-                    key={`${paragraphIndex}-${line}`}
-                    className={cn(
-                      HEADING_PATTERN.test(line) && 'text-[15px] font-semibold',
-                    )}
-                  >
-                    {line}
-                  </p>
+                  <EditableParagraph
+                    // 같은 문장이 여러 문단에 있을 수 있어 문단 번호를 key로
+                    key={paragraphIndex}
+                    original={line}
+                    edited={paragraphEdits[paragraphIndex]}
+                    isEditing={editingParagraph === paragraphIndex}
+                    onStart={() => {
+                      setEditingParagraph(paragraphIndex);
+                      setIsEditing(true);
+                    }}
+                    onCommit={(value) =>
+                      commitParagraph(paragraphIndex, value, line)
+                    }
+                    onRevert={() => revertParagraph(paragraphIndex)}
+                  />
                 );
               })}
             </div>

@@ -62,10 +62,14 @@ const toCheckParagraphs = (index: number, text: string): EditorParagraph[] =>
 // 확인 결과 → DOC-05 요청. 고친 항목은 원문 문단을 바꾸고 EDIT, 확인만 한 항목은 CONFIRM
 // 서버에서 아직 확인 전(PENDING)인 항목만 보냄 (분석 시작이 실패해 다시 누를 때 같은 처리를 또 보내지 않게)
 // 글을 다 지운 항목은 고치지 않은 것으로 봄 (표 내용이 통째로 사라지지 않게). 바꿀 게 없으면 null
+// 붙여넣은 글에서 일반 문단까지 고쳤으면(editedParagraphs) 그 문단들을 바탕으로 확인 항목을 바꾸고 원문 전체를 보냄
 export const toVersionEdit = (
-  { content, extractionChecks }: VersionDetail,
-  { confirmedIds, editedTexts }: ExtractResult,
+  { content: storedContent, extractionChecks }: VersionDetail,
+  { confirmedIds, editedTexts, editedParagraphs }: ExtractResult,
 ): VersionEditRequest | null => {
+  const content = editedParagraphs
+    ? { ...storedContent, content: editedParagraphs }
+    : storedContent;
   const pendingIds = new Set(
     extractionChecks
       .filter((check) => check.status === 'PENDING')
@@ -84,8 +88,12 @@ export const toVersionEdit = (
       .filter((index) => pendingIds.has(index) && !editedIds.includes(index))
       .map((index) => ({ index, action: 'CONFIRM' as const })),
   ];
-  if (checks.length === 0) return null;
-  if (editedIds.length === 0) return { checks };
+  if (checks.length === 0) {
+    return editedParagraphs ? { content } : null;
+  }
+  if (editedIds.length === 0) {
+    return editedParagraphs ? { checks, content } : { checks };
+  }
 
   const paragraphs = editedIds.reduce((result, index) => {
     const range = findCheckRange(result, index);
