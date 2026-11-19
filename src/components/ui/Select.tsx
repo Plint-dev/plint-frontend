@@ -47,7 +47,7 @@ const Select = ({
       id={selectId}
       label={label}
       error={error}
-      className={isChip ? 'inline-flex flex-col gap-1.5' : undefined}
+      className={isChip ? 'inline-flex max-w-full flex-col gap-1.5' : undefined}
     >
       <div className="relative inline-flex w-full">
         <select
@@ -63,7 +63,8 @@ const Select = ({
             'w-full cursor-pointer appearance-none leading-normal outline-none disabled:cursor-not-allowed disabled:text-fg-disabled',
             isChip
               ? cn(
-                  'h-8 field-sizing-content rounded-lg bg-secondary pr-7 pl-3 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                  // 글이 길면 칸 너비에서 줄임표로 (field-sizing은 글 길이만큼 늘어나 밖으로 삐져나감)
+                  'h-8 max-w-full field-sizing-content truncate rounded-lg bg-secondary pr-7 pl-3 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                   hasValue ? 'font-medium text-fg' : 'text-fg-sub',
                 )
               : cn(

@@ -1,3 +1,4 @@
+import { Fragment, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import {
@@ -29,6 +30,9 @@ interface IssueInfoPanelProps {
   };
 }
 
+// 막힌 태스크는 처음에 이만큼만 보이고 나머지는 '외 n개'로 펼침
+const BLOCKED_PREVIEW = 3;
+
 // 결정 기한은 오늘(서울)부터 2주 안에서 고름. 지금 기한이 그 밖이면 맨 앞에 둠
 const DEADLINE_DAYS = 14;
 
@@ -45,6 +49,10 @@ const formatDeadline = (deadline: string) =>
 // 09b · 09h 오른쪽 정보 패널
 const IssueInfoPanel = ({ issue, opinionRow, edit }: IssueInfoPanelProps) => {
   const blockedCount = issue.blockedTasks.length;
+  const [showAllTasks, setShowAllTasks] = useState(false);
+  const shownTasks = showAllTasks
+    ? issue.blockedTasks
+    : issue.blockedTasks.slice(0, BLOCKED_PREVIEW);
 
   const deadlineOptions = Array.from({ length: DEADLINE_DAYS + 1 }, (_, day) =>
     addDaysFromToday(day),
@@ -144,9 +152,32 @@ const IssueInfoPanel = ({ issue, opinionRow, edit }: IssueInfoPanelProps) => {
           )}
         </Row>
         <Row label="막힌 태스크">
-          {blockedCount > 0
-            ? `${blockedCount}개 · ${issue.blockedTasks.join(', ')}`
-            : '없음'}
+          {/* 번호(T-514)가 줄 끝에서 하이픈으로 끊기지 않게 번호마다 묶음. 많으면 앞 몇 개만 + 더 보기 */}
+          {blockedCount > 0 ? (
+            <>
+              {blockedCount}개 ·{' '}
+              {shownTasks.map((task, index) => (
+                <Fragment key={task}>
+                  {index > 0 && ', '}
+                  <span className="whitespace-nowrap">{task}</span>
+                </Fragment>
+              ))}
+              {blockedCount > BLOCKED_PREVIEW && (
+                <button
+                  type="button"
+                  aria-expanded={showAllTasks}
+                  onClick={() => setShowAllTasks(!showAllTasks)}
+                  className="ml-1.5 cursor-pointer whitespace-nowrap text-fg-sub underline"
+                >
+                  {showAllTasks
+                    ? '접기'
+                    : `외 ${blockedCount - BLOCKED_PREVIEW}개`}
+                </button>
+              )}
+            </>
+          ) : (
+            '없음'
+          )}
         </Row>
         {opinionRow && <Row label={opinionRow.label}>{opinionRow.value}</Row>}
       </dl>
