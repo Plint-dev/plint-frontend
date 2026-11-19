@@ -46,6 +46,14 @@ export interface IssueListParams {
   // 제목 · R-번호 (띄어쓰기는 AND)
   q?: string;
   requirementId?: number;
+  // 여러 값(같은 필터 OR · 필터끼리 AND). 탭 안에서 더 좁히고 탭 개수에도 적용
+  issueType?: IssueType[];
+  // 서버 탐지 유형 (NUMERIC · PRIORITY는 화면 표기와 이름이 다름)
+  detectType?: string[];
+  severity?: IssueSeverity[];
+  status?: IssueStatus[];
+  // 담당자 userId · me(나) · none(담당자 없음)
+  assignee?: string[];
   page: number;
   size: number;
 }
