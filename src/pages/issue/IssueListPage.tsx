@@ -108,7 +108,7 @@ const IssueListPage = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [searchParams] = useSearchParams();
-  const { team } = useMember();
+  const { me, team } = useMember();
   const { projectsQuery, project } = useCurrentProject();
   const projectId = project?.projectId;
 
@@ -152,14 +152,17 @@ const IssueListPage = () => {
       value,
       label: STATUS[value].label,
     })),
-    // 맨 위 나 · 담당자 없음, 그 아래 팀 멤버 (TEAM-03)
+    // 팀 멤버 (TEAM-03), 맨 끝 담당자 없음. 본인도 '나' 대신 이름으로, 멤버 중 맨 앞
     ASSIGNEE: [
-      { value: 'me', label: '나' },
+      ...(membersQuery.data ?? [])
+        .toSorted(
+          (a, b) => Number(b.userId === me.id) - Number(a.userId === me.id),
+        )
+        .map((member) => ({
+          value: String(member.userId),
+          label: member.name,
+        })),
       { value: 'none', label: '담당자 없음' },
-      ...(membersQuery.data ?? []).map((member) => ({
-        value: String(member.userId),
-        label: member.name,
-      })),
     ],
   };
   const listOrUndefined = <T,>(values: string[]) =>
@@ -260,7 +263,8 @@ const IssueListPage = () => {
             triggerClassName={filterChipClass(source !== 'ALL')}
             trigger={
               <>
-                출처: {source === 'ALL' ? '전체' : SOURCE_LABEL[source]}
+                {/* 고르기 전엔 '출처'만, 고르면 '출처: AI' (다른 필터 칩과 같게) */}
+                {source === 'ALL' ? '출처' : `출처: ${SOURCE_LABEL[source]}`}
                 <ArrowDownIcon size={12} />
               </>
             }
