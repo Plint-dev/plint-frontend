@@ -22,6 +22,14 @@ interface HeaderProps {
   currentProjectId?: number;
   // 프로젝트 추가(기획서 올리기)는 관리자 + 기획만
   canAddProject?: boolean;
+  // 02n 다른 팀을 골라 그 팀의 프로젝트를 고르는 중 (아직 이동 전). 목록은 받는 중이면 undefined
+  pendingTeamId?: number | null;
+  pendingProjects?: HeaderOption[];
+  isPendingProjectsError?: boolean;
+  // 02o 이동 확인 중인 프로젝트 (확인 창 뒤 상단 바에 미리 보임)
+  pickedProjectId?: number | null;
+  isProjectMenuOpen: boolean;
+  onProjectMenuOpenChange: (isOpen: boolean) => void;
   notifications: AppNotification[];
   notificationUnread: number;
   notificationNow: string;
@@ -82,6 +90,12 @@ const Header = ({
   projects,
   currentProjectId,
   canAddProject = false,
+  pendingTeamId = null,
+  pendingProjects,
+  isPendingProjectsError = false,
+  pickedProjectId = null,
+  isProjectMenuOpen,
+  onProjectMenuOpenChange,
   notifications,
   notificationUnread,
   notificationNow,
@@ -97,9 +111,19 @@ const Header = ({
 }: HeaderProps) => {
   const navigate = useNavigate();
   const currentTeam = teams.find((team) => team.id === currentTeamId);
-  const currentProject = projects.find(
-    (project) => project.id === currentProjectId,
+  const pendingTeam = teams.find((team) => team.id === pendingTeamId);
+  // 다른 팀을 고르는 중이면 그 팀 이름 · 그 팀의 프로젝트로 보여 줌
+  const shownTeam = pendingTeam ?? currentTeam;
+  const projectOptions = pendingTeam ? (pendingProjects ?? []) : projects;
+  const shownProject = projectOptions.find(
+    (project) =>
+      project.id ===
+      (pickedProjectId ?? (pendingTeam ? null : currentProjectId)),
   );
+  // 프로젝트 없는 팀(02p)이면 프로젝트 칸 없이
+  const hasProjectSlot = pendingTeam
+    ? pendingProjects === undefined || pendingProjects.length > 0
+    : Boolean(shownProject);
 
   return (
     <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-frame-line bg-surface px-8">
@@ -108,7 +132,7 @@ const Header = ({
         triggerClassName={SWITCHER_CLASS}
         trigger={
           <>
-            {currentTeam?.name}
+            {shownTeam?.name}
             <ArrowDownIcon />
           </>
         }
@@ -125,31 +149,57 @@ const Header = ({
         <DropdownDivider />
         <TeamAddItem />
       </Dropdown>
-      {currentProject && (
+      {hasProjectSlot && (
         <>
           <span aria-hidden="true" className="text-[13px] text-fg-sub">
             /
           </span>
           <Dropdown
-            triggerLabel={`프로젝트 바꾸기, 현재 ${currentProject.name}`}
+            triggerLabel={
+              shownProject
+                ? `프로젝트 바꾸기, 현재 ${shownProject.name}`
+                : `${shownTeam?.name}의 프로젝트 고르기`
+            }
             triggerClassName={SWITCHER_CLASS}
             trigger={
               <>
-                {currentProject.name}
+                {shownProject ? (
+                  shownProject.name
+                ) : (
+                  <span className="text-fg-sub">프로젝트 고르기</span>
+                )}
                 <ArrowDownIcon />
               </>
             }
+            isOpen={isProjectMenuOpen}
+            onOpenChange={onProjectMenuOpenChange}
           >
-            {projects.map((project) => (
-              <DropdownItem
-                key={project.id}
-                isSelected={project.id === currentProjectId}
-                onClick={() => onProjectSelect(project.id)}
+            {pendingTeam && (
+              <p className="px-2.5 py-1 text-[11px] leading-normal font-medium text-fg-sub">
+                {pendingTeam.name}의 프로젝트
+              </p>
+            )}
+            {pendingTeam && pendingProjects === undefined ? (
+              <p
+                role="status"
+                className="px-2.5 py-2 text-[13px] leading-normal text-fg-sub"
               >
-                {project.name}
-              </DropdownItem>
-            ))}
-            {canAddProject && (
+                {isPendingProjectsError
+                  ? '프로젝트를 불러오지 못했어요.'
+                  : '불러오는 중…'}
+              </p>
+            ) : (
+              projectOptions.map((project) => (
+                <DropdownItem
+                  key={project.id}
+                  isSelected={!pendingTeam && project.id === currentProjectId}
+                  onClick={() => onProjectSelect(project.id)}
+                >
+                  {project.name}
+                </DropdownItem>
+              ))
+            )}
+            {canAddProject && !pendingTeam && (
               <>
                 <DropdownDivider />
                 <DropdownItem onClick={() => navigate('/documents/upload')}>
