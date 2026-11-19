@@ -2,6 +2,7 @@ import { http } from '@/lib/axios';
 
 import type {
   HomeResponse,
+  ProjectHiddenResponse,
   ProjectSummary,
   TeamCreateRequest,
   TeamCreateResponse,
@@ -78,9 +79,22 @@ export const teamApi = {
     teamId: number,
     body: NotificationSettingsRequest,
   ) => http.put(`/teams/${teamId}/notification-settings`, body),
-  // TEAM-19 프로젝트 목록 조회
-  getProjects: (teamId: number) =>
-    http.get<ProjectSummary[]>(`/teams/${teamId}/projects`),
+  // TEAM-19 프로젝트 목록 조회 (숨긴 프로젝트는 includeHidden일 때만)
+  getProjects: (teamId: number, includeHidden = false) =>
+    http.get<ProjectSummary[]>(`/teams/${teamId}/projects`, {
+      params: includeHidden ? { includeHidden } : undefined,
+    }),
+  // 프로젝트 숨기기 · 다시 보이기 (백엔드 #176, 관리자 + 기획)
+  hideProject: (projectId: number) =>
+    http.put<ProjectHiddenResponse>(`/projects/${projectId}/hidden`),
+  unhideProject: (projectId: number) =>
+    http.delete<ProjectHiddenResponse>(`/projects/${projectId}/hidden`),
+  // 프로젝트 삭제: 이름을 그대로 보내야 함 (백엔드 #176)
+  deleteProject: (projectId: number, name: string) =>
+    http.delete(`/projects/${projectId}`, { data: { name } }),
+  // 팀 해체: 대표 관리자만, 팀 이름을 그대로 보내야 함 (백엔드 #176)
+  disbandTeam: (teamId: number, name: string) =>
+    http.delete(`/teams/${teamId}`, { data: { name } }),
   // TEAM-20 홈 조회
   getHome: (projectId: number) =>
     http.get<HomeResponse>(`/projects/${projectId}/home`),

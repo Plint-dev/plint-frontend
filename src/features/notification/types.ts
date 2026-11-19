@@ -12,7 +12,9 @@ export type NotificationScreen =
   | 'FEEDBACK'
   | 'TEAM_MEMBERS'
   | 'APPLICANT'
-  | 'MY_APPLICATION';
+  | 'MY_APPLICATION'
+  // 팀 해체 알림: 홈으로
+  | 'HOME';
 
 export interface NotificationLink {
   screen: NotificationScreen;

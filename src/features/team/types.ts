@@ -58,6 +58,13 @@ export interface ProjectSummary {
   name: string;
   // 예: v2, v2.1 (기획서가 없으면 null)
   latestVersion: string | null;
+  // 숨긴 프로젝트 (숨긴 것까지 받을 때만 true가 있음)
+  hidden: boolean;
+}
+
+export interface ProjectHiddenResponse {
+  projectId: number;
+  hidden: boolean;
 }
 
 export type HomeHeadlineKind =
