@@ -17,6 +17,8 @@ import Button from '@/components/ui/Button';
 import Pagination from '@/components/ui/Pagination';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
+import CreateButton from '@/components/ui/CreateButton';
 import { useMember } from '@/features/auth/member';
 import {
   feedbackKeys,
@@ -164,20 +166,22 @@ const FeedbackPage = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-          사용자 피드백
-        </h1>
-        {canManage && (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => navigate('/feedback/upload')}
-          >
-            CSV 올리기
-          </Button>
-        )}
-      </div>
+      <PageTop>
+        <div className="flex items-center justify-between">
+          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+            사용자 피드백
+          </h1>
+          {canManage && (
+            // 파일 올리기라 + 없이 동사 그대로
+            <CreateButton
+              hasPlus={false}
+              onClick={() => navigate('/feedback/upload')}
+            >
+              CSV 올리기
+            </CreateButton>
+          )}
+        </div>
+      </PageTop>
 
       {canManage && settingsQuery.data && (
         <FeedbackSettings

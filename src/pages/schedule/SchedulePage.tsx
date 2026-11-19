@@ -21,6 +21,8 @@ import {
 import Button from '@/components/ui/Button';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
+import CreateButton from '@/components/ui/CreateButton';
 import { useMember } from '@/features/auth/member';
 import { useCalendar, useScheduleMutations } from '@/features/schedule/hooks';
 import { useCurrentProject } from '@/features/team/hooks';
@@ -295,60 +297,71 @@ const SchedulePage = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-start justify-between">
-        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-          일정
-        </h1>
-        <LegendPopover
-          isOpen={openTarget === 'legend'}
-          hasTasks={hasTasks}
-          onToggle={() => toggle('legend')}
-          onClose={close}
-        />
-      </div>
-
-      <div className="flex items-center gap-2">
-        <Button variant="secondary" size="sm" onClick={goToday}>
-          오늘
-        </Button>
-        <PeriodPopover
-          period={period}
-          baseMonth={month}
-          isOpen={openTarget === 'period'}
-          onToggle={() => toggle('period')}
-          onClose={close}
-          onApply={(next) => {
-            setPeriod(next);
-            setMonth(startOfMonth(next.start));
-            close();
-          }}
-        />
-        <KindFilterPopover
-          kinds={kinds}
-          isOpen={openTarget === 'kind'}
-          onToggle={() => toggle('kind')}
-          onClose={close}
-          onChange={setKinds}
-        />
-        {hasTasks && (
-          <label className="ml-auto flex cursor-pointer items-center gap-2 text-[13px] leading-normal">
-            <input
-              type="checkbox"
-              checked={isMyTasksOnly}
-              onChange={(event) => {
-                setIsMyTasksOnly(event.target.checked);
-                saveMyTasksOnly(event.target.checked);
-              }}
-              className="size-4 cursor-pointer accent-primary"
+      <PageTop gap={6}>
+        <div className="flex items-start justify-between">
+          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+            일정
+          </h1>
+          <div className="flex items-center gap-3">
+            <LegendPopover
+              isOpen={openTarget === 'legend'}
+              hasTasks={hasTasks}
+              onToggle={() => toggle('legend')}
+              onClose={close}
             />
-            내 태스크만
-          </label>
-        )}
-      </div>
+            <CreateButton
+              disabled={!project}
+              onClick={() => setIsCreateOpen(true)}
+            >
+              일정 추가
+            </CreateButton>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={goToday}>
+            오늘
+          </Button>
+          <PeriodPopover
+            period={period}
+            baseMonth={month}
+            isOpen={openTarget === 'period'}
+            onToggle={() => toggle('period')}
+            onClose={close}
+            onApply={(next) => {
+              setPeriod(next);
+              setMonth(startOfMonth(next.start));
+              close();
+            }}
+          />
+          <KindFilterPopover
+            kinds={kinds}
+            isOpen={openTarget === 'kind'}
+            onToggle={() => toggle('kind')}
+            onClose={close}
+            onChange={setKinds}
+          />
+          {hasTasks && (
+            <label className="ml-auto flex cursor-pointer items-center gap-2 text-[13px] leading-normal">
+              <input
+                type="checkbox"
+                checked={isMyTasksOnly}
+                onChange={(event) => {
+                  setIsMyTasksOnly(event.target.checked);
+                  saveMyTasksOnly(event.target.checked);
+                }}
+                className="size-4 cursor-pointer accent-primary"
+              />
+              내 태스크만
+            </label>
+          )}
+        </div>
+      </PageTop>
 
       <section
         aria-label="캘린더"
-        className="flex flex-col gap-4 rounded-xl bg-subtle px-5 pt-5 pb-5"
+        // 일정 칸의 z-index가 고정된 윗부분(PageTop) 위로 올라오지 않게 캘린더 안에 가둠
+        className="isolate flex flex-col gap-4 rounded-xl bg-subtle px-5 pt-5 pb-5"
       >
         <div className="flex items-center justify-between">
           {period ? (
@@ -387,15 +400,6 @@ const SchedulePage = () => {
               </button>
             </div>
           )}
-          <Button
-            variant="secondary"
-            size="sm"
-            className="bg-secondary"
-            disabled={!project}
-            onClick={() => setIsCreateOpen(true)}
-          >
-            + 일정
-          </Button>
         </div>
 
         <ScheduleCalendar

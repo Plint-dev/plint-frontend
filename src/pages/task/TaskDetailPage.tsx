@@ -16,6 +16,7 @@ import DropdownItem from '@/components/ui/DropdownItem';
 import StatusDot from '@/components/ui/StatusDot';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
 import { useMember } from '@/features/auth/member';
 import {
   useConnectGithub,
@@ -172,57 +173,59 @@ const TaskDetailPage = () => {
   return (
     // 오른쪽 패널을 화면 끝까지 붙이려고 레이아웃 여백을 상쇄
     <div className="-mx-8 -my-10 flex min-h-[calc(100vh-3.5rem)]">
-      <div className="flex min-w-0 flex-1 flex-col gap-6 px-8 py-8">
-        <Link
-          to="/tasks"
-          className="w-fit text-[13px] leading-normal text-fg-sub hover:text-fg"
-        >
-          ← 태스크
-        </Link>
+      <div className="flex min-w-0 flex-1 flex-col gap-6 px-8 py-8 [--page-top:2rem]">
+        <PageTop gap={6}>
+          <Link
+            to="/tasks"
+            className="w-fit text-[13px] leading-normal text-fg-sub hover:text-fg"
+          >
+            ← 태스크
+          </Link>
 
-        <div className="flex flex-col gap-4">
-          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-            {task.label} {task.title}
-          </h1>
-          <div className="flex items-center gap-3">
-            <Dropdown
-              triggerLabel={`상태, 현재 ${TASK_STATUS[task.status].label}`}
-              triggerClassName="flex cursor-pointer items-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 hover:border-border-strong aria-expanded:border-fg"
-              trigger={
-                <>
-                  <StatusDot
-                    color={TASK_STATUS[task.status].color}
-                    label={TASK_STATUS[task.status].label}
-                  />
-                  <ArrowDownIcon size={10} className="text-fg-sub" />
-                </>
-              }
-            >
-              {TASK_STATUSES.map((status) => (
-                <DropdownItem
-                  key={status}
-                  isSelected={status === task.status}
-                  onClick={() => changeStatus(status)}
-                  className="min-w-[160px]"
-                >
-                  <StatusDot
-                    color={TASK_STATUS[status].color}
-                    label={TASK_STATUS[status].label}
-                  />
-                  {status === task.status && (
-                    <span aria-hidden="true" className="ml-auto text-primary">
-                      ✓
-                    </span>
-                  )}
-                </DropdownItem>
-              ))}
-            </Dropdown>
-            {task.changedByDecision && (
-              <StatusDot color="yellow" label="결정으로 변경됨" />
-            )}
-            {task.blocked && <StatusDot color="orange" label="막힘" />}
+          <div className="flex flex-col gap-4">
+            <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+              {task.label} {task.title}
+            </h1>
+            <div className="flex items-center gap-3">
+              <Dropdown
+                triggerLabel={`상태, 현재 ${TASK_STATUS[task.status].label}`}
+                triggerClassName="flex cursor-pointer items-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 hover:border-border-strong aria-expanded:border-fg"
+                trigger={
+                  <>
+                    <StatusDot
+                      color={TASK_STATUS[task.status].color}
+                      label={TASK_STATUS[task.status].label}
+                    />
+                    <ArrowDownIcon size={10} className="text-fg-sub" />
+                  </>
+                }
+              >
+                {TASK_STATUSES.map((status) => (
+                  <DropdownItem
+                    key={status}
+                    isSelected={status === task.status}
+                    onClick={() => changeStatus(status)}
+                    className="min-w-[160px]"
+                  >
+                    <StatusDot
+                      color={TASK_STATUS[status].color}
+                      label={TASK_STATUS[status].label}
+                    />
+                    {status === task.status && (
+                      <span aria-hidden="true" className="ml-auto text-primary">
+                        ✓
+                      </span>
+                    )}
+                  </DropdownItem>
+                ))}
+              </Dropdown>
+              {task.changedByDecision && (
+                <StatusDot color="yellow" label="결정으로 변경됨" />
+              )}
+              {task.blocked && <StatusDot color="orange" label="막힘" />}
+            </div>
           </div>
-        </div>
+        </PageTop>
 
         {(task.requirement || task.decision) && (
           <section className="flex flex-col gap-3">

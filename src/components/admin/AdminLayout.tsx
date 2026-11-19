@@ -33,7 +33,7 @@ const AdminLayout = () => {
       <div className="flex min-w-0 flex-1 flex-col bg-surface">
         <nav
           aria-label="현재 위치"
-          className="flex h-14 shrink-0 items-center border-b border-line px-8"
+          className="sticky top-0 z-10 flex h-14 shrink-0 items-center border-b border-line bg-surface px-8"
         >
           <ol className="flex items-center gap-2 text-[13px] leading-normal">
             {crumbs.map((crumb, index) => {
@@ -61,7 +61,7 @@ const AdminLayout = () => {
             })}
           </ol>
         </nav>
-        <main className="flex-1">
+        <main className="flex-1 [--page-sticky-top:3.5rem] [--page-top:2.5rem] [--page-x:2rem]">
           <Outlet />
         </main>
       </div>

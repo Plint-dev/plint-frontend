@@ -10,6 +10,7 @@ import {
 } from '@/components/admin/adminNoticeLabels';
 import NoticePreviewDialog from '@/components/admin/NoticePreviewDialog';
 import Button from '@/components/ui/Button';
+import PageTop from '@/components/layout/PageTop';
 import { cn } from '@/lib/cn';
 
 import type { NoticeListViewItem } from '@/components/home/dashboard/NoticeView';
@@ -96,17 +97,19 @@ const NoticeEditor = ({
   };
 
   return (
-    <div className="flex flex-col gap-5 p-8">
-      <div className="flex flex-col gap-1 leading-normal">
-        <Link
-          to="/admin/notices"
-          className="self-start text-[13px] font-medium text-fg-sub hover:underline"
-        >
-          ← 공지 목록
-        </Link>
-        <h1 className="text-[22px] font-bold">{heading}</h1>
-        {meta && <p className="text-[13px] text-fg-sub">{meta}</p>}
-      </div>
+    <div className="flex flex-col gap-5 p-8 [--page-top:2rem]">
+      <PageTop>
+        <div className="flex flex-col gap-1 leading-normal">
+          <Link
+            to="/admin/notices"
+            className="self-start text-[13px] font-medium text-fg-sub hover:underline"
+          >
+            ← 공지 목록
+          </Link>
+          <h1 className="text-[22px] font-bold">{heading}</h1>
+          {meta && <p className="text-[13px] text-fg-sub">{meta}</p>}
+        </div>
+      </PageTop>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
         <fieldset className="flex flex-col gap-2">

@@ -6,6 +6,7 @@ import { formatDay } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
 import { useJobPost } from '@/features/matching/hooks';
 import { getErrorMessage } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
@@ -59,39 +60,41 @@ const TeamPostPage = () => {
 
   return (
     <div className="flex flex-col gap-5">
-      <Link
-        to="/find-team"
-        className="self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
-      >
-        ← 공고 목록
-      </Link>
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-            {post.teamName}
-          </h1>
-          <p className="text-[13px] leading-normal text-fg-sub">
-            {post.deadline && `${formatDay(post.deadline)} 마감 · `}
-            {STATUS_TEXT[post.status]}
-          </p>
+      <PageTop gap={5} bleed>
+        <Link
+          to="/find-team"
+          className="self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
+        >
+          ← 공고 목록
+        </Link>
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+              {post.teamName}
+            </h1>
+            <p className="text-[13px] leading-normal text-fg-sub">
+              {post.deadline && `${formatDay(post.deadline)} 마감 · `}
+              {STATUS_TEXT[post.status]}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() => setIsReportOpen(true)}
+            >
+              신고
+            </Button>
+            <Button
+              size="lg"
+              disabled={!canApply}
+              onClick={() => navigate(`/find-team/posts/${post.postId}/apply`)}
+            >
+              {post.applied ? '지원함' : '지원하기'}
+            </Button>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            size="lg"
-            onClick={() => setIsReportOpen(true)}
-          >
-            신고
-          </Button>
-          <Button
-            size="lg"
-            disabled={!canApply}
-            onClick={() => navigate(`/find-team/posts/${post.postId}/apply`)}
-          >
-            {post.applied ? '지원함' : '지원하기'}
-          </Button>
-        </div>
-      </div>
+      </PageTop>
 
       <div className="flex items-start gap-4">
         <div className="flex-1 rounded-xl bg-subtle px-4 pt-5 pb-4">

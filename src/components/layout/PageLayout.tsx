@@ -177,7 +177,11 @@ const PageLayout = () => {
           onProjectSelect={selectProject}
           onLogout={() => logout.mutate()}
         />
-        <main key={switchCount} className="flex-1 px-8 py-10">
+        {/* 화면 윗부분 고정(PageTop)이 본문 여백을 덮는 데 쓰는 값 */}
+        <main
+          key={switchCount}
+          className="flex-1 px-8 py-10 [--page-sticky-top:3.5rem] [--page-top:2.5rem] [--page-x:2rem]"
+        >
           <Outlet />
         </main>
         <ConfirmDialog

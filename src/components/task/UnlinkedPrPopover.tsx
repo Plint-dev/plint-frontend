@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 
 import Button from '@/components/ui/Button';
 import Popover from '@/components/ui/Popover';
+import { filterChipClass } from '@/components/ui/filterChip';
 
 import type { ProjectPullRequest } from '@/features/task/types';
 
@@ -41,7 +42,7 @@ const UnlinkedPrPopover = ({
           type="button"
           aria-expanded={isOpen}
           onClick={() => (isOpen ? close() : setIsOpen(true))}
-          className="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-secondary px-3 text-[13px] leading-normal text-fg-sub aria-expanded:bg-surface aria-expanded:outline-[1.5px] aria-expanded:outline-fg"
+          className={filterChipClass()}
         >
           번호 없는 PR
           <span className="font-semibold text-primary">

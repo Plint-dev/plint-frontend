@@ -20,7 +20,11 @@ import type {
 export const issueApi = {
   // ISS-01 이슈 목록 (팀 멤버 누구나)
   getIssues: (projectId: number, params: IssueListParams) =>
-    http.get<IssueListResponse>(`/projects/${projectId}/issues`, { params }),
+    // 여러 값은 status=A&status=B (indexes: null)
+    http.get<IssueListResponse>(`/projects/${projectId}/issues`, {
+      params,
+      paramsSerializer: { indexes: null },
+    }),
   // ISS-02 이슈 올리기
   createIssue: (projectId: number, request: IssueCreateRequest) =>
     http.post<IssueCreateResponse>(`/projects/${projectId}/issues`, request),

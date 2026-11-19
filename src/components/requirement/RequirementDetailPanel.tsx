@@ -31,6 +31,8 @@ interface RequirementDetailPanelProps {
   // 관리자 + 기획만 우선순위를 고를 수 있음. 그 외는 읽기만
   canChangePriority: boolean;
   onPriorityChange: (priority: RequirementPriority) => void;
+  // 패널 닫기 (선택 해제)
+  onClose: () => void;
 }
 
 const PRIORITIES: RequirementPriority[] = ['MUST', 'SHOULD', 'COULD'];
@@ -51,6 +53,7 @@ const RequirementDetailPanel = ({
   isPriorityUpdating,
   canChangePriority,
   onPriorityChange,
+  onClose,
 }: RequirementDetailPanelProps) => {
   const navigate = useNavigate();
   const isDeleted = requirement.deleted;
@@ -84,7 +87,18 @@ const RequirementDetailPanel = ({
           최신 버전에서 삭제된 요구사항입니다.
         </p>
       )}
-      <h2 className="text-[15px] font-semibold">{requirement.label}</h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-[15px] font-semibold">{requirement.label}</h2>
+        {/* 태스크 추가 패널과 같은 닫기 */}
+        <button
+          type="button"
+          aria-label="상세 닫기"
+          onClick={onClose}
+          className="cursor-pointer px-1 text-fg-muted hover:text-fg"
+        >
+          <span aria-hidden="true">✕</span>
+        </button>
+      </div>
       <p
         className={isDeleted ? 'text-sm text-fg-muted line-through' : 'text-sm'}
       >

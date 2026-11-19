@@ -19,6 +19,8 @@ import Select from '@/components/ui/Select';
 import Tabs from '@/components/ui/Tabs';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
+import CreateButton from '@/components/ui/CreateButton';
 import { useMember } from '@/features/auth/member';
 import {
   useApplicantMutations,
@@ -90,7 +92,7 @@ const RecruitPage = () => {
   if (postsQuery.isError) {
     return (
       <div className="flex flex-col gap-6">
-        {title}
+        <PageTop>{title}</PageTop>
         <div className="flex flex-col items-center gap-3 py-20 text-center">
           <p className="text-sm text-fg-sub">
             {getErrorMessage(postsQuery.error)}
@@ -106,7 +108,7 @@ const RecruitPage = () => {
   if (!summary) {
     return (
       <div className="flex flex-col gap-6">
-        {title}
+        <PageTop>{title}</PageTop>
         <div className="flex flex-col items-center gap-4 rounded-xl bg-subtle py-20">
           <p className="text-[15px] leading-normal font-semibold">
             아직 모집 공고가 없어요
@@ -207,118 +209,125 @@ const RecruitPage = () => {
 
   return (
     <div className="flex gap-4">
-      <div className="flex min-w-0 flex-1 flex-col gap-5">
-        <div className="flex items-center justify-between">
-          {title}
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => navigate('/recruit/new')}
-          >
-            공고 작성
-          </Button>
-        </div>
+      {/* 지원자를 고르면 오른쪽에 상세 패널이 붙어 고정 영역은 왼쪽 칸까지만 */}
+      <div
+        className={cn(
+          'flex min-w-0 flex-1 flex-col gap-5',
+          selected && '[--page-x-end:0px]',
+        )}
+      >
+        <PageTop gap={5}>
+          <div className="flex items-center justify-between">
+            {title}
+            <CreateButton onClick={() => navigate('/recruit/new')}>
+              공고 추가
+            </CreateButton>
+          </div>
 
-        <div className="flex items-center gap-3">
-          {posts.length > 1 && (
+          <div className="flex items-center gap-3">
+            {posts.length > 1 && (
+              <Select
+                aria-label="모집 공고"
+                value={String(summary.postId)}
+                options={posts.map((item) => ({
+                  value: String(item.postId),
+                  label: postLabel(item),
+                }))}
+                onChange={(event) => {
+                  setPostId(Number(event.target.value));
+                  setRoleJob(ALL_ROLES);
+                  setSelectedId(null);
+                }}
+              />
+            )}
             <Select
-              aria-label="모집 공고"
-              value={String(summary.postId)}
-              options={posts.map((item) => ({
-                value: String(item.postId),
-                label: postLabel(item),
-              }))}
+              aria-label="모집 역할"
+              value={roleJob}
+              options={[
+                { value: ALL_ROLES, label: '전체 역할' },
+                ...summary.roles.map((role) => ({
+                  value: role.role,
+                  label: `${JOB_LABEL[role.role]} · ${role.headcount}명`,
+                })),
+              ]}
               onChange={(event) => {
-                setPostId(Number(event.target.value));
-                setRoleJob(ALL_ROLES);
+                setRoleJob(event.target.value as typeof roleJob);
                 setSelectedId(null);
               }}
             />
-          )}
-          <Select
-            aria-label="모집 역할"
-            value={roleJob}
-            options={[
-              { value: ALL_ROLES, label: '전체 역할' },
-              ...summary.roles.map((role) => ({
-                value: role.role,
-                label: `${JOB_LABEL[role.role]} · ${role.headcount}명`,
-              })),
-            ]}
-            onChange={(event) => {
-              setRoleJob(event.target.value as typeof roleJob);
+            <span
+              className={cn(
+                'flex items-center gap-1.5 text-xs leading-normal font-medium',
+                isOpen ? 'text-success' : 'text-fg-sub',
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'size-1.5 rounded-full',
+                  isOpen ? 'bg-success' : 'bg-dot-gray',
+                )}
+              />
+              {POST_STATUS_LABEL[summary.status]}
+              {summary.deadline && ` · ${formatDay(summary.deadline)} 마감`}
+            </span>
+            <div className="ml-auto">
+              <Dropdown
+                align="right"
+                triggerClassName="flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-outline bg-surface px-3 text-[13px] leading-normal aria-expanded:border-fg"
+                trigger={<span>공고 관리 ▾</span>}
+              >
+                <DropdownItem
+                  disabled={summary.status === 'CLOSED'}
+                  onClick={() =>
+                    navigate(`/recruit/new?postId=${summary.postId}`)
+                  }
+                >
+                  {summary.status === 'DRAFT' ? '이어서 쓰기' : '공고 수정'}
+                </DropdownItem>
+                <DropdownItem
+                  disabled={summary.status === 'CLOSED'}
+                  onClick={() =>
+                    navigate(`/recruit/new?postId=${summary.postId}&step=2`)
+                  }
+                >
+                  마감일 바꾸기
+                </DropdownItem>
+                <DropdownItem
+                  disabled={!isOpen}
+                  onClick={() => void copyLink()}
+                >
+                  공고 링크 복사
+                </DropdownItem>
+                <DropdownDivider />
+                <DropdownItem
+                  disabled={!isOpen}
+                  onClick={() => setPostingAction('CLOSE')}
+                >
+                  모집 마감
+                </DropdownItem>
+                <DropdownItem
+                  tone="danger"
+                  onClick={() => setPostingAction('DELETE')}
+                >
+                  공고 삭제
+                </DropdownItem>
+              </Dropdown>
+            </div>
+          </div>
+
+          <Tabs
+            items={STAGES.map((value) => ({
+              value,
+              label: `${STAGE_LABEL[value]} ${counts[value] ?? 0}`,
+            }))}
+            value={stage}
+            onChange={(value) => {
+              setStage(value as ApplicantStage);
               setSelectedId(null);
             }}
           />
-          <span
-            className={cn(
-              'flex items-center gap-1.5 text-xs leading-normal font-medium',
-              isOpen ? 'text-success' : 'text-fg-sub',
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                'size-1.5 rounded-full',
-                isOpen ? 'bg-success' : 'bg-dot-gray',
-              )}
-            />
-            {POST_STATUS_LABEL[summary.status]}
-            {summary.deadline && ` · ${formatDay(summary.deadline)} 마감`}
-          </span>
-          <div className="ml-auto">
-            <Dropdown
-              align="right"
-              triggerClassName="flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-outline bg-surface px-3 text-[13px] leading-normal aria-expanded:border-fg"
-              trigger={<span>공고 관리 ▾</span>}
-            >
-              <DropdownItem
-                disabled={summary.status === 'CLOSED'}
-                onClick={() =>
-                  navigate(`/recruit/new?postId=${summary.postId}`)
-                }
-              >
-                {summary.status === 'DRAFT' ? '이어서 쓰기' : '공고 수정'}
-              </DropdownItem>
-              <DropdownItem
-                disabled={summary.status === 'CLOSED'}
-                onClick={() =>
-                  navigate(`/recruit/new?postId=${summary.postId}&step=2`)
-                }
-              >
-                마감일 바꾸기
-              </DropdownItem>
-              <DropdownItem disabled={!isOpen} onClick={() => void copyLink()}>
-                공고 링크 복사
-              </DropdownItem>
-              <DropdownDivider />
-              <DropdownItem
-                disabled={!isOpen}
-                onClick={() => setPostingAction('CLOSE')}
-              >
-                모집 마감
-              </DropdownItem>
-              <DropdownItem
-                tone="danger"
-                onClick={() => setPostingAction('DELETE')}
-              >
-                공고 삭제
-              </DropdownItem>
-            </Dropdown>
-          </div>
-        </div>
-
-        <Tabs
-          items={STAGES.map((value) => ({
-            value,
-            label: `${STAGE_LABEL[value]} ${counts[value] ?? 0}`,
-          }))}
-          value={stage}
-          onChange={(value) => {
-            setStage(value as ApplicantStage);
-            setSelectedId(null);
-          }}
-        />
+        </PageTop>
 
         {applicantsQuery.isError ? (
           <div className="flex flex-col items-center gap-3 py-16 text-center">

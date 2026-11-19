@@ -7,6 +7,7 @@ import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
 import {
   useApplyUpdate,
   useHandleUpdateItem,
@@ -31,7 +32,7 @@ const UPDATE_ERROR_MESSAGES = {
 };
 
 const heading = (
-  <>
+  <PageTop gap={6}>
     <Link
       to="/tasks"
       className="w-fit text-[13px] leading-normal text-fg-sub hover:text-fg"
@@ -41,7 +42,7 @@ const heading = (
     <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
       태스크 갱신안
     </h1>
-  </>
+  </PageTop>
 );
 
 const Message = ({ children }: { children: ReactNode }) => (

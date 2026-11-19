@@ -31,7 +31,8 @@ export const CHANGE_LABEL: Record<RequirementChange, string> = {
 // TODO: 이슈 있음 · 없음, 우선순위 AI 추천만 필터는 REQ-01에 없어 뺌 (백엔드 이슈 요청)
 export type FilterKind = 'CHANGE' | 'PRIORITY';
 
-export type RequirementFilterValues = Partial<Record<FilterKind, string>>;
+// 같은 종류 안에서 여러 값 (서버는 같은 종류를 OR로 거름)
+export type RequirementFilterValues = Partial<Record<FilterKind, string[]>>;
 
 export interface FilterOption {
   value: string;

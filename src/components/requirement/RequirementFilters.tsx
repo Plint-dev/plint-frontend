@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 
 import { FILTER_KINDS } from '@/components/requirement/requirementLabels';
 import Popover from '@/components/ui/Popover';
+import { filterChipClass } from '@/components/ui/filterChip';
 import { cn } from '@/lib/cn';
 
 import type {
@@ -16,10 +17,12 @@ const MENU_ITEM_CLASS =
 
 interface RequirementFiltersProps {
   values: RequirementFilterValues;
-  onChange: (kind: FilterKind, value: string | undefined) => void;
+  // 그 종류에서 고른 값 전체 (비면 그 종류 필터 없음)
+  onChange: (kind: FilterKind, values: string[]) => void;
 }
 
-// 08b + 필터 (이슈 · 변경 · 우선순위) → 고르면 검은 칩 (08d)
+// 08b + 필터 (변경 · 우선순위) → 고르면 종류마다 검은 칩 하나 (08d)
+// 같은 종류에서 여러 값을 고를 수 있음: 목록은 체크 목록이라 눌러도 닫히지 않음
 const RequirementFilters = ({ values, onChange }: RequirementFiltersProps) => {
   // 열린 목록: '+ 필터'면 add, 칩이면 그 종류
   const [openTarget, setOpenTarget] = useState<'add' | FilterKind | null>(null);
@@ -29,33 +32,46 @@ const RequirementFilters = ({ values, onChange }: RequirementFiltersProps) => {
     setAddStep(null);
   }, []);
 
-  const renderOptions = (kind: FilterKind) =>
-    FILTER_KINDS[kind].options.map((option) => (
-      <button
-        key={option.value}
-        type="button"
-        aria-current={values[kind] === option.value || undefined}
-        onClick={() => {
-          onChange(kind, option.value);
-          close();
-        }}
-        className={cn(MENU_ITEM_CLASS, 'text-[13px]')}
-      >
-        {option.label}
-        {values[kind] === option.value && (
-          <span aria-hidden="true" className="ml-auto">
-            ✓
-          </span>
-        )}
-      </button>
-    ));
+  // 고른 값은 ✓, 다시 누르면 해제. 순서는 목록 순서대로
+  const renderOptions = (kind: FilterKind) => {
+    const picked = values[kind] ?? [];
+    return FILTER_KINDS[kind].options.map((option) => {
+      const isPicked = picked.includes(option.value);
+      return (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={isPicked}
+          onClick={() =>
+            onChange(
+              kind,
+              FILTER_KINDS[kind].options
+                .map((item) => item.value)
+                .filter((value) =>
+                  value === option.value ? !isPicked : picked.includes(value),
+                ),
+            )
+          }
+          className={cn(MENU_ITEM_CLASS, 'min-w-40 text-[13px]')}
+        >
+          {option.label}
+          {isPicked && (
+            <span aria-hidden="true" className="ml-auto">
+              ✓
+            </span>
+          )}
+        </button>
+      );
+    });
+  };
 
   return (
     <>
-      {KINDS.filter((kind) => values[kind]).map((kind) => {
-        const option = FILTER_KINDS[kind].options.find(
-          (item) => item.value === values[kind],
-        );
+      {KINDS.filter((kind) => (values[kind] ?? []).length > 0).map((kind) => {
+        const pickedLabels = FILTER_KINDS[kind].options
+          .filter((item) => values[kind]?.includes(item.value))
+          .map((item) => item.label)
+          .join(' · ');
         return (
           <Popover
             key={kind}
@@ -71,12 +87,12 @@ const RequirementFilters = ({ values, onChange }: RequirementFiltersProps) => {
                   }
                   className="cursor-pointer py-1 pl-3"
                 >
-                  {FILTER_KINDS[kind].label}: {option?.label}
+                  {FILTER_KINDS[kind].label}: {pickedLabels}
                 </button>
                 <button
                   type="button"
                   aria-label={`${FILTER_KINDS[kind].label} 필터 지우기`}
-                  onClick={() => onChange(kind, undefined)}
+                  onClick={() => onChange(kind, [])}
                   className="flex h-full cursor-pointer items-center pr-2.5 pl-2"
                 >
                   <span aria-hidden="true" className="text-sm">
@@ -101,12 +117,7 @@ const RequirementFilters = ({ values, onChange }: RequirementFiltersProps) => {
             onClick={() =>
               openTarget === 'add' ? close() : setOpenTarget('add')
             }
-            className={cn(
-              'flex h-8 cursor-pointer items-center rounded-lg px-3 text-[13px] leading-normal text-fg-sub',
-              openTarget === 'add'
-                ? 'bg-surface text-fg outline-[1.5px] outline-fg'
-                : 'bg-secondary',
-            )}
+            className={filterChipClass()}
           >
             + 필터
           </button>
@@ -132,8 +143,7 @@ const RequirementFilters = ({ values, onChange }: RequirementFiltersProps) => {
               <button
                 key={kind}
                 type="button"
-                // 이미 칩으로 고른 조건은 다시 고를 수 없음 (칩에서 바꿈)
-                disabled={Boolean(values[kind])}
+                // 이미 고른 종류도 다시 들어가 값을 더하거나 뺄 수 있음
                 onClick={() => setAddStep(kind)}
                 className={cn(MENU_ITEM_CLASS, 'py-2.5')}
               >

@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router';
 
 import Button from '@/components/ui/Button';
+import PageTop from '@/components/layout/PageTop';
 import { getGreetingName, useMember } from '@/features/auth/member';
 import { cn } from '@/lib/cn';
 import { MOCK_WELCOME } from '@/mocks/welcome';
@@ -62,9 +63,11 @@ const WelcomePage = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-        {data.teamName}에 합류했어요, {firstName} 님
-      </h1>
+      <PageTop>
+        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+          {data.teamName}에 합류했어요, {firstName} 님
+        </h1>
+      </PageTop>
 
       <Card
         title={`프로젝트 요약 · ${project.name}`}

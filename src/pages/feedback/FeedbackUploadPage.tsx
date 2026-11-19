@@ -12,6 +12,7 @@ import {
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
 import { useMember } from '@/features/auth/member';
 import { cn } from '@/lib/cn';
 import { canManageFeedback } from '@/lib/permission';
@@ -136,17 +137,19 @@ const FeedbackUploadPage = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-          CSV 올리기
-        </h1>
-        <Link
-          to="/feedback"
-          className="self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
-        >
-          ← 사용자 피드백
-        </Link>
-      </div>
+      <PageTop>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+            CSV 올리기
+          </h1>
+          <Link
+            to="/feedback"
+            className="self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
+          >
+            ← 사용자 피드백
+          </Link>
+        </div>
+      </PageTop>
 
       <input
         ref={fileInputRef}

@@ -5,6 +5,7 @@ import HomeSettingTab from '@/components/mypage/HomeSettingTab';
 import MyInfoTab from '@/components/mypage/MyInfoTab';
 import ProfileHeader from '@/components/mypage/ProfileHeader';
 import Tabs from '@/components/ui/Tabs';
+import PageTop from '@/components/layout/PageTop';
 import { useLogout } from '@/features/auth/hooks';
 import { getGreetingName, useMember } from '@/features/auth/member';
 
@@ -30,7 +31,7 @@ const MyPage = () => {
 
   return (
     <div className="flex flex-col gap-9">
-      <div className="flex flex-col gap-6">
+      <PageTop gap={6}>
         <ProfileHeader
           name={me.name}
           email={me.email}
@@ -46,7 +47,7 @@ const MyPage = () => {
             })
           }
         />
-      </div>
+      </PageTop>
 
       <div
         role="tabpanel"

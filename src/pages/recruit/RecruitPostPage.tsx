@@ -19,6 +19,7 @@ import Switch from '@/components/ui/Switch';
 import Textarea from '@/components/ui/Textarea';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
 import { useMember } from '@/features/auth/member';
 import { useJobPost, usePostMutations } from '@/features/matching/hooks';
 import { MAX_QUESTIONS } from '@/features/matching/types';
@@ -214,386 +215,394 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
     );
 
   return (
-    <div className="flex w-[640px] max-w-full flex-col gap-5">
-      <button
-        type="button"
-        onClick={() => setIsLeaveOpen(true)}
-        className="cursor-pointer self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
-      >
-        ← 팀원 모집
-      </button>
-      <div className="flex flex-col gap-3">
-        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-          {isPublished ? '모집 공고 수정' : '모집 공고 작성'}
-        </h1>
-        <ol aria-label="작성 단계" className="flex items-center gap-2">
-          <li
-            className={stepClass(1)}
-            aria-current={step === 1 ? 'step' : undefined}
-          >
-            <span className={stepNumberClass(1)}>1</span>
-            모집 내용
-          </li>
-          <li aria-hidden="true" className="h-px w-5 bg-line" />
-          <li
-            className={stepClass(2)}
-            aria-current={step === 2 ? 'step' : undefined}
-          >
-            <span className={stepNumberClass(2)}>2</span>
-            지원 양식 · 마감
-          </li>
-        </ol>
-      </div>
-
-      {step === 1 ? (
-        <>
-          <FormCard title="모집 역할과 인원">
-            <ul className="flex flex-col gap-2">
-              {roles.map((role, index) => (
-                <li key={index} className="flex items-center gap-2">
-                  <div className="flex-1">
-                    <Select
-                      variant="dialog"
-                      aria-label={`모집 역할 ${index + 1}`}
-                      value={role.role}
-                      options={JOB_OPTIONS}
-                      onChange={(event) => {
-                        setRoles(
-                          roles.map((item, i) =>
-                            i === index
-                              ? { ...item, role: event.target.value as Job }
-                              : item,
-                          ),
-                        );
-                        setErrors({ ...errors, roles: undefined });
-                      }}
-                    />
-                  </div>
-                  <div className="w-[92px]">
-                    <Select
-                      variant="dialog"
-                      aria-label={`모집 인원 ${index + 1}`}
-                      value={String(role.headcount)}
-                      options={COUNT_OPTIONS}
-                      onChange={(event) =>
-                        setRoles(
-                          roles.map((item, i) =>
-                            i === index
-                              ? {
-                                  ...item,
-                                  headcount: Number(event.target.value),
-                                }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setRoles(roles.filter((_, i) => i !== index))
-                    }
-                    className="w-12 cursor-pointer text-[13px] text-fg-sub hover:text-fg"
-                  >
-                    삭제
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <button
-              type="button"
-              onClick={() => {
-                const unused = JOB_OPTIONS.find(
-                  (option) => !roles.some((role) => role.role === option.value),
-                );
-                setRoles([
-                  ...roles,
-                  { role: unused?.value ?? 'FRONTEND', headcount: 1 },
-                ]);
-                setErrors({ ...errors, roles: undefined });
-              }}
-              className="cursor-pointer self-start text-[13px] leading-normal font-medium text-primary"
+    <div className="flex flex-col gap-5">
+      <PageTop gap={5}>
+        <button
+          type="button"
+          onClick={() => setIsLeaveOpen(true)}
+          className="cursor-pointer self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
+        >
+          ← 팀원 모집
+        </button>
+        <div className="flex flex-col gap-3">
+          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+            {isPublished ? '모집 공고 수정' : '모집 공고 작성'}
+          </h1>
+          <ol aria-label="작성 단계" className="flex items-center gap-2">
+            <li
+              className={stepClass(1)}
+              aria-current={step === 1 ? 'step' : undefined}
             >
-              + 역할 추가
-            </button>
-            {errors.roles && (
-              <p role="alert" className="text-xs leading-normal text-danger">
-                {errors.roles}
-              </p>
-            )}
-          </FormCard>
-
-          <FormCard title="프로젝트">
-            <Textarea
-              variant="dialog"
-              label="프로젝트 소개"
-              rows={3}
-              value={intro}
-              error={errors.intro}
-              onChange={(event) => {
-                setIntro(event.target.value);
-                setErrors({ ...errors, intro: undefined });
-              }}
-            />
-            <div className="flex flex-col gap-2">
-              <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
-                진행 단계
-              </span>
-              <ChoiceChips
-                label="진행 단계"
-                options={toOptions(PHASE_LABEL)}
-                value={phase}
-                onChange={setPhase}
-              />
-            </div>
-            <div className="grid grid-cols-[1fr_1fr_120px] items-start gap-2.5">
-              <Input
-                variant="dialog"
-                type="date"
-                label="시작하는 날"
-                value={periodStart}
-                error={errors.period}
-                onChange={(event) => {
-                  setPeriodStart(event.target.value);
-                  setErrors({ ...errors, period: undefined });
+              <span className={stepNumberClass(1)}>1</span>
+              모집 내용
+            </li>
+            <li aria-hidden="true" className="h-px w-5 bg-line" />
+            <li
+              className={stepClass(2)}
+              aria-current={step === 2 ? 'step' : undefined}
+            >
+              <span className={stepNumberClass(2)}>2</span>
+              지원 양식 · 마감
+            </li>
+          </ol>
+        </div>
+      </PageTop>
+      {/* 고정 영역은 화면 끝까지, 작성 칸은 640px */}
+      <div className="flex w-[640px] max-w-full flex-col gap-5">
+        {step === 1 ? (
+          <>
+            <FormCard title="모집 역할과 인원">
+              <ul className="flex flex-col gap-2">
+                {roles.map((role, index) => (
+                  <li key={index} className="flex items-center gap-2">
+                    <div className="flex-1">
+                      <Select
+                        variant="dialog"
+                        aria-label={`모집 역할 ${index + 1}`}
+                        value={role.role}
+                        options={JOB_OPTIONS}
+                        onChange={(event) => {
+                          setRoles(
+                            roles.map((item, i) =>
+                              i === index
+                                ? { ...item, role: event.target.value as Job }
+                                : item,
+                            ),
+                          );
+                          setErrors({ ...errors, roles: undefined });
+                        }}
+                      />
+                    </div>
+                    <div className="w-[92px]">
+                      <Select
+                        variant="dialog"
+                        aria-label={`모집 인원 ${index + 1}`}
+                        value={String(role.headcount)}
+                        options={COUNT_OPTIONS}
+                        onChange={(event) =>
+                          setRoles(
+                            roles.map((item, i) =>
+                              i === index
+                                ? {
+                                    ...item,
+                                    headcount: Number(event.target.value),
+                                  }
+                                : item,
+                            ),
+                          )
+                        }
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRoles(roles.filter((_, i) => i !== index))
+                      }
+                      className="w-12 cursor-pointer text-[13px] text-fg-sub hover:text-fg"
+                    >
+                      삭제
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={() => {
+                  const unused = JOB_OPTIONS.find(
+                    (option) =>
+                      !roles.some((role) => role.role === option.value),
+                  );
+                  setRoles([
+                    ...roles,
+                    { role: unused?.value ?? 'FRONTEND', headcount: 1 },
+                  ]);
+                  setErrors({ ...errors, roles: undefined });
                 }}
-              />
-              <Input
-                variant="dialog"
-                type="date"
-                label="끝나는 날"
-                value={periodEnd}
-                min={periodStart || undefined}
-                onChange={(event) => {
-                  setPeriodEnd(event.target.value);
-                  setErrors({ ...errors, period: undefined });
-                }}
-              />
-              <Input
-                variant="dialog"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                label="주당 시간"
-                placeholder="10"
-                value={hoursPerWeek}
-                error={errors.hours}
-                onChange={(event) => {
-                  setHoursPerWeek(event.target.value);
-                  setErrors({ ...errors, hours: undefined });
-                }}
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
-                근무 형태
-              </span>
-              <ChoiceChips
-                label="근무 형태"
-                options={toOptions(WORK_TYPE_LABEL)}
-                value={workType}
-                onChange={setWorkType}
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
-                필요한 기술
-              </span>
-              <TagInput
-                label="필요한 기술"
-                tags={skills}
-                onChange={(next) => {
-                  setSkills(next);
-                  setErrors({ ...errors, skills: undefined });
-                }}
-              />
-              {errors.skills && (
+                className="cursor-pointer self-start text-[13px] leading-normal font-medium text-primary"
+              >
+                + 역할 추가
+              </button>
+              {errors.roles && (
                 <p role="alert" className="text-xs leading-normal text-danger">
-                  {errors.skills}
+                  {errors.roles}
                 </p>
               )}
-            </div>
-          </FormCard>
+            </FormCard>
 
-          <div className="flex gap-2">
-            {!isPublished && (
+            <FormCard title="프로젝트">
+              <Textarea
+                variant="dialog"
+                label="프로젝트 소개"
+                rows={3}
+                value={intro}
+                error={errors.intro}
+                onChange={(event) => {
+                  setIntro(event.target.value);
+                  setErrors({ ...errors, intro: undefined });
+                }}
+              />
+              <div className="flex flex-col gap-2">
+                <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
+                  진행 단계
+                </span>
+                <ChoiceChips
+                  label="진행 단계"
+                  options={toOptions(PHASE_LABEL)}
+                  value={phase}
+                  onChange={setPhase}
+                />
+              </div>
+              <div className="grid grid-cols-[1fr_1fr_120px] items-start gap-2.5">
+                <Input
+                  variant="dialog"
+                  type="date"
+                  label="시작하는 날"
+                  value={periodStart}
+                  error={errors.period}
+                  onChange={(event) => {
+                    setPeriodStart(event.target.value);
+                    setErrors({ ...errors, period: undefined });
+                  }}
+                />
+                <Input
+                  variant="dialog"
+                  type="date"
+                  label="끝나는 날"
+                  value={periodEnd}
+                  min={periodStart || undefined}
+                  onChange={(event) => {
+                    setPeriodEnd(event.target.value);
+                    setErrors({ ...errors, period: undefined });
+                  }}
+                />
+                <Input
+                  variant="dialog"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  label="주당 시간"
+                  placeholder="10"
+                  value={hoursPerWeek}
+                  error={errors.hours}
+                  onChange={(event) => {
+                    setHoursPerWeek(event.target.value);
+                    setErrors({ ...errors, hours: undefined });
+                  }}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
+                  근무 형태
+                </span>
+                <ChoiceChips
+                  label="근무 형태"
+                  options={toOptions(WORK_TYPE_LABEL)}
+                  value={workType}
+                  onChange={setWorkType}
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
+                  필요한 기술
+                </span>
+                <TagInput
+                  label="필요한 기술"
+                  tags={skills}
+                  onChange={(next) => {
+                    setSkills(next);
+                    setErrors({ ...errors, skills: undefined });
+                  }}
+                />
+                {errors.skills && (
+                  <p
+                    role="alert"
+                    className="text-xs leading-normal text-danger"
+                  >
+                    {errors.skills}
+                  </p>
+                )}
+              </div>
+            </FormCard>
+
+            <div className="flex gap-2">
+              {!isPublished && (
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  isLoading={isSubmitting}
+                  onClick={handleDraftSave}
+                >
+                  임시 저장
+                </Button>
+              )}
+              <Button
+                size="lg"
+                onClick={() => {
+                  if (validateStep1()) setStep(2);
+                }}
+              >
+                다음
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <FormCard title="지원 양식">
+              <div className="flex items-center justify-between border-b border-line pb-3">
+                <span className="text-sm leading-normal">면접</span>
+                <SegmentedControl
+                  label="면접"
+                  options={[
+                    { value: 'YES', label: '있음' },
+                    { value: 'NO', label: '없음' },
+                  ]}
+                  value={hasInterview ? 'YES' : 'NO'}
+                  onChange={(value) => setHasInterview(value === 'YES')}
+                  size="sm"
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <span className={FIELD_LABEL_CLASS}>
+                  팀이 직접 넣는 질문 (최대 {MAX_QUESTIONS}개)
+                </span>
+                {questions.map((question, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <div className="flex-1">
+                      <Input
+                        variant="dialog"
+                        aria-label={`질문 ${index + 1}`}
+                        value={question}
+                        onChange={(event) =>
+                          setQuestions(
+                            questions.map((item, i) =>
+                              i === index ? event.target.value : item,
+                            ),
+                          )
+                        }
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setQuestions(questions.filter((_, i) => i !== index))
+                      }
+                      className="w-12 cursor-pointer text-[13px] text-fg-sub hover:text-fg"
+                    >
+                      삭제
+                    </button>
+                  </div>
+                ))}
+                {questions.length < MAX_QUESTIONS && (
+                  <button
+                    type="button"
+                    onClick={() => setQuestions([...questions, ''])}
+                    className="cursor-pointer self-start text-[13px] leading-normal font-medium text-primary"
+                  >
+                    + 질문 추가
+                  </button>
+                )}
+              </div>
+            </FormCard>
+
+            <FormCard title="마감과 공개">
+              <div className="w-[240px]">
+                <Input
+                  variant="dialog"
+                  type="date"
+                  label="모집 마감일"
+                  value={deadline}
+                  error={errors.deadline}
+                  onChange={(event) => {
+                    setDeadline(event.target.value);
+                    setErrors({});
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm leading-normal">공고 열기</span>
+                <Switch
+                  label="공고 열기"
+                  checked={isOpen}
+                  disabled={status === 'CLOSED'}
+                  onChange={setIsOpen}
+                />
+              </div>
+            </FormCard>
+
+            <div className="flex gap-2">
+              <Button variant="secondary" size="lg" onClick={() => setStep(1)}>
+                이전
+              </Button>
               <Button
                 variant="secondary"
                 size="lg"
-                isLoading={isSubmitting}
-                onClick={handleDraftSave}
+                onClick={() => setIsPreviewOpen(true)}
               >
-                임시 저장
+                미리 보기
               </Button>
-            )}
-            <Button
-              size="lg"
-              onClick={() => {
-                if (validateStep1()) setStep(2);
-              }}
-            >
-              다음
-            </Button>
-          </div>
-        </>
-      ) : (
-        <>
-          <FormCard title="지원 양식">
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <span className="text-sm leading-normal">면접</span>
-              <SegmentedControl
-                label="면접"
-                options={[
-                  { value: 'YES', label: '있음' },
-                  { value: 'NO', label: '없음' },
-                ]}
-                value={hasInterview ? 'YES' : 'NO'}
-                onChange={(value) => setHasInterview(value === 'YES')}
-                size="sm"
-              />
+              <Button size="lg" isLoading={isSubmitting} onClick={handleSubmit}>
+                {isPublished ? '저장' : '공고 올리기'}
+              </Button>
             </div>
-            <div className="flex flex-col gap-2">
-              <span className={FIELD_LABEL_CLASS}>
-                팀이 직접 넣는 질문 (최대 {MAX_QUESTIONS}개)
-              </span>
-              {questions.map((question, index) => (
-                <div key={index} className="flex items-center gap-2">
-                  <div className="flex-1">
-                    <Input
-                      variant="dialog"
-                      aria-label={`질문 ${index + 1}`}
-                      value={question}
-                      onChange={(event) =>
-                        setQuestions(
-                          questions.map((item, i) =>
-                            i === index ? event.target.value : item,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setQuestions(questions.filter((_, i) => i !== index))
-                    }
-                    className="w-12 cursor-pointer text-[13px] text-fg-sub hover:text-fg"
-                  >
-                    삭제
-                  </button>
-                </div>
-              ))}
-              {questions.length < MAX_QUESTIONS && (
-                <button
-                  type="button"
-                  onClick={() => setQuestions([...questions, ''])}
-                  className="cursor-pointer self-start text-[13px] leading-normal font-medium text-primary"
-                >
-                  + 질문 추가
-                </button>
-              )}
-            </div>
-          </FormCard>
+          </>
+        )}
 
-          <FormCard title="마감과 공개">
-            <div className="w-[240px]">
-              <Input
-                variant="dialog"
-                type="date"
-                label="모집 마감일"
-                value={deadline}
-                error={errors.deadline}
-                onChange={(event) => {
-                  setDeadline(event.target.value);
-                  setErrors({});
-                }}
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm leading-normal">공고 열기</span>
-              <Switch
-                label="공고 열기"
-                checked={isOpen}
-                disabled={status === 'CLOSED'}
-                onChange={setIsOpen}
-              />
-            </div>
-          </FormCard>
-
-          <div className="flex gap-2">
-            <Button variant="secondary" size="lg" onClick={() => setStep(1)}>
-              이전
-            </Button>
-            <Button
-              variant="secondary"
-              size="lg"
-              onClick={() => setIsPreviewOpen(true)}
-            >
-              미리 보기
-            </Button>
-            <Button size="lg" isLoading={isSubmitting} onClick={handleSubmit}>
-              {isPublished ? '저장' : '공고 올리기'}
-            </Button>
-          </div>
-        </>
-      )}
-
-      <Modal
-        isOpen={isPreviewOpen}
-        onClose={() => setIsPreviewOpen(false)}
-        labelledBy="posting-preview-title"
-        className="flex w-[560px] flex-col gap-4"
-      >
-        <div className="flex flex-col gap-0.5">
-          <h2
-            id="posting-preview-title"
-            className="text-lg leading-normal font-semibold"
-          >
-            {team.teamName}
-          </h2>
-          <p className="text-xs leading-normal text-fg-sub">
-            팀 찾기에서 지원자가 보는 내용이에요
-            {deadline && ` · ${deadline.slice(5).replace('-', '/')} 마감`}
-          </p>
-        </div>
-        <PostingSummary
-          posting={{
-            intro,
-            roles,
-            stage: phase,
-            period:
-              periodStart && periodEnd
-                ? { start: periodStart, end: periodEnd }
-                : null,
-            workType,
-            hoursPerWeek: hoursPerWeek ? Number(hoursPerWeek) : null,
-            skills,
-          }}
-        />
-        <Button
-          variant="secondary"
-          size="md"
-          className="self-end"
-          onClick={() => setIsPreviewOpen(false)}
+        <Modal
+          isOpen={isPreviewOpen}
+          onClose={() => setIsPreviewOpen(false)}
+          labelledBy="posting-preview-title"
+          className="flex w-[560px] flex-col gap-4"
         >
-          닫기
-        </Button>
-      </Modal>
+          <div className="flex flex-col gap-0.5">
+            <h2
+              id="posting-preview-title"
+              className="text-lg leading-normal font-semibold"
+            >
+              {team.teamName}
+            </h2>
+            <p className="text-xs leading-normal text-fg-sub">
+              팀 찾기에서 지원자가 보는 내용이에요
+              {deadline && ` · ${deadline.slice(5).replace('-', '/')} 마감`}
+            </p>
+          </div>
+          <PostingSummary
+            posting={{
+              intro,
+              roles,
+              stage: phase,
+              period:
+                periodStart && periodEnd
+                  ? { start: periodStart, end: periodEnd }
+                  : null,
+              workType,
+              hoursPerWeek: hoursPerWeek ? Number(hoursPerWeek) : null,
+              skills,
+            }}
+          />
+          <Button
+            variant="secondary"
+            size="md"
+            className="self-end"
+            onClick={() => setIsPreviewOpen(false)}
+          >
+            닫기
+          </Button>
+        </Modal>
 
-      <ConfirmDialog
-        isOpen={isLeaveOpen}
-        title="작성 중인 공고를 두고 나갈까요?"
-        description={
-          isPublished
-            ? '저장하지 않은 내용은 사라져요.'
-            : '임시 저장하지 않은 내용은 사라져요.'
-        }
-        confirmLabel="나가기"
-        cancelLabel="계속 쓰기"
-        onConfirm={() => navigate('/recruit')}
-        onCancel={() => setIsLeaveOpen(false)}
-      />
+        <ConfirmDialog
+          isOpen={isLeaveOpen}
+          title="작성 중인 공고를 두고 나갈까요?"
+          description={
+            isPublished
+              ? '저장하지 않은 내용은 사라져요.'
+              : '임시 저장하지 않은 내용은 사라져요.'
+          }
+          confirmLabel="나가기"
+          cancelLabel="계속 쓰기"
+          onConfirm={() => navigate('/recruit')}
+          onCancel={() => setIsLeaveOpen(false)}
+        />
+      </div>
     </div>
   );
 };

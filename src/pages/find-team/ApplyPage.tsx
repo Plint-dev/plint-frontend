@@ -9,6 +9,7 @@ import Select from '@/components/ui/Select';
 import Textarea from '@/components/ui/Textarea';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
 import {
   useApplication,
   useApplicationMutations,
@@ -112,35 +113,37 @@ const ApplyForm = ({ post, profile, draft }: ApplyFormProps) => {
 
   return (
     <div className="mx-auto flex w-[580px] max-w-full flex-col gap-5">
-      <Link
-        to={`/find-team/posts/${post.postId}`}
-        className="self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
-      >
-        ← {post.teamName}
-      </Link>
-      <div className="flex flex-col gap-1">
-        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-          지원서 작성
-        </h1>
-        {post.roles.length > 1 ? (
-          <div className="flex items-center gap-2 text-[13px] leading-normal text-fg-sub">
-            지원 역할
-            <Select
-              aria-label="지원 역할"
-              value={String(postRoleId)}
-              options={post.roles.map((item) => ({
-                value: String(item.postRoleId),
-                label: JOB_LABEL[item.role],
-              }))}
-              onChange={(event) => setPostRoleId(Number(event.target.value))}
-            />
-          </div>
-        ) : (
-          <p className="text-[13px] leading-normal text-fg-sub">
-            지원 역할 · {role ? JOB_LABEL[role.role] : '-'}
-          </p>
-        )}
-      </div>
+      <PageTop gap={5} bleed>
+        <Link
+          to={`/find-team/posts/${post.postId}`}
+          className="self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
+        >
+          ← {post.teamName}
+        </Link>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+            지원서 작성
+          </h1>
+          {post.roles.length > 1 ? (
+            <div className="flex items-center gap-2 text-[13px] leading-normal text-fg-sub">
+              지원 역할
+              <Select
+                aria-label="지원 역할"
+                value={String(postRoleId)}
+                options={post.roles.map((item) => ({
+                  value: String(item.postRoleId),
+                  label: JOB_LABEL[item.role],
+                }))}
+                onChange={(event) => setPostRoleId(Number(event.target.value))}
+              />
+            </div>
+          ) : (
+            <p className="text-[13px] leading-normal text-fg-sub">
+              지원 역할 · {role ? JOB_LABEL[role.role] : '-'}
+            </p>
+          )}
+        </div>
+      </PageTop>
 
       <section className="flex flex-col gap-3 rounded-xl bg-subtle px-4 pt-4 pb-4 text-[13px] leading-normal">
         <div className="flex items-center justify-between">

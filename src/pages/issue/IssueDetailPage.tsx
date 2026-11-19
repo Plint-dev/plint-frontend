@@ -20,6 +20,7 @@ import Button from '@/components/ui/Button';
 import StatusDot from '@/components/ui/StatusDot';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
 import { useMember } from '@/features/auth/member';
 import {
   useDecideIssue,
@@ -197,38 +198,40 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link
-        to="/issues"
-        className="w-fit text-sm leading-normal text-fg-sub hover:text-fg"
-      >
-        ← 이슈·결정 · {issue.label}
-      </Link>
+      <PageTop gap={6}>
+        <Link
+          to="/issues"
+          className="w-fit text-sm leading-normal text-fg-sub hover:text-fg"
+        >
+          ← 이슈·결정 · {issue.label}
+        </Link>
 
-      <div className="flex flex-col gap-4">
-        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-          {issue.title}
-        </h1>
-        <div className="flex flex-wrap items-center gap-2.5">
-          {detectType && (
-            <StatusDot
-              color={DETECT_TYPE[detectType].color}
-              label={DETECT_TYPE[detectType].label}
-            />
-          )}
-          {issue.severity && (
-            <StatusDot
-              color={SEVERITY[issue.severity].color}
-              label={SEVERITY[issue.severity].label}
-            />
-          )}
-          <StatusDot color="gray" label={ISSUE_TYPE_LABEL[issue.issueType]} />
-          {isPending && dDay !== null && dDay <= 0 && (
-            <span className="rounded bg-conflict px-2 py-0.5 text-xs leading-normal font-medium text-white">
-              {dDay === 0 ? '오늘 마감' : '기한 지남'}
-            </span>
-          )}
+        <div className="flex flex-col gap-4">
+          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+            {issue.title}
+          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {detectType && (
+              <StatusDot
+                color={DETECT_TYPE[detectType].color}
+                label={DETECT_TYPE[detectType].label}
+              />
+            )}
+            {issue.severity && (
+              <StatusDot
+                color={SEVERITY[issue.severity].color}
+                label={SEVERITY[issue.severity].label}
+              />
+            )}
+            <StatusDot color="gray" label={ISSUE_TYPE_LABEL[issue.issueType]} />
+            {isPending && dDay !== null && dDay <= 0 && (
+              <span className="rounded bg-conflict px-2 py-0.5 text-xs leading-normal font-medium text-white">
+                {dDay === 0 ? '오늘 마감' : '기한 지남'}
+              </span>
+            )}
+          </div>
         </div>
-      </div>
+      </PageTop>
 
       <div className="flex items-start gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-10">
@@ -340,7 +343,8 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
           )}
         </div>
 
-        <div className="sticky top-20 w-[300px] shrink-0">
+        {/* 고정된 윗부분 바로 아래(+24px)에 붙어 따라옴 */}
+        <div className="sticky top-[calc(var(--page-sticky-top)+var(--page-top-height,0px)+1.5rem)] w-[300px] shrink-0">
           <IssueInfoPanel
             issue={issue}
             opinionRow={

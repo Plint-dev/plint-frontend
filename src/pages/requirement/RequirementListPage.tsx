@@ -9,8 +9,12 @@ import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Button from '@/components/ui/Button';
 import Dropdown from '@/components/ui/Dropdown';
 import DropdownItem from '@/components/ui/DropdownItem';
+import PageSizeSelect from '@/components/ui/PageSizeSelect';
 import Pagination from '@/components/ui/Pagination';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
+import PageTop from '@/components/layout/PageTop';
+import { FILTER_CHIP_CLASS, filterChipClass } from '@/components/ui/filterChip';
+import CreateButton from '@/components/ui/CreateButton';
 import { useMember } from '@/features/auth/member';
 import { useVersionSections, useVersions } from '@/features/document/hooks';
 import {
@@ -20,6 +24,9 @@ import {
   useUpdatePriority,
 } from '@/features/requirement/hooks';
 import { useCurrentProject } from '@/features/team/hooks';
+import { cn } from '@/lib/cn';
+import { scrollPageTop } from '@/lib/scrollPageTop';
+import { usePageSize } from '@/lib/usePageSize';
 import { getErrorMessage } from '@/lib/apiError';
 import {
   canAddRequirement,
@@ -55,12 +62,8 @@ const SORT_PARAM: Record<SortKey, RequirementSort> = {
   ISSUE: 'issueCount',
 };
 
-const PAGE_SIZE = 6;
 // 검색어는 입력을 멈추고 잠시 뒤에 보냄 (글자마다 요청하지 않게)
 const SEARCH_DELAY_MS = 300;
-
-const CHIP_CLASS =
-  'flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-secondary px-3 text-[13px] leading-normal text-fg-sub aria-expanded:bg-surface aria-expanded:text-fg aria-expanded:outline-[1.5px] aria-expanded:outline-fg';
 
 const useDebouncedValue = <T,>(value: T, delayMs: number) => {
   const [debounced, setDebounced] = useState(value);
@@ -121,7 +124,10 @@ const RequirementListContent = ({ projectId }: { projectId: number }) => {
   const [filters, setFilters] = useState<RequirementFilterValues>({});
   const [sort, setSort] = useState<SortKey>('RECENT');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = usePageSize('requirements');
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // 사용자가 상세 패널을 닫았으면 페이지 · 개수 · 조건이 바뀌어도 닫힌 채로 (목록에서 다시 누르면 열림)
+  const [isPanelClosed, setIsPanelClosed] = useState(false);
   const searchQuery = useDebouncedValue(query.trim(), SEARCH_DELAY_MS);
   // 검색어는 실제로 보낼 때(입력을 멈춘 뒤) 첫 페이지로 (글자마다 이전 검색어로 한 번 더 부르지 않게)
   const [lastSearch, setLastSearch] = useState(searchQuery);
@@ -135,13 +141,16 @@ const RequirementListContent = ({ projectId }: { projectId: number }) => {
     q: searchQuery || undefined,
     field: field === 'ALL' ? undefined : field,
     section: section ?? undefined,
-    change: filters.CHANGE ? [filters.CHANGE as RequirementChange] : undefined,
-    priority: filters.PRIORITY
-      ? [filters.PRIORITY as RequirementPriority]
+    // 같은 종류의 여러 값은 change=A&change=B (api의 paramsSerializer)
+    change: filters.CHANGE?.length
+      ? (filters.CHANGE as RequirementChange[])
+      : undefined,
+    priority: filters.PRIORITY?.length
+      ? (filters.PRIORITY as RequirementPriority[])
       : undefined,
     sort: SORT_PARAM[sort],
     page,
-    size: PAGE_SIZE,
+    size: pageSize,
   };
   const listQuery = useRequirements(projectId, params);
   const updatePriority = useUpdatePriority(projectId);
@@ -159,25 +168,52 @@ const RequirementListContent = ({ projectId }: { projectId: number }) => {
   if (list && list.page === page && page > totalPages) {
     setPage(totalPages);
   }
-  // 고른 요구사항이 목록에서 빠지면(필터 · 페이지) 지금 페이지 첫 요구사항을 보여 줌
-  const selected =
-    items.find((item) => item.requirementId === selectedId) ?? items[0];
+  // 고른 요구사항이 목록에서 빠지면(필터 · 페이지) 지금 페이지 첫 요구사항을 보여 줌 (패널을 닫았으면 없음)
+  const selected = isPanelClosed
+    ? undefined
+    : (items.find((item) => item.requirementId === selectedId) ?? items[0]);
+  const isPanelOpen = Boolean(selected);
+
+  const closePanel = () => {
+    setIsPanelClosed(true);
+    setSelectedId(null);
+  };
+  const openRequirement = (requirementId: number) => {
+    setSelectedId(requirementId);
+    setIsPanelClosed(false);
+  };
+
+  // Esc로 패널 닫기. 열린 창 · 펼친 목록이 있으면 그쪽이 먼저 닫히게 둠
+  useEffect(() => {
+    if (!isPanelOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('dialog[open], [aria-expanded="true"]')) {
+        return;
+      }
+      setIsPanelClosed(true);
+      setSelectedId(null);
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isPanelOpen]);
   const detailQuery = useRequirement(selected?.requirementId);
   const detail =
     detailQuery.data?.requirementId === selected?.requirementId
       ? detailQuery.data
       : undefined;
 
-  // 조건이 바뀌면 첫 페이지 · 첫 요구사항부터
+  // 조건이 바뀌면 첫 페이지 · 첫 요구사항부터, 본문 맨 위로
   const resetPosition = () => {
     setPage(1);
     setSelectedId(null);
+    scrollPageTop();
   };
 
-  const handleFilterChange = (kind: FilterKind, value: string | undefined) => {
+  const handleFilterChange = (kind: FilterKind, values: string[]) => {
     setFilters((prev) => {
       const next = { ...prev };
-      if (value) next[kind] = value;
+      if (values.length > 0) next[kind] = values;
       else delete next[kind];
       return next;
     });
@@ -264,104 +300,113 @@ const RequirementListContent = ({ projectId }: { projectId: number }) => {
     // 오른쪽 패널을 화면 끝까지 붙이려고 레이아웃 여백을 상쇄
     <div className="-mx-8 -my-10 flex min-h-[calc(100vh-3.5rem)]">
       <div className="flex min-w-0 flex-1 flex-col gap-5 px-8 py-10">
-        <div className="flex items-center justify-between">
-          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-            요구사항
-          </h1>
-          {canAddRequirement(viewer) && (
-            // 요구사항은 원문에서 문장을 골라 추가함 (04e)
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate('/documents/review')}
-            >
-              요구사항 추가
-            </Button>
-          )}
-        </div>
+        <PageTop>
+          <div className="flex items-center justify-between">
+            <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+              요구사항
+            </h1>
+            {canAddRequirement(viewer) && (
+              // 요구사항은 원문에서 문장을 골라 추가함 (04e)
+              <CreateButton onClick={() => navigate('/documents/review')}>
+                요구사항 추가
+              </CreateButton>
+            )}
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="search"
-            aria-label="요구사항 검색"
-            placeholder="문장, R-번호 검색"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="h-10 w-[200px] rounded-[10px] border border-input-border bg-surface px-3 text-[13px] leading-normal outline-none placeholder:text-fg-sub focus:border-primary"
-          />
-          <Dropdown
-            triggerLabel={`분야, 현재 ${field === 'ALL' ? '전체' : FIELD_LABEL[field]}`}
-            triggerClassName={CHIP_CLASS}
-            trigger={
-              <>
-                분야: {field === 'ALL' ? '전체' : FIELD_LABEL[field]}
-                <ArrowDownIcon size={12} />
-              </>
-            }
-          >
-            {(['ALL', ...Object.values(FIELD)] as const).map((value) => (
-              <DropdownItem
-                key={value}
-                isSelected={field === value}
-                onClick={() => {
-                  setField(value);
-                  resetPosition();
-                }}
-              >
-                {value === 'ALL' ? '전체' : FIELD_LABEL[value]}
-              </DropdownItem>
-            ))}
-          </Dropdown>
-          <Dropdown
-            triggerLabel={`섹션, 현재 ${section ?? '전체'}`}
-            triggerClassName={CHIP_CLASS}
-            trigger={
-              <>
-                {section ? `섹션: ${section}` : '섹션'}
-                <ArrowDownIcon size={12} />
-              </>
-            }
-          >
-            {[null, ...sections].map((value) => (
-              <DropdownItem
-                key={value ?? 'ALL'}
-                isSelected={section === value}
-                onClick={() => {
-                  setSection(value);
-                  resetPosition();
-                }}
-              >
-                {value ?? '전체'}
-              </DropdownItem>
-            ))}
-          </Dropdown>
-          <RequirementFilters values={filters} onChange={handleFilterChange} />
-          <span className="flex-1" />
-          <Dropdown
-            align="right"
-            triggerLabel={`정렬, 현재 ${SORT_LABEL[sort]}`}
-            triggerClassName="flex h-8 cursor-pointer items-center gap-1.5 px-1 text-[13px] leading-normal text-fg-sub"
-            trigger={
-              <>
-                {SORT_LABEL[sort]}
-                <ArrowDownIcon size={14} />
-              </>
-            }
-          >
-            {(Object.keys(SORT_LABEL) as SortKey[]).map((value) => (
-              <DropdownItem
-                key={value}
-                isSelected={sort === value}
-                onClick={() => {
-                  setSort(value);
-                  resetPosition();
-                }}
-              >
-                {SORT_LABEL[value]}
-              </DropdownItem>
-            ))}
-          </Dropdown>
-        </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Dropdown
+              triggerLabel={`분야, 현재 ${field === 'ALL' ? '전체' : FIELD_LABEL[field]}`}
+              triggerClassName={filterChipClass(field !== 'ALL')}
+              trigger={
+                <>
+                  분야: {field === 'ALL' ? '전체' : FIELD_LABEL[field]}
+                  <ArrowDownIcon size={12} />
+                </>
+              }
+            >
+              {(['ALL', ...Object.values(FIELD)] as const).map((value) => (
+                <DropdownItem
+                  key={value}
+                  isSelected={field === value}
+                  onClick={() => {
+                    setField(value);
+                    resetPosition();
+                  }}
+                >
+                  {value === 'ALL' ? '전체' : FIELD_LABEL[value]}
+                </DropdownItem>
+              ))}
+            </Dropdown>
+            {/* 정렬은 분야 바로 뒤, 필터와 같은 칩에 '정렬:'을 붙여 구분 */}
+            <Dropdown
+              triggerLabel={`정렬, 현재 ${SORT_LABEL[sort]}`}
+              triggerClassName={FILTER_CHIP_CLASS}
+              trigger={
+                <>
+                  정렬: {SORT_LABEL[sort]}
+                  <ArrowDownIcon size={12} />
+                </>
+              }
+            >
+              {(Object.keys(SORT_LABEL) as SortKey[]).map((value) => (
+                <DropdownItem
+                  key={value}
+                  isSelected={sort === value}
+                  onClick={() => {
+                    setSort(value);
+                    resetPosition();
+                  }}
+                >
+                  {SORT_LABEL[value]}
+                </DropdownItem>
+              ))}
+            </Dropdown>
+            <Dropdown
+              triggerLabel={`섹션, 현재 ${section ?? '전체'}`}
+              triggerClassName={filterChipClass(section !== null)}
+              trigger={
+                <>
+                  {section ? `섹션: ${section}` : '섹션'}
+                  <ArrowDownIcon size={12} />
+                </>
+              }
+            >
+              {[null, ...sections].map((value) => (
+                <DropdownItem
+                  key={value ?? 'ALL'}
+                  isSelected={section === value}
+                  onClick={() => {
+                    setSection(value);
+                    resetPosition();
+                  }}
+                >
+                  {value ?? '전체'}
+                </DropdownItem>
+              ))}
+            </Dropdown>
+            <RequirementFilters
+              values={filters}
+              onChange={handleFilterChange}
+            />
+            {/* 필터 다음 검색 (남는 폭을 채움, 최소 320px) */}
+            <input
+              type="search"
+              aria-label="요구사항 검색"
+              placeholder="문장, R-번호 검색"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="h-10 min-w-[320px] flex-1 rounded-[10px] border border-input-border bg-surface px-3 text-[13px] leading-normal outline-none placeholder:text-fg-sub focus:border-primary"
+            />
+            {/* 한 쪽 개수는 필터 줄 오른쪽 끝 */}
+            <PageSizeSelect
+              value={pageSize}
+              onChange={(size) => {
+                setPageSize(size);
+                resetPosition();
+              }}
+            />
+          </div>
+        </PageTop>
 
         {listQuery.isError ? (
           <div className="flex flex-col items-center gap-3 py-16 text-center">
@@ -374,12 +419,21 @@ const RequirementListContent = ({ projectId }: { projectId: number }) => {
           </div>
         ) : (
           list && (
-            <RequirementTable
-              requirements={items}
-              selectedId={selected?.requirementId ?? null}
-              onSelect={setSelectedId}
-              empty={items.length === 0 ? emptyState : undefined}
-            />
+            // 새 쪽을 받는 동안 이전 목록을 살짝 흐리게 (keepPreviousData)
+            <div
+              aria-busy={listQuery.isPlaceholderData}
+              className={cn(
+                'transition-opacity',
+                listQuery.isPlaceholderData && 'opacity-60',
+              )}
+            >
+              <RequirementTable
+                requirements={items}
+                selectedId={selected?.requirementId ?? null}
+                onSelect={openRequirement}
+                empty={items.length === 0 ? emptyState : undefined}
+              />
+            </div>
           )
         )}
         <Pagination
@@ -388,6 +442,7 @@ const RequirementListContent = ({ projectId }: { projectId: number }) => {
           onChange={(nextPage) => {
             setPage(nextPage);
             setSelectedId(null);
+            scrollPageTop();
           }}
           className="justify-center pt-2"
         />
@@ -412,6 +467,7 @@ const RequirementListContent = ({ projectId }: { projectId: number }) => {
             onPriorityChange={(priority) =>
               handlePriorityChange(selected, priority)
             }
+            onClose={closePanel}
           />
         </aside>
       )}

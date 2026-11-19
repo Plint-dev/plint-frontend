@@ -6,6 +6,7 @@ import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
 import {
   useApplicationMutations,
   useMyApplications,
@@ -120,14 +121,16 @@ const MyApplicationsPage = () => {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-          내 지원 현황
-        </h1>
-        <p className="text-[13px] leading-normal text-fg-sub">
-          지원 {applications.length}건
-        </p>
-      </div>
+      <PageTop bleed>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+            내 지원 현황
+          </h1>
+          <p className="text-[13px] leading-normal text-fg-sub">
+            지원 {applications.length}건
+          </p>
+        </div>
+      </PageTop>
 
       {applications.length === 0 ? (
         <p className="rounded-xl bg-subtle py-16 text-center text-sm leading-normal text-fg-sub">
