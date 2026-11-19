@@ -114,12 +114,29 @@ export interface IssueCreateResponse {
 // ISS-03 상세
 export interface IssueOpinionItem {
   opinionId: number;
+  // 어느 요청에 대한 답인지 (opinions.requests[].opinionRequestId)
+  opinionRequestId: number;
   name: string;
   jobs: Job[];
   body: string;
   answeredAt: string;
   // 내 의견이고 아직 결정 전
   editable: boolean;
+}
+
+// ISS-03 보낸 의견 요청 (보낸 순). 받은 사람은 받은 순
+export interface IssueOpinionRequest {
+  opinionRequestId: number;
+  requestedBy: string;
+  content: string;
+  deadline: string | null;
+  requestedAt: string;
+  recipients: {
+    userId: number;
+    name: string;
+    jobs: Job[];
+    answered: boolean;
+  }[];
 }
 
 export interface IssueDetail {
@@ -133,7 +150,12 @@ export interface IssueDetail {
   summary: string | null;
   description: string | null;
   requirements: { requirementId: number; label: string; text: string }[];
-  opinions: { answered: number; requested: number; items: IssueOpinionItem[] };
+  opinions: {
+    answered: number;
+    requested: number;
+    items: IssueOpinionItem[];
+    requests: IssueOpinionRequest[];
+  };
   assignee: IssuePerson | null;
   // 올린 사람 (AI 이슈는 null)
   requester: IssuePerson | null;

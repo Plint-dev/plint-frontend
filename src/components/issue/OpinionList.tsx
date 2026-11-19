@@ -11,6 +11,8 @@ import type { Job } from '@/types/code';
 // 화면에 보여 줄 의견 한 개 (ISS-03 의견을 옮겨 담음)
 export interface IssueOpinion {
   id: number;
+  // 어느 의견 요청에 대한 답인지
+  requestId: number;
   name: string;
   jobs: Job[];
   // M/D
