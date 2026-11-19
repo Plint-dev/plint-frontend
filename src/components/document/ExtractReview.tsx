@@ -5,15 +5,23 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import PageTop from '@/components/layout/PageTop';
 import { cn } from '@/lib/cn';
 
-import type { ExtractionCheckKind } from '@/features/document/types';
+import type {
+  EditorDoc,
+  EditorParagraph,
+  ExtractionCheckKind,
+  ExtractionCheckStatus,
+} from '@/features/document/types';
 
-// PDF에서 옮긴 내용 중 확인이 필요한 곳 (표 · 2단). 앞뒤 문단과 같이 보여 줌
+// 옮긴 내용 중 확인이 필요한 곳 (PDF 표 · 2단, 붙여넣은 글의 표). 앞뒤 문단과 같이 보여 줌
 export interface ExtractCheck {
   // 추출 확인 항목 번호
   id: number;
   kind: ExtractionCheckKind;
-  // 원본 PDF 쪽 (모르면 null)
+  // 원본 PDF 쪽 (붙여넣은 글 · 모르면 null)
   page: number | null;
+  status: ExtractionCheckStatus;
+  // 붙여넣은 표를 '키: 값'으로 합치기 전 원래 줄들 (없으면 null)
+  originalText: string | null;
   before: string;
   after: string;
   extractedText: string;
@@ -28,27 +36,35 @@ export interface ExtractResult {
   force: boolean;
 }
 
-// 붙여넣은 글에서 표가 줄글로 풀린 것 같은 줄
-export interface TextCheck {
-  id: number;
-  lineIndex: number;
-  text: string;
-}
+// 분석 시작 결과. 서버가 처리 안 한 표가 있다고 막으면(409) 다시 받은 항목 중 그 표 번호들
+export type AnalyzeOutcome = { pendingTableIds: number[] } | void;
 
 type ExtractReviewProps = {
+  checks: ExtractCheck[];
   isAnalyzing: boolean;
   onReupload: () => void;
-  onAnalyze: (result: ExtractResult) => void;
+  onAnalyze: (result: ExtractResult) => Promise<AnalyzeOutcome>;
 } & (
   | {
       mode: 'pdf';
       fileName: string;
-      // 원본 PDF 임시 링크 (붙여넣은 글 · 목업이면 null)
+      // 원본 PDF 임시 링크 (목업이면 null)
       originalFileUrl: string | null;
-      checks: ExtractCheck[];
     }
-  | { mode: 'text'; text: string; checks: TextCheck[] }
+  | {
+      mode: 'text';
+      // 서버가 표 구간을 '키: 값'으로 합쳐 둔 원문 (DOC-04)
+      content: EditorDoc;
+      // 분석에서 빼기 · 되돌리기는 바로 저장 (DOC-05 EXCLUDE · INCLUDE)
+      onExclude: (id: number) => void;
+      onInclude: (id: number) => void;
+      // 빼기 · 되돌리기를 저장하는 중인 항목
+      busyCheckId: number | null;
+    }
 );
+
+const paragraphText = (paragraph: EditorParagraph) =>
+  paragraph.content?.map((node) => node.text).join('') ?? '';
 
 const KIND_LABEL: Record<ExtractionCheckKind, string> = {
   TABLE: '표',
@@ -69,6 +85,10 @@ interface CheckBoxProps {
   onEditingChange: (isEditing: boolean) => void;
   onConfirm: () => void;
   onReopen: () => void;
+  // 붙여넣은 표만: 원래대로(합치기 전 줄로) · 분석에서 빼기
+  onRestore?: () => void;
+  onExclude?: () => void;
+  isBusy?: boolean;
 }
 
 // 옮긴 내용 안의 확인할 곳. 확인 전엔 노란 상자, 확인하면 '확인함'
@@ -81,6 +101,9 @@ const CheckBox = ({
   onEditingChange,
   onConfirm,
   onReopen,
+  onRestore,
+  onExclude,
+  isBusy = false,
 }: CheckBoxProps) => {
   return (
     <div
@@ -133,24 +156,82 @@ const CheckBox = ({
           다시 고치기
         </Button>
       ) : (
-        <Button
-          variant="outline"
-          size="sm"
-          className="border-transparent px-3"
-          onClick={onConfirm}
-        >
-          확인 완료
-        </Button>
+        <div className="flex shrink-0 flex-col items-stretch gap-1.5 self-start">
+          <Button
+            variant="outline"
+            size="sm"
+            className="border-transparent px-3"
+            onClick={onConfirm}
+          >
+            확인 완료
+          </Button>
+          {onRestore && (
+            <Button variant="text" size="xs" onClick={onRestore}>
+              원래대로
+            </Button>
+          )}
+          {onExclude && (
+            <Button
+              variant="text"
+              size="xs"
+              className="text-fg-sub"
+              isLoading={isBusy}
+              onClick={onExclude}
+            >
+              분석에서 빼기
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );
 };
 
+// 분석에서 뺀 구간: 흐리게 + 되돌리기 (원문에는 남음)
+const ExcludedBox = ({
+  label,
+  value,
+  isBusy,
+  onInclude,
+}: {
+  label: string;
+  value: string;
+  isBusy: boolean;
+  onInclude: () => void;
+}) => (
+  <div className="flex w-full items-start gap-3 rounded-lg border border-dashed border-line px-3 py-2.5">
+    <div className="flex min-w-0 flex-1 flex-col gap-1.5 leading-normal">
+      <p className="text-xs font-medium text-fg-sub">
+        {label} · 분석에서 뺐어요
+      </p>
+      <p className="text-sm whitespace-pre-wrap text-fg-muted opacity-60">
+        {value}
+      </p>
+    </div>
+    <Button
+      variant="text"
+      size="xs"
+      className="text-xs"
+      isLoading={isBusy}
+      onClick={onInclude}
+    >
+      되돌리기
+    </Button>
+  </div>
+);
+
 // 03e 추출 결과 확인 · 03f 붙여넣은 내용 · 03g 다시 올리기 확인 창
 const ExtractReview = (props: ExtractReviewProps) => {
   const { mode, checks, isAnalyzing, onReupload, onAnalyze } = props;
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [confirmedIds, setConfirmedIds] = useState<number[]>([]);
+  // 서버에서 이미 확인 · 고친 항목은 확인한 것으로 시작 (다시 들어와도 그대로)
+  const [confirmedIds, setConfirmedIds] = useState<number[]>(() =>
+    checks
+      .filter(
+        (check) => check.status === 'CONFIRMED' || check.status === 'EDITED',
+      )
+      .map((check) => check.id),
+  );
   const [editedTexts, setEditedTexts] = useState<Record<number, string>>({});
   const [isEditing, setIsEditing] = useState(false);
   const [isReuploadOpen, setIsReuploadOpen] = useState(false);
@@ -158,27 +239,47 @@ const ExtractReview = (props: ExtractReviewProps) => {
   const checkRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
   const total = checks.length;
-  // 붙여넣은 글: 줄 번호 → 확인 항목 순서. 줄마다 목록을 다시 뒤지지 않도록 한 번만 만듦
-  const checkIndexByLine = useMemo(
-    () =>
-      new Map(
-        props.mode === 'text'
-          ? props.checks.map((check, index) => [check.lineIndex, index])
-          : [],
-      ),
-    [props.mode, props.checks],
+  // 확인 항목 번호 → 순서 (붙여넣은 글은 원문 문단에 걸린 번호로 상자를 찾음)
+  const orderById = useMemo(
+    () => new Map(checks.map((check, index) => [check.id, index])),
+    [checks],
   );
   const currentCheck = checks[currentIndex];
-  const confirmedCount = confirmedIds.length;
-  const uncheckedCount = total - confirmedCount;
+  // 분석에서 뺀 항목은 확인할 곳에서 빠짐
+  const isExcluded = (id: number) =>
+    checks.find((check) => check.id === id)?.status === 'EXCLUDED';
+  const excludedCount = checks.filter(
+    (check) => check.status === 'EXCLUDED',
+  ).length;
+  const confirmedCount = checks.filter(
+    (check) => check.status !== 'EXCLUDED' && confirmedIds.includes(check.id),
+  ).length;
+  const uncheckedCount = total - excludedCount - confirmedCount;
+  const doneCount = confirmedCount + excludedCount;
 
-  const getOriginalText = (id: number) => {
-    if (props.mode === 'pdf') {
-      return props.checks.find((check) => check.id === id)?.extractedText ?? '';
-    }
-    return props.checks.find((check) => check.id === id)?.text ?? '';
-  };
+  const getOriginalText = (id: number) =>
+    checks.find((check) => check.id === id)?.extractedText ?? '';
   const getText = (id: number) => editedTexts[id] ?? getOriginalText(id);
+  // 직접 고친 항목 (다 지운 글은 고치지 않은 것으로 봄, 저장 규칙과 같음)
+  const isEdited = (id: number) =>
+    editedTexts[id] !== undefined &&
+    editedTexts[id].trim() !== '' &&
+    editedTexts[id] !== getOriginalText(id);
+  // 표는 꼭 처리해야 분석 가능: 확인 완료 · 원래대로 · 고치기 · 분석에서 빼기 중 하나
+  const pendingTables = checks.filter(
+    (check) =>
+      check.kind === 'TABLE' &&
+      check.status !== 'EXCLUDED' &&
+      !confirmedIds.includes(check.id) &&
+      !isEdited(check.id),
+  );
+  // 표가 아닌 항목(2단)만 확인하지 않고 분석할 수 있음
+  const uncheckedOthers = checks.filter(
+    (check) =>
+      check.kind !== 'TABLE' &&
+      check.status !== 'EXCLUDED' &&
+      !confirmedIds.includes(check.id),
+  ).length;
   // 고친 곳: 직접 고쳤거나 확인함 처리한 항목
   const changedCount = checks.filter(
     (check) =>
@@ -196,30 +297,81 @@ const ExtractReview = (props: ExtractReviewProps) => {
     });
   }, [mode, currentCheck]);
 
+  // 확인할 항목으로 이동 (PDF는 그 항목을 보여 주고, 붙여넣은 글은 스크롤) 뒤 입력칸에 포커스
+  const goToCheck = (id: number) => {
+    const order = orderById.get(id);
+    if (order === undefined) return;
+    setCurrentIndex(order);
+    requestAnimationFrame(() => {
+      const box = checkRefs.current[id];
+      box?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      box?.querySelector('textarea')?.focus({ preventScroll: true });
+    });
+  };
+  // 처리 안 한 첫 표로
+  const goToPendingTable = () => {
+    if (pendingTables[0]) goToCheck(pendingTables[0].id);
+  };
+
   const confirm = (id: number) =>
     setConfirmedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
   const reopen = (id: number) =>
     setConfirmedIds((prev) => prev.filter((confirmedId) => confirmedId !== id));
   const edit = (id: number, value: string) =>
     setEditedTexts((prev) => ({ ...prev, [id]: value }));
+  // 원래대로: 서버가 합치기 전 줄로 되돌려 고친 것으로 저장(분석 시작 때 DOC-05 EDIT)하고 확인함
+  const restore = (id: number) => {
+    const original = checks.find((check) => check.id === id)?.originalText;
+    if (!original) return;
+    edit(id, original);
+    confirm(id);
+  };
 
   const renderCheckBox = (
     id: number,
     index: number,
     label: string,
     pendingNote: string,
-  ) => (
-    <CheckBox
-      label={`${circled(index)} ${label}`}
-      pendingNote={pendingNote}
-      value={getText(id)}
-      isConfirmed={confirmedIds.includes(id)}
-      onChange={(value) => edit(id, value)}
-      onEditingChange={setIsEditing}
-      onConfirm={() => confirm(id)}
-      onReopen={() => reopen(id)}
-    />
-  );
+  ) => {
+    if (props.mode === 'text' && isExcluded(id)) {
+      return (
+        <ExcludedBox
+          label={`${circled(index)} ${label}`}
+          value={getOriginalText(id)}
+          isBusy={props.busyCheckId === id}
+          onInclude={() => props.onInclude(id)}
+        />
+      );
+    }
+    const original = checks.find((check) => check.id === id)?.originalText;
+    return (
+      <CheckBox
+        label={`${circled(index)} ${label}`}
+        pendingNote={pendingNote}
+        value={getText(id)}
+        isConfirmed={confirmedIds.includes(id)}
+        onChange={(value) => edit(id, value)}
+        onEditingChange={setIsEditing}
+        onConfirm={() => confirm(id)}
+        onReopen={() => reopen(id)}
+        onRestore={
+          props.mode === 'text' && original && original !== getText(id)
+            ? () => restore(id)
+            : undefined
+        }
+        // 고치던 입력칸이 흐린 상자로 바뀌면 blur가 오지 않아 '고치는 중'을 직접 풂
+        onExclude={
+          props.mode === 'text'
+            ? () => {
+                setIsEditing(false);
+                props.onExclude(id);
+              }
+            : undefined
+        }
+        isBusy={props.mode === 'text' && props.busyCheckId === id}
+      />
+    );
+  };
 
   const handleReupload = () => {
     if (changedCount > 0) {
@@ -229,35 +381,51 @@ const ExtractReview = (props: ExtractReviewProps) => {
     onReupload();
   };
 
-  // 고친 글은 원래 글과 다를 때만 넘김
-  const analyze = () =>
-    onAnalyze({
-      confirmedIds,
+  // 고친 글은 원래 글과 다를 때만 넘김. 뺀 항목은 서버에 이미 저장됨
+  const analyze = async () => {
+    const outcome = await onAnalyze({
+      confirmedIds: confirmedIds.filter((id) => !isExcluded(id)),
       editedTexts: Object.fromEntries(
         Object.entries(editedTexts).filter(
           ([id, value]) => value !== getOriginalText(Number(id)),
         ),
       ),
-      force: uncheckedCount > 0,
+      // 표는 force로도 넘길 수 없음 (서버도 409). 남은 건 2단 같은 항목뿐
+      force: uncheckedOthers > 0,
     });
+    // 화면의 항목은 다시 받기 전 값이라 서버가 알려 준 번호로 이동
+    if (outcome && outcome.pendingTableIds.length > 0) {
+      const { pendingTableIds } = outcome;
+      // 서버 기준으로 아직 처리 안 한 표는 화면에서도 확인 전으로 (안내 · 버튼 막기가 다시 걸림)
+      setConfirmedIds((prev) =>
+        prev.filter((id) => !pendingTableIds.includes(id)),
+      );
+      goToCheck(pendingTableIds[0]);
+    }
+  };
 
   const handleAnalyze = () => {
-    if (uncheckedCount > 0) {
+    if (pendingTables.length > 0) {
+      goToPendingTable();
+      return;
+    }
+    // '확인하지 않고 분석할까요?'는 표가 아닌 항목만 남았을 때
+    if (uncheckedOthers > 0) {
       setIsUncheckedOpen(true);
       return;
     }
-    analyze();
+    void analyze();
   };
 
   const kindText =
     mode === 'pdf'
       ? 'PDF에서 글자를 옮길 때 표와 2단으로 나뉜 부분은 순서가 바뀔 수 있어요.'
-      : '붙여넣을 때 표가 줄글로 풀린 것 같은 곳이 있어요.';
+      : '붙여넣은 글에서 표로 보이는 구간을 키: 값으로 합쳤어요.';
   const guide =
-    confirmedCount === 0
+    doneCount === 0
       ? `${kindText} 확인이 필요한 곳이 ${total}군데 있어요.`
       : uncheckedCount > 0
-        ? `확인이 필요한 곳이 ${uncheckedCount}군데 남았어요. ${total}군데 중 ${confirmedCount}군데를 확인했어요.`
+        ? `확인이 필요한 곳이 ${uncheckedCount}군데 남았어요. ${total}군데 중 ${doneCount}군데를 확인했어요.`
         : `확인이 필요한 곳을 모두 확인했어요.`;
 
   return (
@@ -338,12 +506,18 @@ const ExtractReview = (props: ExtractReviewProps) => {
             </div>
             <div className="flex flex-1 flex-col gap-3 rounded-xl bg-subtle p-7 text-sm leading-normal">
               {currentCheck.before && <p>{currentCheck.before}</p>}
-              {renderCheckBox(
-                currentCheck.id,
-                currentIndex,
-                KIND_LABEL[currentCheck.kind],
-                '순서 확인 필요',
-              )}
+              <div
+                ref={(element) => {
+                  checkRefs.current[currentCheck.id] = element;
+                }}
+              >
+                {renderCheckBox(
+                  currentCheck.id,
+                  currentIndex,
+                  KIND_LABEL[currentCheck.kind],
+                  '순서 확인 필요',
+                )}
+              </div>
               {currentCheck.after && <p>{currentCheck.after}</p>}
             </div>
           </section>
@@ -361,31 +535,36 @@ const ExtractReview = (props: ExtractReviewProps) => {
               </p>
             </div>
             <div className="flex flex-1 flex-col gap-3 overflow-y-auto rounded-xl bg-subtle p-7 text-sm leading-normal">
-              {props.text.split('\n').map((line, lineIndex) => {
-                const checkIndex = checkIndexByLine.get(lineIndex);
-                if (checkIndex !== undefined) {
-                  const check = props.checks[checkIndex];
+              {props.content.content.map((paragraph, paragraphIndex) => {
+                const checkId = paragraph.attrs?.extractionCheck;
+                const order =
+                  checkId === undefined ? undefined : orderById.get(checkId);
+                if (checkId !== undefined && order !== undefined) {
+                  // 같은 항목이 여러 문단에 걸리면 첫 문단 자리에 상자 하나
+                  const previous = props.content.content[paragraphIndex - 1];
+                  if (previous?.attrs?.extractionCheck === checkId) return null;
                   return (
                     <div
-                      key={`check-${check.id}`}
+                      key={`check-${checkId}`}
                       ref={(element) => {
-                        checkRefs.current[check.id] = element;
+                        checkRefs.current[checkId] = element;
                       }}
                     >
                       {renderCheckBox(
-                        check.id,
-                        checkIndex,
-                        '표였던 것 같아요',
-                        '칸이 맞는지 확인',
+                        checkId,
+                        order,
+                        '표',
+                        '표로 보이는 구간이에요. 키: 값으로 합쳤어요',
                       )}
                     </div>
                   );
                 }
+                const line = paragraphText(paragraph);
                 if (!line.trim()) return null;
                 return (
                   <p
-                    // 같은 문장이 여러 줄 있을 수 있어 줄 번호를 같이 씀
-                    key={`${lineIndex}-${line}`}
+                    // 같은 문장이 여러 문단에 있을 수 있어 문단 번호를 같이 씀
+                    key={`${paragraphIndex}-${line}`}
                     className={cn(
                       HEADING_PATTERN.test(line) && 'text-[15px] font-semibold',
                     )}
@@ -399,6 +578,18 @@ const ExtractReview = (props: ExtractReviewProps) => {
         )
       )}
 
+      {/* 표는 처리해야 분석할 수 있음. 누르면 처리 안 한 첫 표로 */}
+      {pendingTables.length > 0 && (
+        <div className="-mb-3 flex justify-end">
+          <button
+            type="button"
+            onClick={goToPendingTable}
+            className="cursor-pointer text-[13px] leading-normal font-medium text-warning hover:underline"
+          >
+            표로 보이는 구간 {pendingTables.length}곳을 확인해 주세요 ›
+          </button>
+        </div>
+      )}
       <div className="relative flex min-h-14 items-center justify-end gap-2">
         {total > 0 && (
           <div className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 leading-normal">
@@ -439,8 +630,8 @@ const ExtractReview = (props: ExtractReviewProps) => {
         <Button
           size="lg"
           isLoading={isAnalyzing}
-          // 고치는 중에는 분석을 시작하지 않음
-          disabled={isEditing}
+          // 고치는 중이거나 처리 안 한 표가 있으면 분석을 시작하지 않음
+          disabled={isEditing || pendingTables.length > 0}
           onClick={handleAnalyze}
         >
           AI 분석 시작
@@ -467,11 +658,11 @@ const ExtractReview = (props: ExtractReviewProps) => {
       <ConfirmDialog
         isOpen={isUncheckedOpen}
         title="확인하지 않고 분석할까요?"
-        description={`확인하지 않은 항목이 ${uncheckedCount}개 있습니다. 계속 진행하시겠습니까?`}
+        description={`확인하지 않은 항목이 ${uncheckedOthers}개 있습니다. 계속 진행하시겠습니까?`}
         confirmLabel="AI 분석 시작"
         onConfirm={() => {
           setIsUncheckedOpen(false);
-          analyze();
+          void analyze();
         }}
         onCancel={() => setIsUncheckedOpen(false)}
       />

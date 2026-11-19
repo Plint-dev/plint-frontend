@@ -36,6 +36,8 @@ interface TextBlock {
   start: number;
   end: number;
   level: number;
+  // 추출 확인 항목이 걸린 문단이면 그 번호
+  checkIndex?: number;
 }
 
 const blockText = (paragraph: EditorParagraph) =>
@@ -51,7 +53,13 @@ const toTextBlocks = (content: EditorDoc): TextBlock[] => {
     const level = headingLevel(text);
     if (level > 0) text = MARKDOWN_HEADING.exec(text)?.[2].trim() ?? text;
     if (blocks.length > 0) offset += 1;
-    blocks.push({ text, start: offset, end: offset + text.length, level });
+    blocks.push({
+      text,
+      start: offset,
+      end: offset + text.length,
+      level,
+      checkIndex: paragraph.attrs?.extractionCheck,
+    });
     offset += text.length;
   });
   return blocks;
@@ -133,6 +141,16 @@ export const findTextRange = (content: EditorDoc, text: string) => {
   return best ? { start: best.start, end: best.end } : null;
 };
 
+// 분석에서 뺀 추출 확인 항목 번호 (DOC-04 status EXCLUDED). 원문 검토에서 흐리게 보임
+export const excludedChecksOf = (detail: {
+  extractionChecks: { index: number; status: string }[];
+}) =>
+  new Set(
+    detail.extractionChecks
+      .filter((check) => check.status === 'EXCLUDED')
+      .map((check) => check.index),
+  );
+
 // 원문(DOC-04) + 검토 표시(DOC-10) → 원문 화면 블록. 검토가 없으면(분석 전) 밑줄 없이
 // 새 버전 확인 중이면 검토 대신 확인할 문장(checkMarks)에 번호를 붙임
 export const toReviewBlocks = (
@@ -140,6 +158,8 @@ export const toReviewBlocks = (
   content: EditorDoc,
   review: ReviewResponse | undefined,
   checkMarks: CheckMark[] = [],
+  // 분석에서 뺀 추출 확인 항목 번호 (그 문단은 흐리게)
+  excludedChecks: ReadonlySet<number> = new Set(),
 ): ReviewBlock[] => {
   const noByIssueId = new Map(
     review?.issues.map((issue) => [issue.issueId, issue.no]) ?? [],
@@ -187,7 +207,14 @@ export const toReviewBlocks = (
         : {
             type: 'paragraph',
             isContinuous: true,
-            sentences: toSentences(block, index, ranges),
+            sentences:
+              block.checkIndex !== undefined &&
+              excludedChecks.has(block.checkIndex)
+                ? toSentences(block, index, ranges).map((sentence) => ({
+                    ...sentence,
+                    isDimmed: true,
+                  }))
+                : toSentences(block, index, ranges),
           },
     );
   });

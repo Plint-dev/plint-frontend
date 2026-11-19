@@ -1,15 +1,16 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import ExtractReview from '@/components/document/ExtractReview';
 import UploadForm from '@/components/document/UploadForm';
 import Button from '@/components/ui/Button';
 import useToast from '@/components/ui/useToast';
 import { toExtractChecks } from '@/features/document/extraction';
+import { documentApi } from '@/features/document/api';
 import { useVersion } from '@/features/document/hooks';
 import { getErrorMessage, toApiError } from '@/lib/apiError';
 
 import type {
+  AnalyzeOutcome,
   ExtractResult,
-  TextCheck,
 } from '@/components/document/ExtractReview';
 import type {
   UploadFile,
@@ -48,19 +49,12 @@ export interface UploadServer {
   analyze: (versionId: number, extractResult?: ExtractResult) => Promise<void>;
 }
 
+// 처리 안 한 표가 남아 분석을 막음 (force여도). TODO: 백엔드가 코드를 확정하면 맞춤 (예정 이름)
+const TABLE_CHECK_PENDING_CODE = 'DOC_409_TABLE_CHECK_PENDING';
+
 // 서버 요청 실패 알림. 권한 없음은 전체 처리(ForbiddenHandler)가 알림
 const isForbidden = (error: unknown) =>
   toApiError(error).code === 'COMMON_403_FORBIDDEN';
-
-// TODO: #42 표가 줄글로 풀린 곳은 추출 확인 API(DOC-04)로. 지금은 숫자가 2개 넘게 섞인 긴 줄을 표로 봄
-const findTextChecks = (text: string): TextCheck[] =>
-  text.split('\n').flatMap((line, lineIndex) => {
-    const tokens = line.trim().split(/\s+/);
-    const numberCount = tokens.filter((token) => /\d/.test(token)).length;
-    return tokens.length >= 6 && numberCount >= 2
-      ? [{ id: lineIndex, lineIndex, text: line.trim() }]
-      : [];
-  });
 
 interface UploadFlowProps {
   // 06a 새 버전 올리기면 버전 · 취소
@@ -83,14 +77,10 @@ const UploadFlow = ({ newVersion, server, onAnalyzed }: UploadFlowProps) => {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   // 서버에 올린 버전. 추출 확인에서 다시 올리면 같은 버전에 올림
   const [versionId, setVersionId] = useState<number | null>(null);
-  const versionQuery = useVersion(
-    step === 'review' && mode === 'pdf' ? versionId : null,
-  );
-
-  const textChecks = useMemo(
-    () => (mode === 'text' ? findTextChecks(text) : []),
-    [mode, text],
-  );
+  // 추출 확인 항목 (DOC-04). 붙여넣은 글도 서버가 표 구간을 찾아 줌
+  const versionQuery = useVersion(step === 'review' ? versionId : null);
+  // 분석에서 빼기 · 되돌리기를 저장하는 중인 항목
+  const [busyCheckId, setBusyCheckId] = useState<number | null>(null);
 
   const showError = (error: unknown) => {
     if (isForbidden(error)) return;
@@ -102,22 +92,58 @@ const UploadFlow = ({ newVersion, server, onAnalyzed }: UploadFlowProps) => {
     { analyze: send }: UploadServer,
     targetVersionId: number,
     extractResult?: ExtractResult,
-  ) => {
+  ): Promise<AnalyzeOutcome> => {
     setIsAnalyzing(true);
     try {
       await send(targetVersionId, extractResult);
       onAnalyzed();
     } catch (error) {
+      // 서버 기준 아직 처리 안 한 표가 있음 → 항목을 다시 받고 그 표로 이동 (화면이 안내)
+      if (toApiError(error).code === TABLE_CHECK_PENDING_CODE) {
+        const { data } = await versionQuery.refetch();
+        showToast({
+          type: 'error',
+          message: '표로 보이는 구간을 확인해 주세요',
+        });
+        return {
+          pendingTableIds: (data?.extractionChecks ?? [])
+            .filter(
+              (check) => check.kind === 'TABLE' && check.status === 'PENDING',
+            )
+            .map((check) => check.index),
+        };
+      }
       showError(error);
     } finally {
       setIsAnalyzing(false);
     }
   };
 
-  const handleAnalyze = (extractResult: ExtractResult) => {
+  // 확인 · 고친 결과는 분석 시작 때 DOC-05로 저장 (PDF · 붙여넣기 같음)
+  const handleAnalyze = async (
+    extractResult: ExtractResult,
+  ): Promise<AnalyzeOutcome> => {
     if (versionId === null) return;
-    // 붙여넣은 글의 확인 항목은 화면에서만 찾은 것이라 서버에 보내지 않음
-    void analyze(server, versionId, mode === 'pdf' ? extractResult : undefined);
+    return analyze(server, versionId, extractResult);
+  };
+
+  // 분석에서 빼기(EXCLUDE) · 되돌리기(INCLUDE)는 바로 저장하고 항목을 다시 받음
+  const changeExclusion = async (
+    index: number,
+    action: 'EXCLUDE' | 'INCLUDE',
+  ) => {
+    if (versionId === null) return;
+    setBusyCheckId(index);
+    try {
+      await documentApi.editVersion(versionId, {
+        checks: [{ index, action }],
+      });
+      await versionQuery.refetch();
+    } catch (error) {
+      showError(error);
+    } finally {
+      setBusyCheckId(null);
+    }
   };
 
   const upload = async (target: UploadServer) => {
@@ -162,7 +188,7 @@ const UploadFlow = ({ newVersion, server, onAnalyzed }: UploadFlowProps) => {
 
   const handlePickFileHandled = useCallback(() => setShouldPickFile(false), []);
 
-  if (step === 'review' && mode === 'pdf') {
+  if (step === 'review') {
     if (versionQuery.isPending) {
       return (
         <p role="status" className="py-20 text-center text-sm text-fg-sub">
@@ -198,8 +224,11 @@ const UploadFlow = ({ newVersion, server, onAnalyzed }: UploadFlowProps) => {
     ) : (
       <ExtractReview
         mode="text"
-        text={text}
-        checks={textChecks}
+        content={versionQuery.data?.content ?? { type: 'doc', content: [] }}
+        checks={versionQuery.data ? toExtractChecks(versionQuery.data) : []}
+        busyCheckId={busyCheckId}
+        onExclude={(index) => void changeExclusion(index, 'EXCLUDE')}
+        onInclude={(index) => void changeExclusion(index, 'INCLUDE')}
         isAnalyzing={isAnalyzing}
         onReupload={handleReupload}
         onAnalyze={handleAnalyze}

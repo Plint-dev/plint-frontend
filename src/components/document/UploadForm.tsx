@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { ChangeEvent, DragEvent } from 'react';
+import type { ChangeEvent, ClipboardEvent, DragEvent } from 'react';
 
 import UploadFileCard from '@/components/document/UploadFileCard';
 import Button from '@/components/ui/Button';
@@ -7,6 +7,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Input from '@/components/ui/Input';
 import PageTop from '@/components/layout/PageTop';
 import { cn } from '@/lib/cn';
+import { tableHtmlToText } from '@/lib/pasteTable';
 import { MAX_FILE_SIZE } from '@/features/document/types';
 
 import type { UploadFile } from '@/components/document/UploadFileCard';
@@ -129,6 +130,21 @@ const UploadForm = ({
       const firstLine = value.split('\n').find((line) => line.trim());
       if (firstLine) onProjectNameChange(firstLine.trim());
     }
+  };
+
+  // 표를 복사해 붙이면 행마다 '키: 값'(3칸 이상은 ' | ')으로 바꿔 커서 자리에 넣음. 표가 없으면 기본 붙여넣기
+  const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const converted = tableHtmlToText(event.clipboardData.getData('text/html'));
+    if (converted === null) return;
+    event.preventDefault();
+    const target = event.currentTarget;
+    const start = target.selectionStart;
+    const end = target.selectionEnd;
+    handleTextChange(text.slice(0, start) + converted + text.slice(end));
+    const caret = start + converted.length;
+    requestAnimationFrame(() => {
+      textareaRef.current?.setSelectionRange(caret, caret);
+    });
   };
 
   const switchToPdf = () => {
@@ -265,6 +281,7 @@ const UploadForm = ({
                 id={textId}
                 value={text}
                 onChange={(event) => handleTextChange(event.target.value)}
+                onPaste={handlePaste}
                 placeholder="기획서 내용을 붙여넣어 주세요"
                 className="h-60 w-full resize-none text-sm leading-[23px] outline-none placeholder:text-fg-muted"
               />

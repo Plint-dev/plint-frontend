@@ -48,7 +48,9 @@ export interface EditorDoc {
 }
 
 export type ExtractionCheckKind = 'TABLE' | 'TWO_COLUMN';
-export type ExtractionCheckStatus = 'PENDING' | 'CONFIRMED' | 'EDITED';
+// EXCLUDED: 분석에서 뺌 (원문에는 남음)
+export type ExtractionCheckStatus =
+  'PENDING' | 'CONFIRMED' | 'EDITED' | 'EXCLUDED';
 
 export interface ExtractionCheck {
   index: number;
@@ -58,6 +60,8 @@ export interface ExtractionCheck {
   textStart: number | null;
   textEnd: number | null;
   status: ExtractionCheckStatus;
+  // 붙여넣은 표: 서버가 '키: 값'으로 합치기 전 원래 줄들 (PDF · 옛 서버면 없음)
+  originalText?: string | null;
 }
 
 // DOC-04 버전 원문
@@ -80,7 +84,9 @@ export interface VersionDetail {
 }
 
 // DOC-05 추출 확인 · 원문 수정. content와 checks 중 하나 이상
-export type ExtractionCheckAction = 'CONFIRM' | 'EDIT' | 'REOPEN';
+// EXCLUDE: 분석에서 빼기(원문엔 남음) · INCLUDE: 되돌리기(PENDING으로)
+export type ExtractionCheckAction =
+  'CONFIRM' | 'EDIT' | 'REOPEN' | 'EXCLUDE' | 'INCLUDE';
 
 export interface VersionEditRequest {
   content?: EditorDoc;
