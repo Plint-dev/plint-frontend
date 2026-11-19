@@ -19,6 +19,9 @@ import { useTeamStore } from '@/store/teamStore';
 export const teamKeys = {
   all: ['team'] as const,
   projects: (teamId: number) => [...teamKeys.all, 'projects', teamId] as const,
+  // 팀 설정 프로젝트 탭: 숨긴 프로젝트까지 (projects 아래라 같이 무효화됨)
+  projectsWithHidden: (teamId: number) =>
+    [...teamKeys.projects(teamId), 'with-hidden'] as const,
   homes: () => [...teamKeys.all, 'home'] as const,
   home: (projectId: number) => [...teamKeys.homes(), projectId] as const,
   members: (teamId: number) => [...teamKeys.all, 'members', teamId] as const,
@@ -279,6 +282,55 @@ export const useProjects = (teamId: number, isEnabled = true) =>
     queryKey: teamKeys.projects(teamId),
     queryFn: () => teamApi.getProjects(teamId),
     enabled: isEnabled,
+  });
+
+// 팀 설정 프로젝트 탭 (숨긴 프로젝트 포함)
+export const useProjectsWithHidden = (teamId: number) =>
+  useQuery({
+    queryKey: teamKeys.projectsWithHidden(teamId),
+    queryFn: () => teamApi.getProjects(teamId, true),
+  });
+
+// 프로젝트 숨기기 · 다시 보이기 · 삭제. 상단 바 목록 · 홈도 바뀌어서 함께 다시 받음
+// 지금 보던 프로젝트가 빠지면 useCurrentProject가 남은 첫 프로젝트로 바꿈
+export const useManageProject = (teamId: number) => {
+  const queryClient = useQueryClient();
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: teamKeys.projects(teamId) });
+    void queryClient.invalidateQueries({ queryKey: teamKeys.homes() });
+  };
+  return useMutation({
+    mutationFn: async ({
+      action,
+      projectId,
+      name,
+    }: {
+      action: 'HIDE' | 'UNHIDE' | 'DELETE';
+      projectId: number;
+      name?: string;
+    }) => {
+      switch (action) {
+        case 'HIDE':
+          await teamApi.hideProject(projectId);
+          return;
+        case 'UNHIDE':
+          await teamApi.unhideProject(projectId);
+          return;
+        case 'DELETE':
+          await teamApi.deleteProject(projectId, name ?? '');
+          return;
+      }
+    },
+    onSuccess: refresh,
+    // 이미 다른 사람이 숨기거나 지웠을 수 있어 실패해도 다시 받음
+    onError: refresh,
+  });
+};
+
+// 팀 해체. 고른 팀 비우기 · 이동 · 내 정보 새로 받기는 화면에서 순서대로 함 (팀 나가기와 같음)
+export const useDisbandTeam = (teamId: number) =>
+  useMutation({
+    mutationFn: (name: string) => teamApi.disbandTeam(teamId, name),
   });
 
 // 지금 고른 팀의 프로젝트 목록과 고른 프로젝트 (고른 게 없거나 목록에 없으면 첫 프로젝트)
