@@ -15,7 +15,6 @@ import {
 import { toNotificationTarget } from '@/features/notification/link';
 import { useCurrentProject, useProjects } from '@/features/team/hooks';
 import { withEuro } from '@/lib/josa';
-import { canUploadDocument } from '@/lib/permission';
 import { useTeamStore } from '@/store/teamStore';
 import { JOB_LABEL } from '@/types/code';
 
@@ -149,7 +148,6 @@ const PageLayout = () => {
           currentTeamId={team.teamId}
           projects={projectOptions}
           currentProjectId={project?.projectId}
-          canAddProject={canUploadDocument(team)}
           notifications={notificationItems.map((item) => ({
             id: item.notificationId,
             title: item.title,
