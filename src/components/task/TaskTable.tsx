@@ -142,17 +142,35 @@ const TaskTable = ({
             <td colSpan={5}>{empty}</td>
           </tr>
         ) : (
-          groups.map((group) => {
+          groups.map((group, groupIndex) => {
             const { requirement, done, total } = group;
+            const groupKey = requirement?.requirementId ?? 'none';
             return [
+              // 요구사항 묶음 사이를 띄워 어느 요구사항의 태스크인지 헷갈리지 않게
+              groupIndex > 0 && (
+                <tr key={`gap-${groupKey}`} aria-hidden="true">
+                  <td colSpan={5} className="h-6 p-0" />
+                </tr>
+              ),
               <tr
-                key={`requirement-${requirement?.requirementId ?? 'none'}`}
-                className="border-b border-line bg-subtle"
+                key={`requirement-${groupKey}`}
+                className="border-y border-line bg-subtle"
               >
                 <td colSpan={3} className="px-4 py-3.5">
-                  {requirement
-                    ? `${requirement.label} ${requirement.text}`
-                    : NO_REQUIREMENT_LABEL}
+                  {requirement ? (
+                    <span className="flex items-center gap-2.5">
+                      <span className="shrink-0 rounded-md bg-surface px-2 py-0.5 text-xs font-semibold text-primary">
+                        {requirement.label}
+                      </span>
+                      <span className="truncate font-semibold">
+                        {requirement.text}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-fg-sub">
+                      {NO_REQUIREMENT_LABEL}
+                    </span>
+                  )}
                 </td>
                 <td colSpan={2} className="px-4 py-3.5 text-right">
                   {total === 0 ? (
