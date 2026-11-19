@@ -91,6 +91,16 @@ const stepNote = (step: CompareStep) => {
     : SOURCE_NOTE.DECISION;
 };
 
+// 검색: R-번호 · 섹션 · 바뀌기 전 · 후 문장 · 결정 이슈 번호 (대소문자 무시)
+const matchesChange = (change: RequirementChange, keyword: string) =>
+  [
+    change.label,
+    change.section,
+    change.before,
+    change.after,
+    change.issueLabel,
+  ].some((text) => text?.toLowerCase().includes(keyword));
+
 const CHANGE_LIMIT = 5;
 const ISSUE_LIMIT = 2;
 
@@ -121,6 +131,9 @@ const DocumentComparePage = () => {
   // 항상 이웃한 두 버전만 비교 → 뒤 버전만 고르고 앞 버전은 바로 앞 버전
   const [pickedToId, setToId] = useState<string | null>(null);
   const [filter, setFilter] = useState<CompareFilter>('ALL');
+  // 비교 결과(DOC-14)는 한 번에 다 받으니 화면에서 거름
+  const [query, setQuery] = useState('');
+  const keyword = query.trim().toLowerCase();
   const filterLabel =
     FILTER_OPTIONS.find((option) => option.value === filter)?.label ?? '전체';
 
@@ -170,8 +183,9 @@ const DocumentComparePage = () => {
     note: stepNote(step),
     changes: step.rows.map((row) => toChange(row, step.versionId)),
   }));
-  const newIssues = compare?.newIssues ?? [];
-  const visibleSteps =
+  const allNewIssues = compare?.newIssues ?? [];
+  // 바뀐 종류로 먼저 거르고, 검색어가 있으면 그 안에서 한 번 더
+  const kindSteps =
     filter === 'NEW_ISSUE'
       ? []
       : steps
@@ -183,11 +197,30 @@ const DocumentComparePage = () => {
                 : step.changes.filter((change) => change.kind === filter),
           }))
           .filter((step) => step.changes.length > 0);
-  const showsIssues =
-    (filter === 'ALL' || filter === 'NEW_ISSUE') && newIssues.length > 0;
+  const kindIssues =
+    filter === 'ALL' || filter === 'NEW_ISSUE' ? allNewIssues : [];
+  const visibleSteps = keyword
+    ? kindSteps
+        .map((step) => ({
+          ...step,
+          changes: step.changes.filter((change) =>
+            matchesChange(change, keyword),
+          ),
+        }))
+        .filter((step) => step.changes.length > 0)
+    : kindSteps;
+  const newIssues = keyword
+    ? kindIssues.filter((issue) => issue.title.toLowerCase().includes(keyword))
+    : kindIssues;
+  const showsIssues = newIssues.length > 0;
   const isEmpty = visibleSteps.length === 0 && !showsIssues;
-  // 목록 펼침은 비교 조건이 바뀌면 처음으로 되돌림
-  const listKey = `${fromId}-${toId}-${filter}`;
+  // 바뀐 종류로는 남았는데 검색어 때문에 비면 검색 결과 없음
+  const isSearchEmpty =
+    isEmpty &&
+    keyword !== '' &&
+    (kindSteps.length > 0 || kindIssues.length > 0);
+  // 목록 펼침은 비교 조건 · 검색어가 바뀌면 처음으로 되돌림
+  const listKey = `${fromId}-${toId}-${filter}-${keyword}`;
 
   const failedQuery = [projectsQuery, versionsQuery, compareQuery].find(
     (query) => query.isError,
@@ -230,6 +263,18 @@ const DocumentComparePage = () => {
         <p className="rounded-xl bg-subtle px-6 py-14 text-center text-sm leading-normal text-fg-sub">
           아직 비교할 대상이 없습니다.
         </p>
+      );
+    }
+    if (isSearchEmpty) {
+      return (
+        <div className="flex flex-col items-center gap-3 rounded-xl bg-subtle px-6 py-14 text-center leading-normal">
+          <p className="text-sm font-medium">
+            &apos;{query.trim()}&apos;에 맞는 변경 사항이 없어요
+          </p>
+          <Button variant="outline" size="sm" onClick={() => setQuery('')}>
+            검색 지우기
+          </Button>
+        </div>
       );
     }
     if (isEmpty) {
@@ -352,9 +397,17 @@ const DocumentComparePage = () => {
           {to && to.id === latest?.id && (
             <StatusDot color="green" label="최신 버전" className="ml-1" />
           )}
-          {hasTarget && (
-            // 바뀐 종류: 다른 목록 화면 필터와 같은 회색 칩 드롭다운
-            <div className="ml-8">
+          {/* 바뀐 종류: 다른 목록 화면 필터와 같은 회색 칩 드롭다운. 항상 보이고, 비교할 버전이 없으면 꺼 둠 (버전 고르기 빈 칩과 같은 모양) */}
+          <div className="ml-8">
+            {!hasTarget ? (
+              <span
+                aria-disabled="true"
+                className="flex h-8 cursor-not-allowed items-center gap-1 rounded-lg border border-line bg-subtle px-3 text-[13px] leading-normal font-medium text-fg-disabled"
+              >
+                바뀐 종류: {filterLabel}
+                <ArrowDownIcon size={12} />
+              </span>
+            ) : (
               <Dropdown
                 triggerLabel={`바뀐 종류, 현재 ${filterLabel}`}
                 triggerClassName={filterChipClass(filter !== 'ALL')}
@@ -375,8 +428,19 @@ const DocumentComparePage = () => {
                   </DropdownItem>
                 ))}
               </Dropdown>
-            </div>
-          )}
+            )}
+          </div>
+          {/* 필터 다음 검색 (남는 폭을 채움, 좁으면 줄바꿈). 요구사항 · 이슈 목록과 같은 모양 */}
+          {/* 항상 보이고, 비교할 버전이 없으면(2개 미만) 꺼 둠 */}
+          <input
+            type="search"
+            aria-label="변경 사항 검색"
+            placeholder="문장, R-번호 검색"
+            value={query}
+            disabled={!hasTarget}
+            onChange={(event) => setQuery(event.target.value)}
+            className="h-10 min-w-[240px] flex-1 rounded-[10px] border border-input-border bg-surface px-3 text-[13px] leading-normal text-fg outline-none placeholder:text-fg-sub focus:border-primary disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-60"
+          />
         </div>
       </PageTop>
 
