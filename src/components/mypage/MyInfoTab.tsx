@@ -10,6 +10,8 @@ import {
   RowButton,
 } from '@/components/mypage/MySection';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import Dropdown from '@/components/ui/Dropdown';
+import DropdownItem from '@/components/ui/DropdownItem';
 import Modal from '@/components/ui/Modal';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
@@ -193,24 +195,22 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
       </MySection>
 
       <MySection
-        title="소속 팀"
-        aside={
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => navigate('/find-team')}
-              className="cursor-pointer text-[13px] leading-normal font-medium text-fg-sub hover:text-fg"
+        title={
+          <>
+            소속 팀{/* 제목 바로 옆 + : 팀 찾기 · 팀 만들기 */}
+            <Dropdown
+              triggerLabel="팀 추가"
+              triggerClassName="flex size-6 cursor-pointer items-center justify-center self-center rounded-md text-lg leading-none font-normal text-fg-sub hover:bg-secondary hover:text-fg"
+              trigger={<span aria-hidden="true">+</span>}
             >
-              팀 찾기
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/onboarding')}
-              className="cursor-pointer text-[13px] leading-normal font-medium text-primary"
-            >
-              팀 만들기
-            </button>
-          </div>
+              <DropdownItem onClick={() => navigate('/find-team')}>
+                팀 찾기
+              </DropdownItem>
+              <DropdownItem onClick={() => navigate('/onboarding')}>
+                팀 만들기
+              </DropdownItem>
+            </Dropdown>
+          </>
         }
       >
         <InfoList>
@@ -325,6 +325,27 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <div className="flex flex-wrap items-center gap-2">
+                    {/* 이름 앞 별: 기본은 채운 별, 나머지는 빈 별을 누르면 기본으로 */}
+                    {profile.isDefault ? (
+                      <span
+                        role="img"
+                        aria-label="기본 프로필"
+                        className="text-[15px] leading-none text-primary"
+                      >
+                        ★
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={`${profile.title}을 기본 프로필로`}
+                        title="기본 프로필로"
+                        disabled={makeDefault.isPending}
+                        onClick={() => handleMakeDefault(profile)}
+                        className="cursor-pointer text-[15px] leading-none text-fg-faint hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        ☆
+                      </button>
+                    )}
                     <p className="text-[15px] font-semibold">{profile.title}</p>
                     {profile.isDefault && (
                       <span className="rounded bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
@@ -355,14 +376,6 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
                   </div>
                 </div>
                 <div className="flex shrink-0 gap-2">
-                  {!profile.isDefault && (
-                    <RowButton
-                      onClick={() => handleMakeDefault(profile)}
-                      disabled={makeDefault.isPending}
-                    >
-                      기본으로
-                    </RowButton>
-                  )}
                   <RowButton
                     onClick={() =>
                       navigate(`${PROFILE_PATH}?id=${profile.profileId}`)

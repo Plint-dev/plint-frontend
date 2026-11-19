@@ -6,10 +6,14 @@ import swapIcon from '@/assets/icons/swap.svg';
 import Button from '@/components/ui/Button';
 import useToast from '@/components/ui/useToast';
 import { useHomeSettings, useSaveHomeSettings } from '@/features/account/hooks';
+import { useMember } from '@/features/auth/member';
 import { getErrorMessage } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
+import { isPlanner } from '@/lib/permission';
+import { JOB } from '@/types/code';
 
 import type { HomeWidget } from '@/features/account/types';
+import type { Job } from '@/types/code';
 
 interface HomeSettingTabProps {
   firstName: string;
@@ -83,6 +87,25 @@ const WIDGET_ORDER: HomeWidget[] = [
   'RECRUITING',
 ];
 
+// 지금 팀의 내 역할 · 직무로 쓸 수 있는 정보만 고르게 함 (대상 표시와 같은 기준). 서버는 모든 정보를 줌
+const canUseWidget = (
+  value: HomeWidget,
+  team: { isAdmin: boolean; jobs: readonly Job[] },
+) => {
+  switch (value) {
+    case 'ISSUES_TO_DECIDE':
+      return team.isAdmin && isPlanner(team);
+    case 'MY_TASKS':
+      return team.jobs.some(
+        (job) => job === JOB.FRONTEND || job === JOB.BACKEND,
+      );
+    case 'RECRUITING':
+      return team.isAdmin;
+    default:
+      return true;
+  }
+};
+
 const widgetTitle = (value: HomeWidget, firstName: string) =>
   value === 'MY_REQUESTS'
     ? `${firstName} 님 요청 건`
@@ -111,6 +134,7 @@ const SlotPreview = ({ kind }: { kind: Preview }) => {
 // 20b 마이페이지 · 홈 화면 설정. 4칸 중 1~3칸을 고르고 4칸(관리자 공지)은 고정
 const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
   const { showToast } = useToast();
+  const { team } = useMember();
   const settingsQuery = useHomeSettings(); // AUTH-15
   const saveSettings = useSaveHomeSettings(); // AUTH-16
 
@@ -138,8 +162,8 @@ const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
   }
 
   const slots = draft ?? settings.widgets;
-  const available = WIDGET_ORDER.filter((value) =>
-    settings.available.includes(value),
+  const available = WIDGET_ORDER.filter(
+    (value) => settings.available.includes(value) && canUseWidget(value, team),
   );
 
   // 고른 값이 다른 칸에 이미 있으면 서로 자리를 바꿔 3칸이 겹치지 않게
@@ -231,10 +255,13 @@ const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
                     >
                       {index + 1}
                     </span>
-                    <span className="flex items-center gap-1 text-xs font-medium text-primary">
-                      <img src={swapIcon} alt="" width={13} height={13} />
-                      변경
-                    </span>
+                    {/* 지금 고른 칸에만 '변경' (오른쪽 목록에서 바꿀 칸) */}
+                    {isSelected && (
+                      <span className="flex items-center gap-1 text-xs font-medium text-primary">
+                        <img src={swapIcon} alt="" width={13} height={13} />
+                        변경
+                      </span>
+                    )}
                   </span>
                   <span className="text-base font-semibold">
                     {widgetTitle(slot, firstName)}

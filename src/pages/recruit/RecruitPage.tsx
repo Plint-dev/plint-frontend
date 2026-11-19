@@ -216,7 +216,7 @@ const RecruitPage = () => {
           selected && '[--page-x-end:0px]',
         )}
       >
-        <PageTop gap={5}>
+        <PageTop endsWithTabs gap={5}>
           <div className="flex items-center justify-between">
             {title}
             <CreateButton onClick={() => navigate('/recruit/new')}>
@@ -317,6 +317,7 @@ const RecruitPage = () => {
           </div>
 
           <Tabs
+            hasLine={false}
             items={STAGES.map((value) => ({
               value,
               label: `${STAGE_LABEL[value]} ${counts[value] ?? 0}`,

@@ -31,13 +31,14 @@ const MyPage = () => {
 
   return (
     <div className="flex flex-col gap-9">
-      <PageTop gap={6}>
+      <PageTop endsWithTabs gap={6}>
         <ProfileHeader
           name={me.name}
           email={me.email}
           imageUrl={me.profileImageUrl}
         />
         <Tabs
+          hasLine={false}
           label="마이페이지"
           items={[...TABS]}
           value={tab}
