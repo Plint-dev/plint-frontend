@@ -28,6 +28,7 @@ import useToast from '@/components/ui/useToast';
 import PageTop from '@/components/layout/PageTop';
 import CreateButton from '@/components/ui/CreateButton';
 import { useMember } from '@/features/auth/member';
+import { canUploadDocument } from '@/lib/permission';
 import { useAiJob } from '@/features/document/hooks';
 import {
   useCreateTask,
@@ -114,6 +115,8 @@ const Message = ({ children }: { children: ReactNode }) => (
 // 프로젝트를 바꾸면 필터 · 진행 상태를 처음부터 (key로 새로 그림)
 const TaskListPage = () => {
   const { projectsQuery, project } = useCurrentProject();
+  const { team } = useMember();
+  const navigate = useNavigate();
 
   if (projectsQuery.isPending) return null;
   if (projectsQuery.isError) {
@@ -133,6 +136,16 @@ const TaskListPage = () => {
     return (
       <Message>
         <p className="text-base font-semibold">아직 기획서가 없어요</p>
+        {/* 올릴 수 있는 사람(관리자 + 기획)에게만 버튼, 그 외는 안내 */}
+        {canUploadDocument(team) ? (
+          <Button onClick={() => navigate('/documents/upload')}>
+            기획서 올리기
+          </Button>
+        ) : (
+          <p className="text-[13px] text-fg-sub">
+            관리자가 기획서를 올리면 시작할 수 있어요
+          </p>
+        )}
       </Message>
     );
   }

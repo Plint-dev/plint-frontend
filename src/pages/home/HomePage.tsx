@@ -1,5 +1,6 @@
 import AdminHome from '@/components/home/AdminHome';
 import DashboardHome from '@/components/home/dashboard/DashboardHome';
+import HiddenProjectNotice from '@/components/home/HiddenProjectNotice';
 import HomeHeading from '@/components/home/HomeHeading';
 import MemberHome from '@/components/home/MemberHome';
 import Button from '@/components/ui/Button';
@@ -45,6 +46,10 @@ const HomePage = () => {
     );
   }
 
+  // 보이는 프로젝트가 없으면 제목 아래에 숨긴 프로젝트 안내 (팀 설정은 관리자만)
+  const notice = (
+    <HiddenProjectNotice teamId={team.teamId} canOpenSettings={isAdmin} />
+  );
   return canSeeAdminHome({ isAdmin }) ? (
     <AdminHome
       firstName={firstName}
@@ -53,9 +58,15 @@ const HomePage = () => {
       project={null}
       home={null}
       isTeamNamed={team.teamName !== `${me.name}의 팀`}
+      notice={notice}
     />
   ) : (
-    <MemberHome firstName={firstName} home={null} opinionRequests={[]} />
+    <MemberHome
+      firstName={firstName}
+      home={null}
+      opinionRequests={[]}
+      notice={notice}
+    />
   );
 };
 
