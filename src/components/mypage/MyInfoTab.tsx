@@ -10,6 +10,8 @@ import {
   RowButton,
 } from '@/components/mypage/MySection';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import Dropdown from '@/components/ui/Dropdown';
+import DropdownItem from '@/components/ui/DropdownItem';
 import Modal from '@/components/ui/Modal';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
@@ -193,24 +195,22 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
       </MySection>
 
       <MySection
-        title="소속 팀"
-        aside={
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => navigate('/find-team')}
-              className="cursor-pointer text-[13px] leading-normal font-medium text-fg-sub hover:text-fg"
+        title={
+          <>
+            소속 팀{/* 제목 바로 옆 + : 팀 찾기 · 팀 만들기 */}
+            <Dropdown
+              triggerLabel="팀 추가"
+              triggerClassName="flex size-6 cursor-pointer items-center justify-center self-center rounded-md text-lg leading-none font-normal text-fg-sub hover:bg-secondary hover:text-fg"
+              trigger={<span aria-hidden="true">+</span>}
             >
-              팀 찾기
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/onboarding')}
-              className="cursor-pointer text-[13px] leading-normal font-medium text-primary"
-            >
-              팀 만들기
-            </button>
-          </div>
+              <DropdownItem onClick={() => navigate('/find-team')}>
+                팀 찾기
+              </DropdownItem>
+              <DropdownItem onClick={() => navigate('/onboarding')}>
+                팀 만들기
+              </DropdownItem>
+            </Dropdown>
+          </>
         }
       >
         <InfoList>
