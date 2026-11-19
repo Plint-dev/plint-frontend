@@ -21,7 +21,8 @@ interface TaskTableProps {
   empty?: ReactNode;
 }
 
-const HEAD_CLASS = 'px-4 py-3 text-left text-[13px] font-normal text-fg-sub';
+// 정렬은 칸마다 (cn이 text-left · text-center 충돌을 정리하지 않음)
+const HEAD_CLASS = 'px-4 py-3 text-[13px] font-normal text-fg-sub';
 const CELL_CLASS = 'px-4 py-3.5';
 
 const NO_REQUIREMENT_LABEL = '연결 요구사항 없음';
@@ -99,16 +100,29 @@ const TaskTable = ({
             {item?.blocked && <StatusDot color="orange" label="막힘" />}
           </span>
         </td>
-        <td className={cn(CELL_CLASS, isCanceled && 'line-through')}>
+        <td
+          className={cn(
+            CELL_CLASS,
+            'text-center',
+            isCanceled && 'line-through',
+          )}
+        >
           {task.assignee?.name ?? '—'}
         </td>
-        <td className={cn(CELL_CLASS, isCanceled && 'line-through')}>
+        <td
+          className={cn(
+            CELL_CLASS,
+            'text-center',
+            isCanceled && 'line-through',
+          )}
+        >
           {item?.role ? JOB_LABEL[item.role] : '—'}
         </td>
         {/* AI가 정한 예상 기간은 흐리게 (고치거나 확인하면 진하게) */}
         <td
           className={cn(
             CELL_CLASS,
+            'text-center',
             item && !item.periodConfirmed && 'text-fg-muted',
           )}
         >
@@ -129,11 +143,11 @@ const TaskTable = ({
       </colgroup>
       <thead>
         <tr className="border-b border-line">
-          <th className={HEAD_CLASS}>태스크</th>
+          <th className={`${HEAD_CLASS} text-left`}>태스크</th>
           <th className={`${HEAD_CLASS} text-center`}>상태</th>
-          <th className={HEAD_CLASS}>담당</th>
-          <th className={HEAD_CLASS}>역할</th>
-          <th className={HEAD_CLASS}>기간</th>
+          <th className={`${HEAD_CLASS} text-center`}>담당</th>
+          <th className={`${HEAD_CLASS} text-center`}>역할</th>
+          <th className={`${HEAD_CLASS} text-center`}>기간</th>
         </tr>
       </thead>
       <tbody>
