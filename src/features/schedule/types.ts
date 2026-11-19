@@ -5,7 +5,6 @@ export type ScheduleVisibility = 'TEAM' | 'PERSONAL';
 // 캘린더에 보이는 종류 (화면 구분). 일정은 공개 범위 · 면접 여부로, 기획 쪽은 버전 · 결정으로 나눔
 export type ScheduleKind =
   | 'VERSION'
-  | 'DECISION_DONE'
   | 'DECISION_DUE'
   | 'TEAM'
   // 공개 범위가 개인인 일정. 나에게만 보임
@@ -22,10 +21,14 @@ export interface CalendarEvent {
   startTime: string | null;
   endTime: string | null;
   memo: string | null;
+  // 장소 (없으면 null)
+  location: string | null;
   // 면접 자동 일정 (팀원 모집에서만 바꿀 수 있음)
   interview: boolean;
   // 내가 만든 일정 (고치기 · 지우기 가능)
   mine: boolean;
+  // 일정을 추가한 사람 이름
+  ownerName: string;
 }
 
 export interface CalendarVersion {
@@ -40,7 +43,8 @@ export interface CalendarDecision {
   date: string;
   // I-04
   label: string;
-  kind: 'DECIDED' | 'DEADLINE';
+  // 내가 담당인 결정 전 이슈의 결정 기한만 옴
+  kind: 'DEADLINE';
   issueId: number;
 }
 
@@ -79,6 +83,8 @@ export interface EventRequest {
   endTime?: string;
   // 수정에서 빈 문자열이면 메모 지움
   memo?: string;
+  // 수정에서 빈 문자열이면 장소 지움
+  location?: string;
   // 수정에서만: true면 시간을 지워 종일 일정으로
   clearTime?: boolean;
 }

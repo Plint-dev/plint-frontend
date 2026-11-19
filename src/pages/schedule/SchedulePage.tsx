@@ -4,6 +4,7 @@ import KindFilterPopover from '@/components/schedule/KindFilterPopover';
 import LegendPopover from '@/components/schedule/LegendPopover';
 import PeriodPopover from '@/components/schedule/PeriodPopover';
 import ScheduleCalendar from '@/components/schedule/ScheduleCalendar';
+import ScheduleEventDetail from '@/components/schedule/ScheduleEventDetail';
 import ScheduleCreateModal from '@/components/schedule/ScheduleCreateModal';
 import {
   addMonths,
@@ -88,6 +89,8 @@ const SchedulePage = () => {
   >(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
+  // 남이 추가한 팀 일정 보기 (추가한 사람 · 장소 · 메모)
+  const [viewingEvent, setViewingEvent] = useState<CalendarEvent | null>(null);
   const close = useCallback(() => setOpenTarget(null), []);
   const toggle = (target: 'period' | 'kind' | 'legend') =>
     setOpenTarget(openTarget === target ? null : target);
@@ -119,59 +122,60 @@ const SchedulePage = () => {
         start: event.startDate,
         end: event.endDate,
         label,
-        title: label,
+        // 마우스를 올리면 장소 · 추가한 사람까지
+        title: [label, event.location, `작성자 ${event.ownerName}`]
+          .filter(Boolean)
+          .join(' · '),
         className: SCHEDULE_KIND[kind].className,
+        // 팀 일정은 가장 중요해서 같은 날 맨 위 줄에
+        isPinned: kind === 'TEAM',
         // 면접 자동 일정은 팀원 모집에서만 바꿈
+        // 내 일정은 고치기, 남의 팀 일정은 보기
         onClick:
           event.mine && !event.interview
             ? () => setEditingEvent(event)
-            : undefined,
+            : kind === 'TEAM'
+              ? () => setViewingEvent(event)
+              : undefined,
       };
     });
 
   const versionItems: CalendarItem[] = kinds.includes('VERSION')
     ? (calendar?.versions ?? []).map((version) => {
-        const title =
-          version.changeCount > 0
-            ? `${version.version} · 변경 ${version.changeCount}`
-            : version.version;
-        const label = itemLabel('VERSION', title);
+        // 캘린더에는 버전 이름만 (바뀐 수는 마우스를 올리면)
+        const label = itemLabel('VERSION', version.version);
         return {
           key: `version-${version.versionId}`,
           start: version.date,
           end: version.date,
           label,
-          title: label,
+          title:
+            version.changeCount > 0
+              ? `${label} · 바뀐 요구사항 ${version.changeCount}개`
+              : label,
           className: SCHEDULE_KIND.VERSION.className,
-          // TODO: #50 버전 비교 연결 후 이 버전으로 열기
+          // 이 버전과 바로 앞 버전 비교로 (v4면 v3 → v4)
           link: '/documents/compare',
+          linkState: { toId: String(version.versionId) },
         };
       })
     : [];
 
-  const decisionItems: CalendarItem[] = (calendar?.decisions ?? [])
-    .map((decision) => ({
-      decision,
-      kind: (decision.kind === 'DECIDED'
-        ? 'DECISION_DONE'
-        : 'DECISION_DUE') as ScheduleKind,
-    }))
-    .filter(({ kind }) => kinds.includes(kind))
-    .map(({ decision, kind }) => {
-      const label = itemLabel(
-        kind,
-        `${decision.label} ${kind === 'DECISION_DONE' ? '결정' : '결정 기한'}`,
-      );
-      return {
-        key: `decision-${decision.kind}-${decision.issueId}`,
-        start: decision.date,
-        end: decision.date,
-        label,
-        title: label,
-        className: SCHEDULE_KIND[kind].className,
-        link: `/issues/${decision.issueId}`,
-      };
-    });
+  // 결정 기한: 내가 담당인 결정 전 이슈만 (서버 CAL-01). 아이콘(◇)으로 종류가 보여서 이슈 번호만
+  const decisionItems: CalendarItem[] = kinds.includes('DECISION_DUE')
+    ? (calendar?.decisions ?? []).map((decision) => {
+        const label = itemLabel('DECISION_DUE', decision.label);
+        return {
+          key: `decision-${decision.issueId}`,
+          start: decision.date,
+          end: decision.date,
+          label,
+          title: `${decision.label} 결정 기한`,
+          className: SCHEDULE_KIND.DECISION_DUE.className,
+          link: `/issues/${decision.issueId}`,
+        };
+      })
+    : [];
 
   const taskItems: CalendarItem[] = hasTasks
     ? (calendar?.tasks ?? []).map((task) => {
@@ -247,13 +251,19 @@ const SchedulePage = () => {
       if (editingEvent) {
         await updateEvent.mutateAsync({
           eventId: editingEvent.eventId,
-          // 시간 · 메모를 비우면 지움
-          body: { ...body, memo: draft.memo, clearTime: !draft.startTime },
+          // 시간 · 메모 · 장소를 비우면 지움
+          body: {
+            ...body,
+            memo: draft.memo,
+            location: draft.location,
+            clearTime: !draft.startTime,
+          },
         });
       } else {
         await createEvent.mutateAsync({
           ...body,
           memo: draft.memo || undefined,
+          location: draft.location || undefined,
         });
       }
     } catch (error) {
@@ -302,20 +312,12 @@ const SchedulePage = () => {
           <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
             일정
           </h1>
-          <div className="flex items-center gap-3">
-            <LegendPopover
-              isOpen={openTarget === 'legend'}
-              hasTasks={hasTasks}
-              onToggle={() => toggle('legend')}
-              onClose={close}
-            />
-            <CreateButton
-              disabled={!project}
-              onClick={() => setIsCreateOpen(true)}
-            >
-              일정 추가
-            </CreateButton>
-          </div>
+          <CreateButton
+            disabled={!project}
+            onClick={() => setIsCreateOpen(true)}
+          >
+            일정 추가
+          </CreateButton>
         </div>
 
         <div className="flex items-center gap-2">
@@ -341,8 +343,10 @@ const SchedulePage = () => {
             onClose={close}
             onChange={setKinds}
           />
+          {/* 필터 줄 오른쪽 끝: 내 태스크만 · 표시 방식 */}
+          <span className="flex-1" />
           {hasTasks && (
-            <label className="ml-auto flex cursor-pointer items-center gap-2 text-[13px] leading-normal">
+            <label className="mr-2 flex cursor-pointer items-center gap-2 text-[13px] leading-normal">
               <input
                 type="checkbox"
                 checked={isMyTasksOnly}
@@ -355,13 +359,24 @@ const SchedulePage = () => {
               내 태스크만
             </label>
           )}
+          <LegendPopover
+            isOpen={openTarget === 'legend'}
+            hasTasks={hasTasks}
+            onToggle={() => toggle('legend')}
+            onClose={close}
+          />
         </div>
       </PageTop>
 
       <section
         aria-label="캘린더"
         // 일정 칸의 z-index가 고정된 윗부분(PageTop) 위로 올라오지 않게 캘린더 안에 가둠
-        className="isolate flex flex-col gap-4 rounded-xl bg-subtle px-5 pt-5 pb-5"
+        // 한 달이 스크롤 없이 보이게 남은 화면 높이에 맞춤 (상단 바 3.5rem · 윗부분 · 간격 1.5rem · 아래 여백 2.5rem)
+        style={{
+          height:
+            'calc(100dvh - 3.5rem - var(--page-top-height, 10rem) - 1.5rem - 2.5rem)',
+        }}
+        className="isolate flex min-h-[480px] flex-col gap-3 rounded-xl bg-subtle px-5 pt-4 pb-4"
       >
         <div className="flex items-center justify-between">
           {period ? (
@@ -424,11 +439,6 @@ const SchedulePage = () => {
             </Button>
           </div>
         )}
-        {calendarQuery.isSuccess && visibleCount === 0 && (
-          <p className="py-2 text-center text-[13px] leading-normal text-fg-sub">
-            이 기간에 일정이 없어요
-          </p>
-        )}
         {calendarQuery.isSuccess &&
           hasTasks &&
           isMyTasksOnly &&
@@ -439,6 +449,11 @@ const SchedulePage = () => {
             </p>
           )}
       </section>
+
+      <ScheduleEventDetail
+        event={viewingEvent}
+        onClose={() => setViewingEvent(null)}
+      />
 
       <ScheduleCreateModal
         isOpen={isCreateOpen || Boolean(editingEvent)}

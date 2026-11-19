@@ -30,6 +30,7 @@ export interface ScheduleDraft {
   startTime?: string;
   endTime?: string;
   memo: string;
+  location: string;
 }
 
 interface ScheduleCreateModalProps {
@@ -44,6 +45,8 @@ interface ScheduleCreateModalProps {
 }
 
 const TITLE_MAX = 100;
+// 서버와 같은 장소 글자 수 상한
+const LOCATION_MAX = 100;
 
 // 마지막으로 고른 공개 범위를 다음에 기본값으로 (처음은 팀)
 const VISIBILITY_KEY = 'plint:schedule-visibility';
@@ -160,6 +163,7 @@ const ScheduleForm = ({
     startTime: event?.startTime ?? '14:00',
     endTime: event?.endTime ?? '15:00',
     memo: event?.memo ?? '',
+    location: event?.location ?? '',
   }));
   const [title, setTitle] = useState(initial.title);
   const [visibility, setVisibility] = useState(initial.visibility);
@@ -169,6 +173,7 @@ const ScheduleForm = ({
   const [startTime, setStartTime] = useState(initial.startTime);
   const [endTime, setEndTime] = useState(initial.endTime);
   const [memo, setMemo] = useState(initial.memo);
+  const [location, setLocation] = useState(initial.location);
   const [titleError, setTitleError] = useState<string>();
   const [periodError, setPeriodError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -178,6 +183,7 @@ const ScheduleForm = ({
   const isDirty =
     title.trim() !== initial.title ||
     memo.trim() !== initial.memo ||
+    location.trim() !== initial.location ||
     visibility !== initial.visibility ||
     startDate !== initial.startDate ||
     endDate !== initial.endDate ||
@@ -211,6 +217,7 @@ const ScheduleForm = ({
       endDate,
       ...(hasTime && { startTime, endTime }),
       memo: memo.trim(),
+      location: location.trim(),
     }).catch(() => setIsSubmitting(false));
   };
 
@@ -237,7 +244,7 @@ const ScheduleForm = ({
       <Input
         variant="dialog"
         label="제목"
-        placeholder="예: 병원 예약"
+        placeholder="예: 팀 회의"
         value={title}
         maxLength={TITLE_MAX}
         hint={
@@ -333,6 +340,22 @@ const ScheduleForm = ({
           </p>
         )}
       </div>
+
+      <Input
+        variant="dialog"
+        label="장소 (선택)"
+        placeholder="예: 3층 회의실, 줌 링크"
+        value={location}
+        maxLength={LOCATION_MAX}
+        onChange={(event) => setLocation(event.target.value)}
+      />
+
+      {/* 고칠 때 누가 작성한 일정인지 */}
+      {event && (
+        <p className="text-[13px] leading-normal text-fg-sub">
+          작성자 · {event.ownerName}
+        </p>
+      )}
 
       <Textarea
         variant="dialog"

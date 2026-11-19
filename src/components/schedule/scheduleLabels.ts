@@ -18,13 +18,6 @@ export const SCHEDULE_KIND: Record<ScheduleKind, ScheduleKindStyle> = {
     className: 'bg-primary-soft text-primary',
     swatchClassName: 'bg-primary-soft text-primary',
   },
-  DECISION_DONE: {
-    label: '결정 완료',
-    group: 'PLAN',
-    icon: '◆',
-    className: 'bg-success-soft text-success',
-    swatchClassName: 'bg-success-soft text-success',
-  },
   DECISION_DUE: {
     label: '결정 기한',
     group: 'PLAN',
@@ -32,18 +25,19 @@ export const SCHEDULE_KIND: Record<ScheduleKind, ScheduleKindStyle> = {
     className: 'bg-conflict-soft text-conflict',
     swatchClassName: 'bg-conflict-soft text-conflict',
   },
+  // 팀 일정이 가장 눈에 띄게: 진한 파랑 바탕 + 흰 글자 (다른 종류는 연한 바탕)
   TEAM: {
     label: '팀 일정',
     group: 'TEAM',
-    className: 'bg-surface text-fg',
-    swatchClassName: 'border border-line bg-surface',
+    className: 'bg-primary text-white font-semibold',
+    swatchClassName: 'bg-primary',
   },
+  // 개인 일정: 연회색 바탕 (점선 없이)
   PERSONAL: {
     label: '개인 일정',
     group: 'TEAM',
-    className:
-      'border border-dashed border-border-strong bg-surface text-fg-sub',
-    swatchClassName: 'border border-dashed border-border-strong bg-surface',
+    className: 'bg-secondary text-fg',
+    swatchClassName: 'bg-secondary',
   },
   INTERVIEW: {
     label: '면접',
