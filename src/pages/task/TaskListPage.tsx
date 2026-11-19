@@ -13,7 +13,16 @@ import UnlinkedPrPopover from '@/components/task/UnlinkedPrPopover';
 import Button from '@/components/ui/Button';
 import PageSizeSelect from '@/components/ui/PageSizeSelect';
 import Pagination from '@/components/ui/Pagination';
-import SegmentedControl from '@/components/ui/SegmentedControl';
+import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
+import Dropdown from '@/components/ui/Dropdown';
+import DropdownItem from '@/components/ui/DropdownItem';
+import { filterChipClass } from '@/components/ui/filterChip';
+import TaskPeriodFilter from '@/components/task/TaskPeriodFilter';
+import {
+  DEFAULT_TASK_PERIOD,
+  matchesTaskPeriod,
+} from '@/components/task/taskPeriod';
+import { todayInSeoul } from '@/lib/date';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import PageTop from '@/components/layout/PageTop';
@@ -37,6 +46,7 @@ import { usePageSize } from '@/lib/usePageSize';
 
 import type { TaskMemberOption } from '@/components/task/TaskCreatePanel';
 import type { TaskFilterValues } from '@/components/task/taskLabels';
+import type { TaskPeriodFilter as TaskPeriodValue } from '@/components/task/taskPeriod';
 import type {
   TaskCreateRequest,
   TaskListChild,
@@ -83,6 +93,8 @@ const toListParams = (
       ? undefined
       : filters.statuses,
 });
+
+const SCOPE_LABEL = { ALL: '전체', MINE: '내 태스크' } as const;
 
 const heading = (
   <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
@@ -157,6 +169,14 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
   };
   const changeFilters = (next: TaskFilterValues) => {
     setFilters(next);
+    setPage(1);
+    scrollPageTop();
+  };
+  // 기간은 TSK-02가 전체를 주니 화면에서 거름 (상위 태스크 기간 기준, 하위는 부모를 따라감)
+  const [today] = useState(todayInSeoul);
+  const [period, setPeriod] = useState<TaskPeriodValue>(DEFAULT_TASK_PERIOD);
+  const changePeriod = (next: TaskPeriodValue) => {
+    setPeriod(next);
     setPage(1);
     scrollPageTop();
   };
@@ -294,12 +314,22 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
   }
 
   const allGroups = allQuery.data.groups;
-  const groups = isNothingPicked
+  const serverGroups = isNothingPicked
     ? []
     : isDefaultView
       ? allGroups
       : (filteredQuery.data?.groups ?? []);
-  const isFiltered = !isDefaultView || isNothingPicked;
+  // 기간에 맞는 상위 태스크만 남기고, 남은 태스크가 없는 요구사항 묶음은 뺌
+  const groups =
+    period.kind === 'ALL'
+      ? serverGroups
+      : serverGroups.flatMap((group) => {
+          const tasks = group.tasks.filter((task) =>
+            matchesTaskPeriod(task, period, today),
+          );
+          return tasks.length > 0 ? [{ ...group, tasks }] : [];
+        });
+  const isFiltered = !isDefaultView || isNothingPicked || period.kind !== 'ALL';
   // 지금 쪽에 보일 상위 태스크 범위. 요구사항 머리글은 이 쪽에 걸친 그룹만
   const topCount = groups.reduce((sum, group) => sum + group.tasks.length, 0);
   const totalPages = Math.max(1, Math.ceil(topCount / pageSize));
@@ -446,17 +476,35 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
             </div>
           )}
 
-        <div className="flex items-center gap-2">
-          <SegmentedControl
-            label="보기"
-            options={[
-              { value: 'ALL', label: '전체' },
-              { value: 'MINE', label: '내 태스크' },
-            ]}
-            value={scope}
-            onChange={changeScope}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* 담당 · 기간 · 역할 · 상태 → 빈 칸 → 개수 (모두 같은 필터 칩) */}
+          <Dropdown
+            triggerLabel={`담당, 현재 ${SCOPE_LABEL[scope]}`}
+            triggerClassName={filterChipClass(scope !== 'ALL')}
+            trigger={
+              <>
+                담당: {SCOPE_LABEL[scope]}
+                <ArrowDownIcon size={12} />
+              </>
+            }
+          >
+            {(['ALL', 'MINE'] as const).map((value) => (
+              <DropdownItem
+                key={value}
+                isSelected={scope === value}
+                onClick={() => {
+                  if (value !== scope) changeScope(value);
+                }}
+              >
+                {SCOPE_LABEL[value]}
+              </DropdownItem>
+            ))}
+          </Dropdown>
+          <TaskPeriodFilter
+            value={period}
+            today={today}
+            onChange={changePeriod}
           />
-          <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
           <TaskFilters
             values={filters}
             counts={{
@@ -539,6 +587,7 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
                   onClick={() => {
                     changeScope('ALL');
                     changeFilters(DEFAULT_TASK_FILTERS);
+                    changePeriod(DEFAULT_TASK_PERIOD);
                   }}
                 >
                   필터 초기화
