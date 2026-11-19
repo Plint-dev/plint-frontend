@@ -36,11 +36,14 @@ export interface ExtractResult {
   force: boolean;
 }
 
+// 분석 시작 결과. 서버가 처리 안 한 표가 있다고 막으면(409) 다시 받은 항목 중 그 표 번호들
+export type AnalyzeOutcome = { pendingTableIds: number[] } | void;
+
 type ExtractReviewProps = {
   checks: ExtractCheck[];
   isAnalyzing: boolean;
   onReupload: () => void;
-  onAnalyze: (result: ExtractResult) => void;
+  onAnalyze: (result: ExtractResult) => Promise<AnalyzeOutcome>;
 } & (
   | {
       mode: 'pdf';
@@ -257,6 +260,26 @@ const ExtractReview = (props: ExtractReviewProps) => {
   const getOriginalText = (id: number) =>
     checks.find((check) => check.id === id)?.extractedText ?? '';
   const getText = (id: number) => editedTexts[id] ?? getOriginalText(id);
+  // 직접 고친 항목 (다 지운 글은 고치지 않은 것으로 봄, 저장 규칙과 같음)
+  const isEdited = (id: number) =>
+    editedTexts[id] !== undefined &&
+    editedTexts[id].trim() !== '' &&
+    editedTexts[id] !== getOriginalText(id);
+  // 표는 꼭 처리해야 분석 가능: 확인 완료 · 원래대로 · 고치기 · 분석에서 빼기 중 하나
+  const pendingTables = checks.filter(
+    (check) =>
+      check.kind === 'TABLE' &&
+      check.status !== 'EXCLUDED' &&
+      !confirmedIds.includes(check.id) &&
+      !isEdited(check.id),
+  );
+  // 표가 아닌 항목(2단)만 확인하지 않고 분석할 수 있음
+  const uncheckedOthers = checks.filter(
+    (check) =>
+      check.kind !== 'TABLE' &&
+      check.status !== 'EXCLUDED' &&
+      !confirmedIds.includes(check.id),
+  ).length;
   // 고친 곳: 직접 고쳤거나 확인함 처리한 항목
   const changedCount = checks.filter(
     (check) =>
@@ -273,6 +296,22 @@ const ExtractReview = (props: ExtractReviewProps) => {
       block: 'center',
     });
   }, [mode, currentCheck]);
+
+  // 확인할 항목으로 이동 (PDF는 그 항목을 보여 주고, 붙여넣은 글은 스크롤) 뒤 입력칸에 포커스
+  const goToCheck = (id: number) => {
+    const order = orderById.get(id);
+    if (order === undefined) return;
+    setCurrentIndex(order);
+    requestAnimationFrame(() => {
+      const box = checkRefs.current[id];
+      box?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      box?.querySelector('textarea')?.focus({ preventScroll: true });
+    });
+  };
+  // 처리 안 한 첫 표로
+  const goToPendingTable = () => {
+    if (pendingTables[0]) goToCheck(pendingTables[0].id);
+  };
 
   const confirm = (id: number) =>
     setConfirmedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -320,8 +359,14 @@ const ExtractReview = (props: ExtractReviewProps) => {
             ? () => restore(id)
             : undefined
         }
+        // 고치던 입력칸이 흐린 상자로 바뀌면 blur가 오지 않아 '고치는 중'을 직접 풂
         onExclude={
-          props.mode === 'text' ? () => props.onExclude(id) : undefined
+          props.mode === 'text'
+            ? () => {
+                setIsEditing(false);
+                props.onExclude(id);
+              }
+            : undefined
         }
         isBusy={props.mode === 'text' && props.busyCheckId === id}
       />
@@ -337,23 +382,39 @@ const ExtractReview = (props: ExtractReviewProps) => {
   };
 
   // 고친 글은 원래 글과 다를 때만 넘김. 뺀 항목은 서버에 이미 저장됨
-  const analyze = () =>
-    onAnalyze({
+  const analyze = async () => {
+    const outcome = await onAnalyze({
       confirmedIds: confirmedIds.filter((id) => !isExcluded(id)),
       editedTexts: Object.fromEntries(
         Object.entries(editedTexts).filter(
           ([id, value]) => value !== getOriginalText(Number(id)),
         ),
       ),
-      force: uncheckedCount > 0,
+      // 표는 force로도 넘길 수 없음 (서버도 409). 남은 건 2단 같은 항목뿐
+      force: uncheckedOthers > 0,
     });
+    // 화면의 항목은 다시 받기 전 값이라 서버가 알려 준 번호로 이동
+    if (outcome && outcome.pendingTableIds.length > 0) {
+      const { pendingTableIds } = outcome;
+      // 서버 기준으로 아직 처리 안 한 표는 화면에서도 확인 전으로 (안내 · 버튼 막기가 다시 걸림)
+      setConfirmedIds((prev) =>
+        prev.filter((id) => !pendingTableIds.includes(id)),
+      );
+      goToCheck(pendingTableIds[0]);
+    }
+  };
 
   const handleAnalyze = () => {
-    if (uncheckedCount > 0) {
+    if (pendingTables.length > 0) {
+      goToPendingTable();
+      return;
+    }
+    // '확인하지 않고 분석할까요?'는 표가 아닌 항목만 남았을 때
+    if (uncheckedOthers > 0) {
       setIsUncheckedOpen(true);
       return;
     }
-    analyze();
+    void analyze();
   };
 
   const kindText =
@@ -445,12 +506,18 @@ const ExtractReview = (props: ExtractReviewProps) => {
             </div>
             <div className="flex flex-1 flex-col gap-3 rounded-xl bg-subtle p-7 text-sm leading-normal">
               {currentCheck.before && <p>{currentCheck.before}</p>}
-              {renderCheckBox(
-                currentCheck.id,
-                currentIndex,
-                KIND_LABEL[currentCheck.kind],
-                '순서 확인 필요',
-              )}
+              <div
+                ref={(element) => {
+                  checkRefs.current[currentCheck.id] = element;
+                }}
+              >
+                {renderCheckBox(
+                  currentCheck.id,
+                  currentIndex,
+                  KIND_LABEL[currentCheck.kind],
+                  '순서 확인 필요',
+                )}
+              </div>
               {currentCheck.after && <p>{currentCheck.after}</p>}
             </div>
           </section>
@@ -511,6 +578,18 @@ const ExtractReview = (props: ExtractReviewProps) => {
         )
       )}
 
+      {/* 표는 처리해야 분석할 수 있음. 누르면 처리 안 한 첫 표로 */}
+      {pendingTables.length > 0 && (
+        <div className="-mb-3 flex justify-end">
+          <button
+            type="button"
+            onClick={goToPendingTable}
+            className="cursor-pointer text-[13px] leading-normal font-medium text-warning hover:underline"
+          >
+            표로 보이는 구간 {pendingTables.length}곳을 확인해 주세요 ›
+          </button>
+        </div>
+      )}
       <div className="relative flex min-h-14 items-center justify-end gap-2">
         {total > 0 && (
           <div className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 leading-normal">
@@ -551,8 +630,8 @@ const ExtractReview = (props: ExtractReviewProps) => {
         <Button
           size="lg"
           isLoading={isAnalyzing}
-          // 고치는 중에는 분석을 시작하지 않음
-          disabled={isEditing}
+          // 고치는 중이거나 처리 안 한 표가 있으면 분석을 시작하지 않음
+          disabled={isEditing || pendingTables.length > 0}
           onClick={handleAnalyze}
         >
           AI 분석 시작
@@ -579,11 +658,11 @@ const ExtractReview = (props: ExtractReviewProps) => {
       <ConfirmDialog
         isOpen={isUncheckedOpen}
         title="확인하지 않고 분석할까요?"
-        description={`확인하지 않은 항목이 ${uncheckedCount}개 있습니다. 계속 진행하시겠습니까?`}
+        description={`확인하지 않은 항목이 ${uncheckedOthers}개 있습니다. 계속 진행하시겠습니까?`}
         confirmLabel="AI 분석 시작"
         onConfirm={() => {
           setIsUncheckedOpen(false);
-          analyze();
+          void analyze();
         }}
         onCancel={() => setIsUncheckedOpen(false)}
       />

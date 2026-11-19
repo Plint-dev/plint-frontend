@@ -8,7 +8,10 @@ import { documentApi } from '@/features/document/api';
 import { useVersion } from '@/features/document/hooks';
 import { getErrorMessage, toApiError } from '@/lib/apiError';
 
-import type { ExtractResult } from '@/components/document/ExtractReview';
+import type {
+  AnalyzeOutcome,
+  ExtractResult,
+} from '@/components/document/ExtractReview';
 import type {
   UploadFile,
   UploadFileStatus,
@@ -45,6 +48,9 @@ export interface UploadServer {
   // 추출 확인 결과 저장 (DOC-05) 뒤 AI 분석 시작 (DOC-07)
   analyze: (versionId: number, extractResult?: ExtractResult) => Promise<void>;
 }
+
+// 처리 안 한 표가 남아 분석을 막음 (force여도). TODO: 백엔드가 코드를 확정하면 맞춤 (예정 이름)
+const TABLE_CHECK_PENDING_CODE = 'DOC_409_TABLE_CHECK_PENDING';
 
 // 서버 요청 실패 알림. 권한 없음은 전체 처리(ForbiddenHandler)가 알림
 const isForbidden = (error: unknown) =>
@@ -86,12 +92,27 @@ const UploadFlow = ({ newVersion, server, onAnalyzed }: UploadFlowProps) => {
     { analyze: send }: UploadServer,
     targetVersionId: number,
     extractResult?: ExtractResult,
-  ) => {
+  ): Promise<AnalyzeOutcome> => {
     setIsAnalyzing(true);
     try {
       await send(targetVersionId, extractResult);
       onAnalyzed();
     } catch (error) {
+      // 서버 기준 아직 처리 안 한 표가 있음 → 항목을 다시 받고 그 표로 이동 (화면이 안내)
+      if (toApiError(error).code === TABLE_CHECK_PENDING_CODE) {
+        const { data } = await versionQuery.refetch();
+        showToast({
+          type: 'error',
+          message: '표로 보이는 구간을 확인해 주세요',
+        });
+        return {
+          pendingTableIds: (data?.extractionChecks ?? [])
+            .filter(
+              (check) => check.kind === 'TABLE' && check.status === 'PENDING',
+            )
+            .map((check) => check.index),
+        };
+      }
       showError(error);
     } finally {
       setIsAnalyzing(false);
@@ -99,9 +120,11 @@ const UploadFlow = ({ newVersion, server, onAnalyzed }: UploadFlowProps) => {
   };
 
   // 확인 · 고친 결과는 분석 시작 때 DOC-05로 저장 (PDF · 붙여넣기 같음)
-  const handleAnalyze = (extractResult: ExtractResult) => {
+  const handleAnalyze = async (
+    extractResult: ExtractResult,
+  ): Promise<AnalyzeOutcome> => {
     if (versionId === null) return;
-    void analyze(server, versionId, extractResult);
+    return analyze(server, versionId, extractResult);
   };
 
   // 분석에서 빼기(EXCLUDE) · 되돌리기(INCLUDE)는 바로 저장하고 항목을 다시 받음
