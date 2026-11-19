@@ -1,9 +1,11 @@
-import { useState } from 'react';
-import { Outlet, useNavigate } from 'react-router';
+import { useRef, useState } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router';
 
 import Header from '@/components/layout/Header';
+import { getSwitchPath } from '@/components/layout/menu';
 import NotificationBanners from '@/components/layout/NotificationBanners';
 import Sidebar from '@/components/layout/Sidebar';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useLogout } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
 import {
@@ -11,7 +13,8 @@ import {
   useReadNotifications,
 } from '@/features/notification/hooks';
 import { toNotificationTarget } from '@/features/notification/link';
-import { useCurrentProject } from '@/features/team/hooks';
+import { useCurrentProject, useProjects } from '@/features/team/hooks';
+import { withEuro } from '@/lib/josa';
 import { canUploadDocument } from '@/lib/permission';
 import { useTeamStore } from '@/store/teamStore';
 import { JOB_LABEL } from '@/types/code';
@@ -26,6 +29,7 @@ const PageLayout = () => {
   const { projects, project } = useCurrentProject();
   const logout = useLogout();
   const navigate = useNavigate();
+  const location = useLocation();
   const notificationsQuery = useNotifications();
   const readNotifications = useReadNotifications();
   const notificationItems = notificationsQuery.data?.items ?? [];
@@ -47,6 +51,80 @@ const PageLayout = () => {
     const target = toNotificationTarget(item.link);
     navigate(target.path, { state: target.state });
   };
+
+  // 02m~02p 상단 바 팀 · 프로젝트 바꾸기. 확인 창에서 '이동'을 눌러야 바뀜
+  // pendingTeamId: 다른 팀을 골라 그 팀의 프로젝트를 고르는 중 · pickedProjectId: 이동 확인 중인 프로젝트
+  const [pendingTeamId, setPendingTeamId] = useState<number | null>(null);
+  const [pickedProjectId, setPickedProjectId] = useState<number | null>(null);
+  const [isProjectMenuOpen, setIsProjectMenuOpen] = useState(false);
+  // 이동할 때마다 늘려 화면을 새로 그림 (같은 주소여도 고른 버전 · 입력 중인 글 등 이전 프로젝트 상태를 버림)
+  const [switchCount, setSwitchCount] = useState(0);
+  // 프로젝트를 골라 목록이 닫히는 것과 바깥 클릭 · Esc로 닫는 것(취소)을 구분
+  const isPickingRef = useRef(false);
+  const pendingProjectsQuery = useProjects(
+    pendingTeamId ?? 0,
+    pendingTeamId !== null,
+  );
+  const pendingProjects =
+    pendingTeamId === null ? undefined : pendingProjectsQuery.data;
+  // 고른 팀에 프로젝트가 없으면 목록 없이 바로 확인 창 (02p)
+  const isEmptyTeam = pendingProjects?.length === 0;
+  const isSwitchConfirmOpen = pickedProjectId !== null || isEmptyTeam;
+  const pendingTeamName =
+    activeTeams.find((item) => item.teamId === pendingTeamId)?.teamName ?? '';
+  const pickedProjectName =
+    (pendingTeamId === null ? projects : (pendingProjects ?? [])).find(
+      (item) => item.projectId === pickedProjectId,
+    )?.name ?? '';
+
+  // 취소 · 닫기: 상단 바를 원래 팀 · 프로젝트로 되돌림
+  const resetSwitch = () => {
+    setPendingTeamId(null);
+    setPickedProjectId(null);
+    setIsProjectMenuOpen(false);
+  };
+
+  const selectTeam = (teamId: number) => {
+    // 지금 팀을 다시 고르면 아무 일 없음
+    if (teamId === team.teamId) {
+      resetSwitch();
+      return;
+    }
+    setPendingTeamId(teamId);
+    setPickedProjectId(null);
+    setIsProjectMenuOpen(true);
+  };
+
+  const selectProject = (projectId: number) => {
+    isPickingRef.current = true;
+    // 같은 팀에서 지금 프로젝트를 다시 고르면 아무 일 없음
+    if (pendingTeamId === null && projectId === project?.projectId) return;
+    setPickedProjectId(projectId);
+  };
+
+  const changeProjectMenuOpen = (isOpen: boolean) => {
+    setIsProjectMenuOpen(isOpen);
+    const isPicked = isPickingRef.current;
+    isPickingRef.current = false;
+    // 다른 팀의 프로젝트를 고르지 않고 닫으면 취소
+    if (!isOpen && !isPicked && pendingTeamId !== null) resetSwitch();
+  };
+
+  // 이동: 같은 메뉴 화면으로 (상세면 목록, 볼 수 없는 메뉴면 RequireMenu가 첫 메뉴로). 프로젝트 없는 팀은 팀 홈
+  const confirmSwitch = () => {
+    if (pendingTeamId !== null) setCurrentTeamId(pendingTeamId);
+    if (pickedProjectId !== null) setCurrentProjectId(pickedProjectId);
+    resetSwitch();
+    setSwitchCount((count) => count + 1);
+    navigate(isEmptyTeam ? '/' : getSwitchPath(location.pathname));
+  };
+
+  const switchTitle = isEmptyTeam
+    ? `${withEuro(pendingTeamName)} 이동할까요?`
+    : pendingTeamId !== null
+      ? `${pendingTeamName} · ${withEuro(pickedProjectName)} 이동할까요?`
+      : `${withEuro(pickedProjectName)} 이동할까요?`;
+
   const teams = activeTeams.map(({ teamId, teamName }) => ({
     id: teamId,
     name: teamName,
@@ -86,13 +164,34 @@ const PageLayout = () => {
           onNotificationReadAll={() => readNotifications.mutate([])}
           userName={me.name}
           userJobLabel={team.jobs.map((job) => JOB_LABEL[job]).join(' · ')}
-          onTeamSelect={setCurrentTeamId}
-          onProjectSelect={setCurrentProjectId}
+          pendingTeamId={pendingTeamId}
+          pendingProjects={pendingProjects?.map(({ projectId, name }) => ({
+            id: projectId,
+            name,
+          }))}
+          isPendingProjectsError={pendingProjectsQuery.isError}
+          pickedProjectId={pickedProjectId}
+          isProjectMenuOpen={isProjectMenuOpen && !isSwitchConfirmOpen}
+          onProjectMenuOpenChange={changeProjectMenuOpen}
+          onTeamSelect={selectTeam}
+          onProjectSelect={selectProject}
           onLogout={() => logout.mutate()}
         />
-        <main className="flex-1 px-8 py-10">
+        <main key={switchCount} className="flex-1 px-8 py-10">
           <Outlet />
         </main>
+        <ConfirmDialog
+          isOpen={isSwitchConfirmOpen}
+          title={switchTitle}
+          description={
+            isEmptyTeam
+              ? '이 팀에는 아직 프로젝트가 없어요. 이동하면 팀 홈으로 가요.'
+              : '보던 화면은 이 프로젝트의 같은 메뉴로 바뀌어요.'
+          }
+          confirmLabel="이동"
+          onConfirm={confirmSwitch}
+          onCancel={resetSwitch}
+        />
         <NotificationBanners
           items={notificationsQuery.data?.items}
           isMenuOpen={isNotificationMenuOpen}

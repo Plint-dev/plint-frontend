@@ -274,10 +274,11 @@ export const useSaveNotificationSettings = (teamId: number) => {
   });
 };
 
-export const useProjects = (teamId: number) =>
+export const useProjects = (teamId: number, isEnabled = true) =>
   useQuery({
     queryKey: teamKeys.projects(teamId),
     queryFn: () => teamApi.getProjects(teamId),
+    enabled: isEnabled,
   });
 
 // 지금 고른 팀의 프로젝트 목록과 고른 프로젝트 (고른 게 없거나 목록에 없으면 첫 프로젝트)

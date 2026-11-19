@@ -157,3 +157,15 @@ export const getFirstMenuPath = (viewer: {
   }
   return '/';
 };
+
+// 팀 · 프로젝트를 바꾼 뒤 갈 곳: 같은 메뉴 화면. 상세(번호가 든 주소)면 그 메뉴의 목록으로
+// 새 팀에서 볼 수 없는 메뉴면 RequireMenu가 볼 수 있는 첫 메뉴(보통 홈)로 보냄
+export const getSwitchPath = (pathname: string) => {
+  const isDetail = pathname.split('/').some((segment) => /^\d+$/.test(segment));
+  if (!isDetail) return pathname;
+  const item = MENU_GROUPS.flatMap((group) => group.items)
+    .filter((menu) => menu.path !== '/' && pathname.startsWith(`${menu.path}/`))
+    .sort((a, b) => b.path.length - a.path.length)[0];
+  if (!item) return '/';
+  return item.children?.[0].path ?? item.path;
+};
