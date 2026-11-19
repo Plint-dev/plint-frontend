@@ -6,6 +6,7 @@ import {
   PRIORITY_LABEL,
   getPriorityText,
 } from '@/components/requirement/requirementLabels';
+import PriorityText from '@/components/requirement/PriorityText';
 import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Button from '@/components/ui/Button';
 import Dropdown from '@/components/ui/Dropdown';
@@ -154,9 +155,13 @@ const RequirementDetailPanel = ({
                 triggerClassName="flex cursor-pointer items-center gap-2 rounded-md border border-border-strong bg-surface py-[5px] pr-2 pl-2.5 aria-expanded:border-fg"
                 trigger={
                   <>
-                    <span className={isConfirmed ? '' : 'text-fg-faint'}>
-                      {priorityText}
-                    </span>
+                    <PriorityText
+                      priority={requirement.priority}
+                      isConfirmed={isConfirmed}
+                    />
+                    {isPriorityUpdating && (
+                      <span className="text-fg-sub">저장 중</span>
+                    )}
                     <ArrowDownIcon size={12} className="text-fg-muted" />
                   </>
                 }
@@ -166,9 +171,10 @@ const RequirementDetailPanel = ({
                 {renderPriorityItem('EXCLUDED')}
               </Dropdown>
             ) : (
-              <span className={isConfirmed ? '' : 'text-fg-faint'}>
-                {priorityText}
-              </span>
+              <PriorityText
+                priority={requirement.priority}
+                isConfirmed={isConfirmed}
+              />
             )}
           </dd>
         </div>

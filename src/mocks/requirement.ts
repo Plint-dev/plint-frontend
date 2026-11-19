@@ -16,7 +16,7 @@ export interface Requirement {
   section: string;
   fields: ReviewField[];
   priority: RequirementPriority;
-  // false면 AI 추천값 (표에서 회색 '· AI 추천')
+  // false면 AI가 정한 값 (표에서 '확인 전')
   isPriorityConfirmed: boolean;
   issueCount: number;
   change?: RequirementChange;
