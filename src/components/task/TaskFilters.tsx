@@ -7,6 +7,7 @@ import {
 } from '@/components/task/taskLabels';
 import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Popover from '@/components/ui/Popover';
+import { filterChipClass } from '@/components/ui/filterChip';
 import { cn } from '@/lib/cn';
 import { JOB_LABEL } from '@/types/code';
 
@@ -24,9 +25,6 @@ interface TaskFiltersProps {
   };
   onChange: (values: TaskFilterValues) => void;
 }
-
-const CHIP_CLASS =
-  'flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-secondary px-3 text-[13px] leading-normal text-fg-sub aria-expanded:bg-surface aria-expanded:text-fg aria-expanded:outline-[1.5px] aria-expanded:outline-fg';
 
 const OPTION_CLASS =
   'flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[13px] leading-normal hover:bg-subtle';
@@ -59,6 +57,8 @@ const summary = (labels: string[], total: number) =>
 
 interface FilterPopoverProps {
   label: string;
+  // 전체가 아닌 값으로 거르는 중
+  isActive: boolean;
   title: string;
   isOpen: boolean;
   onToggle: () => void;
@@ -69,6 +69,7 @@ interface FilterPopoverProps {
 
 const FilterPopover = ({
   label,
+  isActive,
   title,
   isOpen,
   onToggle,
@@ -85,7 +86,7 @@ const FilterPopover = ({
         type="button"
         aria-expanded={isOpen}
         onClick={onToggle}
-        className={CHIP_CLASS}
+        className={filterChipClass(isActive)}
       >
         {label}
         <ArrowDownIcon size={12} />
@@ -141,6 +142,7 @@ const TaskFilters = ({ values, counts, onChange }: TaskFiltersProps) => {
   return (
     <>
       <FilterPopover
+        isActive={values.roles.length !== TASK_ROLES.length}
         label={`역할: ${summary(
           values.roles.map((role) => JOB_LABEL[role]),
           TASK_ROLES.length,
@@ -163,6 +165,10 @@ const TaskFilters = ({ values, counts, onChange }: TaskFiltersProps) => {
       </FilterPopover>
 
       <FilterPopover
+        isActive={
+          values.isBlockedOnly ||
+          values.statuses.length !== TASK_STATUSES.length
+        }
         label={`상태: ${statusLabel}`}
         title="상태"
         isOpen={openTarget === 'status'}

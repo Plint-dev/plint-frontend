@@ -8,6 +8,8 @@ import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
+import CreateButton from '@/components/ui/CreateButton';
 import { useMember } from '@/features/auth/member';
 import { useAiJob } from '@/features/document/hooks';
 import { useCurrentProject } from '@/features/team/hooks';
@@ -276,20 +278,29 @@ const TeamRulePage = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-          팀 규칙
-        </h1>
-        {canManage && rules.length > 0 && (
-          <Button
-            variant={isEditing ? 'dark' : 'secondary'}
-            size="sm"
-            onClick={() => setIsEditing(!isEditing)}
-          >
-            {isEditing ? '완료' : '관리'}
-          </Button>
-        )}
-      </div>
+      <PageTop>
+        <div className="flex items-center justify-between">
+          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+            팀 규칙
+          </h1>
+          <div className="flex items-center gap-2">
+            {canManage && rules.length > 0 && (
+              <Button
+                variant={isEditing ? 'dark' : 'secondary'}
+                size="sm"
+                onClick={() => setIsEditing(!isEditing)}
+              >
+                {isEditing ? '완료' : '관리'}
+              </Button>
+            )}
+            {canManage && (
+              <CreateButton onClick={() => setFormTarget({ mode: 'add' })}>
+                규칙 추가
+              </CreateButton>
+            )}
+          </div>
+        </div>
+      </PageTop>
 
       {isRechecking && (
         <p
@@ -355,16 +366,6 @@ const TeamRulePage = () => {
           onEdit={(rule) => setFormTarget({ mode: 'edit', rule })}
           onDelete={setDeleteTarget}
         />
-      )}
-
-      {canManage && (
-        <Button
-          size="lg"
-          className="self-start"
-          onClick={() => setFormTarget({ mode: 'add' })}
-        >
-          + 규칙 추가
-        </Button>
       )}
 
       {formTarget && (

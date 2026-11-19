@@ -5,6 +5,7 @@ import UploadFileCard from '@/components/document/UploadFileCard';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Input from '@/components/ui/Input';
+import PageTop from '@/components/layout/PageTop';
 import { cn } from '@/lib/cn';
 import { MAX_FILE_SIZE } from '@/features/document/types';
 
@@ -146,18 +147,20 @@ const UploadForm = ({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-0.5 leading-normal">
-        <h1 className="text-[26px] font-semibold tracking-[-0.02em]">
-          {newVersion ? '새 버전 올리기' : '기획서 올리기'}
-        </h1>
-        {!newVersion && (
-          <p className="text-[13px] text-fg-sub">
-            {mode === 'pdf'
-              ? '기획서를 올리면 AI가 바로 검토해요.'
-              : '기획서를 붙여넣으면 AI가 바로 검토해요.'}
-          </p>
-        )}
-      </div>
+      <PageTop>
+        <div className="flex flex-col gap-0.5 leading-normal">
+          <h1 className="text-[26px] font-semibold tracking-[-0.02em]">
+            {newVersion ? '새 버전 올리기' : '기획서 올리기'}
+          </h1>
+          {!newVersion && (
+            <p className="text-[13px] text-fg-sub">
+              {mode === 'pdf'
+                ? '기획서를 올리면 AI가 바로 검토해요.'
+                : '기획서를 붙여넣으면 AI가 바로 검토해요.'}
+            </p>
+          )}
+        </div>
+      </PageTop>
 
       <div className="flex flex-col gap-7">
         {newVersion ? (

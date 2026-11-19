@@ -10,8 +10,12 @@ import {
   toConflictType,
 } from '@/components/issue/issueLabels';
 import Button from '@/components/ui/Button';
-import SegmentedControl from '@/components/ui/SegmentedControl';
+import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
+import Dropdown from '@/components/ui/Dropdown';
+import DropdownItem from '@/components/ui/DropdownItem';
+import { filterChipClass } from '@/components/ui/filterChip';
 import StatusDot from '@/components/ui/StatusDot';
+import PageTop from '@/components/layout/PageTop';
 import { useVersionCompare, useVersions } from '@/features/document/hooks';
 import { useCurrentProject } from '@/features/team/hooks';
 import { ApiError } from '@/lib/apiError';
@@ -117,6 +121,8 @@ const DocumentComparePage = () => {
   // 항상 이웃한 두 버전만 비교 → 뒤 버전만 고르고 앞 버전은 바로 앞 버전
   const [pickedToId, setToId] = useState<string | null>(null);
   const [filter, setFilter] = useState<CompareFilter>('ALL');
+  const filterLabel =
+    FILTER_OPTIONS.find((option) => option.value === filter)?.label ?? '전체';
 
   // 고르기 전에는 들어올 때 받은 뒤 버전(없으면 받은 앞 버전의 바로 다음), 그것도 없으면 최신
   // 받은 두 버전이 이웃이 아니면 뒤 버전 기준으로 앞 버전을 맞춤
@@ -317,45 +323,62 @@ const DocumentComparePage = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-        버전 비교
-      </h1>
+      <PageTop gap={6}>
+        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+          버전 비교
+        </h1>
 
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-3 text-xs leading-normal text-fg-muted">
-        <VersionSelect
-          label="앞 버전"
-          versions={fromOptions}
-          value={from}
-          latestId={latest?.id ?? null}
-          // 앞 버전을 고르면 뒤 버전은 바로 다음 버전
-          onChange={(id) => setToId(versions[indexOf(id) + 1]?.id ?? null)}
-        />
-        {from && <span>{from.date}</span>}
-        <span aria-hidden="true" className="mx-1 text-sm text-fg-sub">
-          →
-        </span>
-        <VersionSelect
-          label="뒤 버전"
-          versions={toOptions}
-          value={to}
-          latestId={latest?.id ?? null}
-          onChange={setToId}
-        />
-        {to && <span>{to.date}</span>}
-        {to && to.id === latest?.id && (
-          <StatusDot color="green" label="최신 버전" className="ml-1" />
-        )}
-        {hasTarget && (
-          <SegmentedControl
-            label="바뀐 종류"
-            size="sm"
-            value={filter}
-            onChange={setFilter}
-            options={FILTER_OPTIONS}
-            className="ml-8"
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-3 text-xs leading-normal text-fg-muted">
+          <VersionSelect
+            label="앞 버전"
+            versions={fromOptions}
+            value={from}
+            latestId={latest?.id ?? null}
+            // 앞 버전을 고르면 뒤 버전은 바로 다음 버전
+            onChange={(id) => setToId(versions[indexOf(id) + 1]?.id ?? null)}
           />
-        )}
-      </div>
+          {from && <span>{from.date}</span>}
+          <span aria-hidden="true" className="mx-1 text-sm text-fg-sub">
+            →
+          </span>
+          <VersionSelect
+            label="뒤 버전"
+            versions={toOptions}
+            value={to}
+            latestId={latest?.id ?? null}
+            onChange={setToId}
+          />
+          {to && <span>{to.date}</span>}
+          {to && to.id === latest?.id && (
+            <StatusDot color="green" label="최신 버전" className="ml-1" />
+          )}
+          {hasTarget && (
+            // 바뀐 종류: 다른 목록 화면 필터와 같은 회색 칩 드롭다운
+            <div className="ml-8">
+              <Dropdown
+                triggerLabel={`바뀐 종류, 현재 ${filterLabel}`}
+                triggerClassName={filterChipClass(filter !== 'ALL')}
+                trigger={
+                  <>
+                    바뀐 종류: {filterLabel}
+                    <ArrowDownIcon size={12} />
+                  </>
+                }
+              >
+                {FILTER_OPTIONS.map((option) => (
+                  <DropdownItem
+                    key={option.value}
+                    isSelected={filter === option.value}
+                    onClick={() => setFilter(option.value)}
+                  >
+                    {option.label}
+                  </DropdownItem>
+                ))}
+              </Dropdown>
+            </div>
+          )}
+        </div>
+      </PageTop>
 
       {body()}
     </div>

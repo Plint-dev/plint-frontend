@@ -10,6 +10,7 @@ import {
 } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
+import PageTop from '@/components/layout/PageTop';
 import { useJobPosts, useProfile } from '@/features/matching/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
@@ -84,69 +85,73 @@ const FindTeamPage = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-          팀 찾기
-        </h1>
-        <p className="text-[13px] leading-normal text-fg-sub">
-          내 프로필과 조건이 맞는 순으로 보여 드려요
-          {data && ` · 공고 ${data.totalElements}개`}
-        </p>
-      </div>
+      <PageTop gap={6} bleed>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+            팀 찾기
+          </h1>
+          <p className="text-[13px] leading-normal text-fg-sub">
+            내 프로필과 조건이 맞는 순으로 보여 드려요
+            {data && ` · 공고 ${data.totalElements}개`}
+          </p>
+        </div>
 
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px] leading-normal text-fg-sub">
-        <span>역할</span>
-        <Select
-          aria-label="역할"
-          value={job}
-          options={toOptions(JOB_LABEL, '내 프로필 기준')}
-          className={filterClass(Boolean(job))}
-          onChange={(event) => changeFilter(setJob)(event.target.value as Job)}
-        />
-        <span>기술</span>
-        <Select
-          aria-label="기술"
-          value={skill}
-          options={[
-            { value: ALL, label: '내 프로필 기준' },
-            ...skillOptions.map((value) => ({ value, label: value })),
-          ]}
-          className={filterClass(Boolean(skill))}
-          onChange={(event) => changeFilter(setSkill)(event.target.value)}
-        />
-        <span>근무 형태</span>
-        <Select
-          aria-label="근무 형태"
-          value={workType}
-          options={toOptions(WORK_TYPE_LABEL)}
-          className={filterClass(Boolean(workType))}
-          onChange={(event) =>
-            changeFilter(setWorkType)(event.target.value as WorkType)
-          }
-        />
-        <span>진행 단계</span>
-        <Select
-          aria-label="진행 단계"
-          value={phase}
-          options={toOptions(PHASE_LABEL)}
-          className={filterClass(Boolean(phase))}
-          onChange={(event) =>
-            changeFilter(setPhase)(event.target.value as ProjectStage)
-          }
-        />
-        <Select
-          aria-label="정렬"
-          value={sort}
-          options={[
-            { value: 'match', label: '조건이 맞는 순' },
-            { value: 'deadline', label: '마감이 가까운 순' },
-            { value: 'latest', label: '최근 올라온 순' },
-          ]}
-          onChange={(event) =>
-            changeFilter(setSort)(event.target.value as JobPostSort)
-          }
-        />
-      </div>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2 text-[13px] leading-normal text-fg-sub">
+          <span>역할</span>
+          <Select
+            aria-label="역할"
+            value={job}
+            options={toOptions(JOB_LABEL, '내 프로필 기준')}
+            className={filterClass(Boolean(job))}
+            onChange={(event) =>
+              changeFilter(setJob)(event.target.value as Job)
+            }
+          />
+          <span>기술</span>
+          <Select
+            aria-label="기술"
+            value={skill}
+            options={[
+              { value: ALL, label: '내 프로필 기준' },
+              ...skillOptions.map((value) => ({ value, label: value })),
+            ]}
+            className={filterClass(Boolean(skill))}
+            onChange={(event) => changeFilter(setSkill)(event.target.value)}
+          />
+          <span>근무 형태</span>
+          <Select
+            aria-label="근무 형태"
+            value={workType}
+            options={toOptions(WORK_TYPE_LABEL)}
+            className={filterClass(Boolean(workType))}
+            onChange={(event) =>
+              changeFilter(setWorkType)(event.target.value as WorkType)
+            }
+          />
+          <span>진행 단계</span>
+          <Select
+            aria-label="진행 단계"
+            value={phase}
+            options={toOptions(PHASE_LABEL)}
+            className={filterClass(Boolean(phase))}
+            onChange={(event) =>
+              changeFilter(setPhase)(event.target.value as ProjectStage)
+            }
+          />
+          <Select
+            aria-label="정렬"
+            value={sort}
+            options={[
+              { value: 'match', label: '조건이 맞는 순' },
+              { value: 'deadline', label: '마감이 가까운 순' },
+              { value: 'latest', label: '최근 올라온 순' },
+            ]}
+            onChange={(event) =>
+              changeFilter(setSort)(event.target.value as JobPostSort)
+            }
+          />
+        </div>
+      </PageTop>
 
       {needsProfile && (
         <div className="flex items-center gap-3 rounded-xl bg-primary-soft px-4 py-3.5 text-[13px] leading-normal">

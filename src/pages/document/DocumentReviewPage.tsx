@@ -21,6 +21,7 @@ import SegmentedControl from '@/components/ui/SegmentedControl';
 import StatusDot from '@/components/ui/StatusDot';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import { filterChipClass } from '@/components/ui/filterChip';
 import { useMember } from '@/features/auth/member';
 import {
   useAcceptAiMatches,
@@ -705,7 +706,7 @@ const DocumentReviewPage = () => {
             <span aria-hidden="true" className="h-5 w-px bg-disabled-bg" />
             <Dropdown
               triggerLabel={`이슈 유형, 현재 ${typeFilter === 'ALL' ? '전체' : CONFLICT_TYPE_LABEL[typeFilter]}`}
-              triggerClassName="flex h-9 cursor-pointer items-center gap-1 rounded-lg bg-secondary px-3.5 text-[13px] leading-normal text-fg-sub"
+              triggerClassName={filterChipClass(typeFilter !== 'ALL')}
               trigger={
                 <>
                   {typeFilter === 'ALL'

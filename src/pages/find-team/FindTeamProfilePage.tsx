@@ -9,6 +9,7 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
 import { matchingApi } from '@/features/matching/api';
 import {
   useApplicantProfileActions,
@@ -158,13 +159,15 @@ const ProfileForm = ({ profile, target }: ProfileFormProps) => {
 
   return (
     <div className="mx-auto flex w-[580px] max-w-full flex-col gap-5">
-      <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-        {target.kind === 'create'
-          ? '새 지원용 프로필'
-          : target.kind === 'edit'
-            ? '지원용 프로필 수정'
-            : '내 프로필'}
-      </h1>
+      <PageTop bleed>
+        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+          {target.kind === 'create'
+            ? '새 지원용 프로필'
+            : target.kind === 'edit'
+              ? '지원용 프로필 수정'
+              : '내 프로필'}
+        </h1>
+      </PageTop>
 
       <FormCard title="기본 정보">
         {isApplicant && (

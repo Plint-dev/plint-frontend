@@ -19,8 +19,9 @@ const FindTeamLayout = () => {
   const name = user?.name ?? '';
 
   return (
-    <div className="min-h-screen bg-surface">
-      <header className="flex h-14 items-center gap-6 border-b border-line px-8">
+    // 화면 끝까지 늘린 윗부분 선(PageTop bleed)이 가로 스크롤을 만들지 않게. clip은 sticky를 깨지 않음
+    <div className="min-h-screen overflow-x-clip bg-surface">
+      <header className="sticky top-0 z-10 flex h-14 items-center gap-6 border-b border-line bg-surface px-8">
         <span className="text-[15px] leading-normal font-semibold">Plint</span>
         <nav aria-label="팀 찾기 메뉴" className="flex gap-6">
           {NAV.map((item) => (
@@ -52,7 +53,7 @@ const FindTeamLayout = () => {
           </span>
         </span>
       </header>
-      <main className="mx-auto flex w-full max-w-[1080px] flex-col px-8 py-12">
+      <main className="mx-auto flex w-full max-w-[1080px] flex-col px-8 py-12 [--page-sticky-top:3.5rem] [--page-top:3rem] [--page-x:2rem]">
         <Outlet />
       </main>
     </div>

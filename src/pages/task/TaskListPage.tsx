@@ -11,9 +11,13 @@ import {
 import TaskTable from '@/components/task/TaskTable';
 import UnlinkedPrPopover from '@/components/task/UnlinkedPrPopover';
 import Button from '@/components/ui/Button';
+import PageSizeSelect from '@/components/ui/PageSizeSelect';
+import Pagination from '@/components/ui/Pagination';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
+import CreateButton from '@/components/ui/CreateButton';
 import { useMember } from '@/features/auth/member';
 import { useAiJob } from '@/features/document/hooks';
 import {
@@ -28,6 +32,8 @@ import {
 } from '@/features/task/hooks';
 import { useCurrentProject, useTeamMembers } from '@/features/team/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
+import { scrollPageTop } from '@/lib/scrollPageTop';
+import { usePageSize } from '@/lib/usePageSize';
 
 import type { TaskMemberOption } from '@/components/task/TaskCreatePanel';
 import type { TaskFilterValues } from '@/components/task/taskLabels';
@@ -86,7 +92,7 @@ const heading = (
 
 const Message = ({ children }: { children: ReactNode }) => (
   <div className="flex flex-col gap-6">
-    {heading}
+    <PageTop>{heading}</PageTop>
     <div className={EMPTY_BOX}>{children}</div>
   </div>
 );
@@ -133,11 +139,27 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
   const [scope, setScope] = useState<'ALL' | 'MINE'>('ALL');
   const [filters, setFilters] =
     useState<TaskFilterValues>(DEFAULT_TASK_FILTERS);
-  // + 태스크를 누른 곳 (요구사항 줄이면 그 요구사항)
+  // 태스크 추가를 누른 곳 (요구사항 줄이면 그 요구사항)
   const [createTarget, setCreateTarget] = useState<{
     requirementId: number | null;
   } | null>(null);
   const [highlightId, setHighlightId] = useState<number>();
+  // 화면에서 자르는 페이지 (TSK-02는 전체를 줌). 상위 태스크 기준, 하위는 부모를 따라감
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = usePageSize('tasks');
+  // 새로 만든 태스크가 있는 쪽으로 한 번만 옮기려고 기억
+  const [pagedHighlightId, setPagedHighlightId] = useState<number>();
+  // 보기 · 필터를 바꾸면 1쪽부터, 본문 맨 위로
+  const changeScope = (next: 'ALL' | 'MINE') => {
+    setScope(next);
+    setPage(1);
+    scrollPageTop();
+  };
+  const changeFilters = (next: TaskFilterValues) => {
+    setFilters(next);
+    setPage(1);
+    scrollPageTop();
+  };
   // TODO: #54 번호 없는 PR 목록(TSK-15) · 직접 연결(TSK-16) 연결
 
   // AI 첫 태스크: 시작하며 받은 작업 · 이미 만드는 중이라 jobId를 모를 때 목록으로 기다림
@@ -278,6 +300,37 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
       ? allGroups
       : (filteredQuery.data?.groups ?? []);
   const isFiltered = !isDefaultView || isNothingPicked;
+  // 지금 쪽에 보일 상위 태스크 범위. 요구사항 머리글은 이 쪽에 걸친 그룹만
+  const topCount = groups.reduce((sum, group) => sum + group.tasks.length, 0);
+  const totalPages = Math.max(1, Math.ceil(topCount / pageSize));
+  // 마지막 쪽이 비면(필터 · 삭제) 남은 마지막 쪽으로
+  if (page > totalPages) setPage(totalPages);
+  const shownPage = Math.min(page, totalPages);
+  const topOrder = groups.flatMap((group) => group.tasks);
+  // 새로 만든 태스크(하위면 그 부모)가 다른 쪽에 있으면 그 쪽으로
+  if (highlightId !== undefined && highlightId !== pagedHighlightId) {
+    const index = topOrder.findIndex(
+      (task) =>
+        task.taskId === highlightId ||
+        task.children.some((child) => child.taskId === highlightId),
+    );
+    if (index >= 0) {
+      setPagedHighlightId(highlightId);
+      setPage(Math.floor(index / pageSize) + 1);
+    }
+  }
+  const pageStart = (shownPage - 1) * pageSize;
+  // 그룹마다 앞 그룹까지의 상위 태스크 수 → 그룹 안 순번과 더해 전체 순번
+  const groupOffsets = groups.map((_, index) =>
+    groups.slice(0, index).reduce((sum, group) => sum + group.tasks.length, 0),
+  );
+  const pageGroups = groups.flatMap((group, groupIndex) => {
+    const tasks = group.tasks.filter((_, index) => {
+      const order = groupOffsets[groupIndex] + index;
+      return order >= pageStart && order < pageStart + pageSize;
+    });
+    return tasks.length > 0 ? [{ ...group, tasks }] : [];
+  });
   const topTasks = allGroups.flatMap((group) =>
     group.tasks.map((task) => ({
       ...task,
@@ -327,119 +380,134 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
 
   return (
     <div className="flex flex-col gap-6">
-      {heading}
-
-      {pending?.pending && (
-        <div className="flex items-center gap-4 rounded-xl bg-warning-soft px-4 py-3.5 leading-normal">
-          <div className="flex flex-1 flex-col gap-2">
-            <p className="text-sm font-semibold text-warning">
-              {pending.pending.version}에서 요구사항이 바뀌어 태스크 갱신안이
-              생겼어요
-            </p>
-            <p className="flex gap-1.5 text-xs font-medium">
-              <span className="rounded bg-success-soft px-2 py-0.5 text-success">
-                + 추가 {pending.pending.counts.add}
-              </span>
-              <span className="rounded bg-primary-soft px-2 py-0.5 text-primary">
-                수정 {pending.pending.counts.modify}
-              </span>
-              <span className="rounded bg-danger-soft px-2 py-0.5 text-danger">
-                삭제 {pending.pending.counts.delete}
-              </span>
-            </p>
-          </div>
-          <Button
-            variant="warning"
-            onClick={() =>
-              pending.pending && openUpdate(pending.pending.batchId)
-            }
+      <PageTop gap={6}>
+        <div className="flex items-center justify-between gap-4">
+          {heading}
+          <CreateButton
+            onClick={() => setCreateTarget({ requirementId: null })}
           >
-            갱신안 보기
-          </Button>
+            태스크 추가
+          </CreateButton>
         </div>
-      )}
 
-      {!pending?.pending && pending?.generating && (
-        <p className="rounded-xl bg-subtle px-4 py-3 text-[13px] leading-normal font-medium text-fg-sub">
-          요구사항이 바뀌어 태스크 갱신안을 만들고 있어요
-        </p>
-      )}
-
-      {!pending?.pending &&
-        pending?.skipped.batchId != null &&
-        pending.skipped.count > 0 && (
-          <div className="flex items-center gap-4 rounded-xl bg-subtle py-2 pr-2 pl-4 text-[13px] leading-normal font-medium">
-            <p className="flex-1">
-              뺀 갱신안이 {pending.skipped.count}개 있어요
-            </p>
+        {pending?.pending && (
+          <div className="flex items-center gap-4 rounded-xl bg-warning-soft px-4 py-3.5 leading-normal">
+            <div className="flex flex-1 flex-col gap-2">
+              <p className="text-sm font-semibold text-warning">
+                {pending.pending.version}에서 요구사항이 바뀌어 태스크 갱신안이
+                생겼어요
+              </p>
+              <p className="flex gap-1.5 text-xs font-medium">
+                <span className="rounded bg-success-soft px-2 py-0.5 text-success">
+                  + 추가 {pending.pending.counts.add}
+                </span>
+                <span className="rounded bg-primary-soft px-2 py-0.5 text-primary">
+                  수정 {pending.pending.counts.modify}
+                </span>
+                <span className="rounded bg-danger-soft px-2 py-0.5 text-danger">
+                  삭제 {pending.pending.counts.delete}
+                </span>
+              </p>
+            </div>
             <Button
-              variant="secondary"
-              size="sm"
+              variant="warning"
               onClick={() =>
-                pending.skipped.batchId != null &&
-                openUpdate(pending.skipped.batchId)
+                pending.pending && openUpdate(pending.pending.batchId)
               }
             >
-              보기
+              갱신안 보기
             </Button>
           </div>
         )}
 
-      <div className="flex items-center gap-2">
-        <SegmentedControl
-          label="보기"
-          options={[
-            { value: 'ALL', label: '전체' },
-            { value: 'MINE', label: '내 태스크' },
-          ]}
-          value={scope}
-          onChange={setScope}
-        />
-        <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
-        <TaskFilters
-          values={filters}
-          counts={{
-            roles: countBy<Job>(
-              TASK_ROLES,
-              topTasks.flatMap((task) =>
-                task.role ? [{ key: task.role }] : [],
-              ),
-            ),
-            statuses: countBy<TaskStatus>(
-              TASK_STATUSES,
-              allTasks.map((task) => ({ key: task.status })),
-            ),
-            blocked: topTasks.filter((task) => task.blocked).length,
-          }}
-          onChange={setFilters}
-        />
-        {allQuery.data.unlinkedPrCount > 0 &&
-          (unlinkedQuery.data ?? []).length > 0 && (
-            <UnlinkedPrPopover
-              pullRequests={unlinkedQuery.data ?? []}
-              tasks={allTasks}
-              onLink={(pr, task) =>
-                linkPullRequest.mutate(
-                  { taskId: task.taskId, prId: pr.prId, link: true },
-                  {
-                    onSuccess: () =>
-                      showToast({
-                        message: `PR #${pr.number}을 ${task.label}에 연결했어요`,
-                      }),
-                    onError: showApiError,
-                  },
-                )
-              }
-            />
+        {!pending?.pending && pending?.generating && (
+          <p className="rounded-xl bg-subtle px-4 py-3 text-[13px] leading-normal font-medium text-fg-sub">
+            요구사항이 바뀌어 태스크 갱신안을 만들고 있어요
+          </p>
+        )}
+
+        {!pending?.pending &&
+          pending?.skipped.batchId != null &&
+          pending.skipped.count > 0 && (
+            <div className="flex items-center gap-4 rounded-xl bg-subtle py-2 pr-2 pl-4 text-[13px] leading-normal font-medium">
+              <p className="flex-1">
+                뺀 갱신안이 {pending.skipped.count}개 있어요
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  pending.skipped.batchId != null &&
+                  openUpdate(pending.skipped.batchId)
+                }
+              >
+                보기
+              </Button>
+            </div>
           )}
-        <span className="flex-1" />
-        <Button onClick={() => setCreateTarget({ requirementId: null })}>
-          + 태스크
-        </Button>
-      </div>
+
+        <div className="flex items-center gap-2">
+          <SegmentedControl
+            label="보기"
+            options={[
+              { value: 'ALL', label: '전체' },
+              { value: 'MINE', label: '내 태스크' },
+            ]}
+            value={scope}
+            onChange={changeScope}
+          />
+          <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
+          <TaskFilters
+            values={filters}
+            counts={{
+              roles: countBy<Job>(
+                TASK_ROLES,
+                topTasks.flatMap((task) =>
+                  task.role ? [{ key: task.role }] : [],
+                ),
+              ),
+              statuses: countBy<TaskStatus>(
+                TASK_STATUSES,
+                allTasks.map((task) => ({ key: task.status })),
+              ),
+              blocked: topTasks.filter((task) => task.blocked).length,
+            }}
+            onChange={changeFilters}
+          />
+          {allQuery.data.unlinkedPrCount > 0 &&
+            (unlinkedQuery.data ?? []).length > 0 && (
+              <UnlinkedPrPopover
+                pullRequests={unlinkedQuery.data ?? []}
+                tasks={allTasks}
+                onLink={(pr, task) =>
+                  linkPullRequest.mutate(
+                    { taskId: task.taskId, prId: pr.prId, link: true },
+                    {
+                      onSuccess: () =>
+                        showToast({
+                          message: `PR #${pr.number}을 ${task.label}에 연결했어요`,
+                        }),
+                      onError: showApiError,
+                    },
+                  )
+                }
+              />
+            )}
+          <span className="flex-1" />
+          {/* 한 쪽 개수: 필터 줄 오른쪽 끝 */}
+          <PageSizeSelect
+            value={pageSize}
+            onChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+              scrollPageTop();
+            }}
+          />
+        </div>
+      </PageTop>
 
       <TaskTable
-        groups={groups}
+        groups={pageGroups}
         highlightId={highlightId}
         onSelect={(id) => navigate(`/tasks/${id}`)}
         onAddToRequirement={(requirementId) =>
@@ -469,8 +537,8 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    setScope('ALL');
-                    setFilters(DEFAULT_TASK_FILTERS);
+                    changeScope('ALL');
+                    changeFilters(DEFAULT_TASK_FILTERS);
                   }}
                 >
                   필터 초기화
@@ -483,6 +551,15 @@ const TaskListContent = ({ projectId }: { projectId: number }) => {
             </p>
           )
         }
+      />
+      <Pagination
+        page={shownPage}
+        totalPages={totalPages}
+        onChange={(nextPage) => {
+          setPage(nextPage);
+          scrollPageTop();
+        }}
+        className="justify-center"
       />
 
       {createTarget !== null && !membersQuery.isPending && (

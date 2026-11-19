@@ -13,6 +13,7 @@ import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Popover from '@/components/ui/Popover';
+import { filterChipClass } from '@/components/ui/filterChip';
 import { cn } from '@/lib/cn';
 
 export interface SchedulePeriod {
@@ -29,9 +30,6 @@ interface PeriodPopoverProps {
   onClose: () => void;
   onApply: (period: SchedulePeriod) => void;
 }
-
-export const CHIP_CLASS =
-  'flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-secondary px-3 text-[13px] leading-normal text-fg-sub aria-expanded:bg-surface aria-expanded:text-fg aria-expanded:outline-[1.5px] aria-expanded:outline-fg';
 
 interface PeriodFormProps {
   period: SchedulePeriod | null;
@@ -171,7 +169,7 @@ const PeriodPopover = ({
         type="button"
         aria-expanded={isOpen}
         onClick={onToggle}
-        className={cn(CHIP_CLASS, period && 'font-medium text-fg')}
+        className={filterChipClass(Boolean(period))}
       >
         {period
           ? `${formatShort(period.start)} ~ ${formatShort(period.end)}`

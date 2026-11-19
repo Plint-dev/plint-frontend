@@ -7,6 +7,8 @@ import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Pagination from '@/components/ui/Pagination';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
+import CreateButton from '@/components/ui/CreateButton';
 import {
   ADMIN_NOTICE_ERRORS,
   useAdminNotices,
@@ -99,14 +101,16 @@ const AdminNoticeListPage = () => {
 
   return (
     <div className="flex flex-col gap-6 px-8 py-10">
-      <div className="flex items-center gap-4">
-        <h1 className="flex-1 text-[22px] leading-normal font-bold">
-          공지사항
-        </h1>
-        <Button onClick={() => navigate('/admin/notices/new')}>
-          + 공지 올리기
-        </Button>
-      </div>
+      <PageTop>
+        <div className="flex items-center gap-4">
+          <h1 className="flex-1 text-[22px] leading-normal font-bold">
+            공지사항
+          </h1>
+          <CreateButton onClick={() => navigate('/admin/notices/new')}>
+            공지 추가
+          </CreateButton>
+        </div>
+      </PageTop>
 
       {renderBody()}
 

@@ -5,6 +5,7 @@ import { formatSlot } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
 import {
   useInterviewSlots,
   useMyApplications,
@@ -82,22 +83,24 @@ const InterviewPickPage = () => {
 
   return (
     <div className="mx-auto flex w-[460px] max-w-full flex-col gap-5">
-      <Link
-        to="/find-team/applications"
-        className="self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
-      >
-        ← 내 지원 현황
-      </Link>
-      <div className="flex flex-col gap-1">
-        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-          면접 시간 선택
-        </h1>
-        {application && (
-          <p className="text-[13px] leading-normal text-fg-sub">
-            {application.teamName} · {JOB_LABEL[application.role]}
-          </p>
-        )}
-      </div>
+      <PageTop gap={5} bleed>
+        <Link
+          to="/find-team/applications"
+          className="self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
+        >
+          ← 내 지원 현황
+        </Link>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+            면접 시간 선택
+          </h1>
+          {application && (
+            <p className="text-[13px] leading-normal text-fg-sub">
+              {application.teamName} · {JOB_LABEL[application.role]}
+            </p>
+          )}
+        </div>
+      </PageTop>
 
       <section className="flex flex-col gap-3 rounded-xl bg-subtle px-4 pt-5 pb-4">
         {picked ? (

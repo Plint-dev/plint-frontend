@@ -1,6 +1,7 @@
 import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Dropdown from '@/components/ui/Dropdown';
 import DropdownItem from '@/components/ui/DropdownItem';
+import { filterChipClass } from '@/components/ui/filterChip';
 import { cn } from '@/lib/cn';
 
 import type { CompareVersion } from '@/components/compare/types';
@@ -15,8 +16,9 @@ interface VersionSelectProps {
   onChange: (id: string) => void;
 }
 
-const CHIP_CLASS =
-  'flex h-8 items-center gap-1 rounded-lg bg-secondary px-3 text-[13px] leading-normal font-medium';
+// 고를 버전이 없을 때 (필터 칩과 같은 크기, 흐린 글자)
+const EMPTY_CHIP_CLASS =
+  'flex h-8 items-center gap-1 rounded-lg border border-line bg-subtle px-3 text-[13px] leading-normal font-medium text-fg-disabled';
 
 // 05b 버전 고르기. 고를 수 없는 버전은 흐리게 하고 이유를 같이 보여 줌
 const VersionSelect = ({
@@ -30,7 +32,7 @@ const VersionSelect = ({
   // 05d 비교할 버전이 없으면 고를 수 없음
   if (!value) {
     return (
-      <span className={cn(CHIP_CLASS, 'text-fg-disabled')} aria-disabled="true">
+      <span className={EMPTY_CHIP_CLASS} aria-disabled="true">
         버전 없음
         <ArrowDownIcon size={12} />
       </span>
@@ -40,10 +42,7 @@ const VersionSelect = ({
   return (
     <Dropdown
       triggerLabel={`${label}, 현재 ${value.label}`}
-      triggerClassName={cn(
-        CHIP_CLASS,
-        'cursor-pointer text-fg aria-expanded:outline-[1.5px] aria-expanded:outline-fg',
-      )}
+      triggerClassName={filterChipClass()}
       trigger={
         <>
           {value.label}

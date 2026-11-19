@@ -3,6 +3,7 @@ import { useState } from 'react';
 import TeamInfoForm from '@/components/member/TeamInfoForm';
 import TeamNotifyForm from '@/components/member/TeamNotifyForm';
 import Tabs from '@/components/ui/Tabs';
+import PageTop from '@/components/layout/PageTop';
 import { useMember } from '@/features/auth/member';
 import { canEditTeamInfo } from '@/lib/permission';
 
@@ -40,16 +41,18 @@ const TeamSettingContent = ({
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-        팀 설정
-      </h1>
+      <PageTop gap={6}>
+        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+          팀 설정
+        </h1>
 
-      <Tabs
-        label="팀 설정"
-        items={tabs}
-        value={tab}
-        onChange={(value) => setTab(value as SettingTab)}
-      />
+        <Tabs
+          label="팀 설정"
+          items={tabs}
+          value={tab}
+          onChange={(value) => setTab(value as SettingTab)}
+        />
+      </PageTop>
 
       {/* 탭을 옮겨도 고치던 내용이 남게 숨기기만 함 */}
       {canEditInfo && (

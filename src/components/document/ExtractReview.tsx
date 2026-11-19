@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import PageTop from '@/components/layout/PageTop';
 import { cn } from '@/lib/cn';
 
 import type { ExtractionCheckKind } from '@/features/document/types';
@@ -261,18 +262,20 @@ const ExtractReview = (props: ExtractReviewProps) => {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-0.5 leading-normal">
-        <h1 className="text-[26px] font-semibold tracking-[-0.02em]">
-          {mode === 'pdf'
-            ? 'PDF에서 옮긴 내용을 확인해 주세요'
-            : '붙여넣은 내용을 확인해 주세요'}
-        </h1>
-        <p className="text-[13px] text-fg-sub">
-          {mode === 'pdf'
-            ? '아직 AI 분석 전이에요. 원본과 같게 옮겨졌는지만 보면 돼요.'
-            : '아직 AI 분석 전이에요. 표가 줄글로 풀린 것 같은 곳만 보면 돼요.'}
-        </p>
-      </div>
+      <PageTop>
+        <div className="flex flex-col gap-0.5 leading-normal">
+          <h1 className="text-[26px] font-semibold tracking-[-0.02em]">
+            {mode === 'pdf'
+              ? 'PDF에서 옮긴 내용을 확인해 주세요'
+              : '붙여넣은 내용을 확인해 주세요'}
+          </h1>
+          <p className="text-[13px] text-fg-sub">
+            {mode === 'pdf'
+              ? '아직 AI 분석 전이에요. 원본과 같게 옮겨졌는지만 보면 돼요.'
+              : '아직 AI 분석 전이에요. 표가 줄글로 풀린 것 같은 곳만 보면 돼요.'}
+          </p>
+        </div>
+      </PageTop>
 
       <p
         role="status"

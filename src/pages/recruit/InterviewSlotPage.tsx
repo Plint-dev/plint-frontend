@@ -12,6 +12,7 @@ import SegmentedControl from '@/components/ui/SegmentedControl';
 import Select from '@/components/ui/Select';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
+import PageTop from '@/components/layout/PageTop';
 import { useMember } from '@/features/auth/member';
 import {
   useApplicantMutations,
@@ -174,19 +175,21 @@ const InterviewSlotPage = () => {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-          면접 시간 열기
-        </h1>
-        <Link
-          to="/recruit"
-          className="self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
-        >
-          ← 팀원 모집 · {name} ·{' '}
-          {application ? JOB_LABEL[application.role] : ''} ·{' '}
-          {stage === 'DRAFT' ? '' : STAGE_LABEL[stage]}
-        </Link>
-      </div>
+      <PageTop>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+            면접 시간 열기
+          </h1>
+          <Link
+            to="/recruit"
+            className="self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
+          >
+            ← 팀원 모집 · {name} ·{' '}
+            {application ? JOB_LABEL[application.role] : ''} ·{' '}
+            {stage === 'DRAFT' ? '' : STAGE_LABEL[stage]}
+          </Link>
+        </div>
+      </PageTop>
 
       <div className="flex items-start gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-4">

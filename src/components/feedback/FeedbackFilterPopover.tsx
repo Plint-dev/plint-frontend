@@ -1,5 +1,6 @@
 import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Popover from '@/components/ui/Popover';
+import { filterChipClass } from '@/components/ui/filterChip';
 
 import type { ReactNode } from 'react';
 
@@ -19,9 +20,6 @@ interface FeedbackFilterPopoverProps<T extends string> {
   onClose: () => void;
   onChange: (values: T[]) => void;
 }
-
-const CHIP_CLASS =
-  'flex h-8 cursor-pointer items-center gap-1 rounded-lg bg-secondary px-3 text-[13px] leading-normal text-fg-sub aria-expanded:bg-surface aria-expanded:text-fg aria-expanded:outline-[1.5px] aria-expanded:outline-fg';
 
 // 13b 분류 필터 · 13c 출처 필터 (여러 개 고르기)
 const FeedbackFilterPopover = <T extends string>({
@@ -44,7 +42,7 @@ const FeedbackFilterPopover = <T extends string>({
           type="button"
           aria-expanded={isOpen}
           onClick={onToggle}
-          className={CHIP_CLASS}
+          className={filterChipClass(!isAll)}
         >
           {isAll ? label : `${label} ${values.length}`}
           <ArrowDownIcon size={12} />

@@ -1,4 +1,3 @@
-import { CHIP_CLASS } from '@/components/schedule/PeriodPopover';
 import ScheduleKindSwatch from '@/components/schedule/ScheduleKindSwatch';
 import {
   SCHEDULE_GROUP_LABEL,
@@ -7,6 +6,7 @@ import {
 } from '@/components/schedule/scheduleLabels';
 import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Popover from '@/components/ui/Popover';
+import { filterChipClass } from '@/components/ui/filterChip';
 
 import type { ScheduleKind } from '@/features/schedule/types';
 
@@ -42,7 +42,7 @@ const KindFilterPopover = ({
         type="button"
         aria-expanded={isOpen}
         onClick={onToggle}
-        className={CHIP_CLASS}
+        className={filterChipClass(kinds.length !== SCHEDULE_KINDS.length)}
       >
         <span className="max-w-[220px] truncate">표시: {summary(kinds)}</span>
         <ArrowDownIcon size={12} />
