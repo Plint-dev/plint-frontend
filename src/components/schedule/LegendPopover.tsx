@@ -13,12 +13,11 @@ interface LegendPopoverProps {
 }
 
 const DESCRIPTION: Record<string, string> = {
-  VERSION: '기획서 새 버전이 생긴 날. 누르면 버전 비교로',
-  DECISION_DONE: '이슈를 결정한 날. 누르면 이슈 상세로',
-  DECISION_DUE: '이슈 결정 기한. 누르면 이슈 상세로',
-  TEAM: '회의 · 멘토링 · 제출처럼 팀 전체에 보이는 일정',
-  PERSONAL: '나에게만 보이는 일정',
-  INTERVIEW: '지원자 면접이 확정된 시간',
+  VERSION: '기획서 새 버전이 올라온 날',
+  DECISION_DUE: '내가 담당인 이슈를 결정해야 하는 날',
+  TEAM: '팀원 모두가 보는 일정',
+  PERSONAL: '나만 보는 일정',
+  INTERVIEW: '확정된 면접 시간',
 };
 
 // 표시 방식: 일정 상자 모양 · 색이 뜻하는 것
@@ -71,7 +70,7 @@ const LegendPopover = ({
             />
             <span>
               <span className="font-medium">태스크</span>
-              <span className="text-fg-sub"> · 시작일부터 종료일까지 막대</span>
+              <span className="text-fg-sub"> · 시작일부터 종료일까지</span>
             </span>
           </li>
           <li className="flex items-start gap-2">
@@ -83,7 +82,7 @@ const LegendPopover = ({
               <span className="font-medium">잠긴 태스크</span>
               <span className="text-fg-sub">
                 {' '}
-                · 선행 이슈 결정 전이라 시작 못 함
+                · 앞선 이슈가 결정되기 전이라 시작할 수 없음
               </span>
             </span>
           </li>
