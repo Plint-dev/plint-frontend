@@ -1,3 +1,4 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -8,16 +9,21 @@ import {
   OutlineChip,
   RowButton,
 } from '@/components/mypage/MySection';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Modal from '@/components/ui/Modal';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { useRename } from '@/features/account/hooks';
+import { meQuery } from '@/features/auth/hooks';
 import {
   useApplicantProfileActions,
   useApplicantProfiles,
 } from '@/features/matching/hooks';
-import { getErrorMessage } from '@/lib/apiError';
+import { teamApi } from '@/features/team/api';
+import { teamKeys } from '@/features/team/hooks';
+import { getErrorMessage, isApiError } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
+import { useTeamStore } from '@/store/teamStore';
 import { JOB_LABEL } from '@/types/code';
 
 import type { MeTeam } from '@/features/auth/types';
@@ -56,6 +62,46 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
   const profiles = profilesQuery.data ?? [];
   const [deleting, setDeleting] = useState<ApplicantProfile | null>(null);
   const deleteTitleId = useId();
+
+  // TEAM-09 팀 나가기. 대표 관리자는 대표를 넘긴 뒤에 나갈 수 있어 버튼 대신 '-'
+  const queryClient = useQueryClient();
+  const [leaving, setLeaving] = useState<MeTeam | null>(null);
+  const leaveTeam = useMutation({
+    mutationFn: (teamId: number) => teamApi.leaveTeam(teamId),
+  });
+  const handleLeave = () => {
+    if (!leaving) return;
+    const { teamId } = leaving;
+    leaveTeam.mutate(teamId, {
+      onSuccess: () => {
+        setLeaving(null);
+        showToast({ message: '팀에서 나갔어요' });
+        // 지금 보는 팀에서 나가면 첫 화면으로 옮긴 뒤 고른 팀을 비움 (멤버 화면의 팀 나가기와 같은 순서)
+        if (teamId === currentTeamId) {
+          void navigate('/', { replace: true });
+          useTeamStore.getState().clearCurrentTeam();
+        }
+        for (const queryKey of [
+          teamKeys.members(teamId),
+          teamKeys.invites(teamId),
+          teamKeys.detail(teamId),
+          teamKeys.projects(teamId),
+        ]) {
+          queryClient.removeQueries({ queryKey });
+        }
+        void queryClient.resetQueries({ queryKey: meQuery.queryKey });
+      },
+      onError: (error) => {
+        setLeaving(null);
+        showToast({
+          type: 'error',
+          message: isApiError(error, 'TEAM_409_OWNER_MUST_TRANSFER')
+            ? '대표를 넘긴 뒤 나갈 수 있어요'
+            : getErrorMessage(error),
+        });
+      },
+    });
+  };
 
   // AUTH-13. 성공하면 내 정보(Me)가 바뀌어 name으로 다시 내려옴
   const saveName = () => {
@@ -146,7 +192,27 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
         </InfoList>
       </MySection>
 
-      <MySection title="소속 팀">
+      <MySection
+        title="소속 팀"
+        aside={
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => navigate('/find-team')}
+              className="cursor-pointer text-[13px] leading-normal font-medium text-fg-sub hover:text-fg"
+            >
+              팀 찾기
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/onboarding')}
+              className="cursor-pointer text-[13px] leading-normal font-medium text-primary"
+            >
+              팀 만들기
+            </button>
+          </div>
+        }
+      >
         <InfoList>
           {teams.map((team) => {
             const role = roleChip(team);
@@ -194,6 +260,20 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
                     </div>
                   </>
                 )}
+                <span className="flex min-w-16 shrink-0 justify-end whitespace-nowrap">
+                  {team.isOwner ? (
+                    <span
+                      title="대표를 넘긴 뒤 나갈 수 있어요"
+                      className="text-[13px] text-fg-muted"
+                    >
+                      -
+                    </span>
+                  ) : (
+                    <RowButton tone="danger" onClick={() => setLeaving(team)}>
+                      나가기
+                    </RowButton>
+                  )}
+                </span>
               </div>
             );
           })}
@@ -299,6 +379,20 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
           </ul>
         )}
       </MySection>
+
+      <ConfirmDialog
+        isOpen={leaving !== null}
+        type="danger"
+        title="팀에서 나갈까요?"
+        description="나가면 이 팀의 기획서 · 이슈를 볼 수 없어요. 다시 들어오려면 초대를 받아야 해요."
+        target={leaving?.teamName}
+        confirmLabel="나가기"
+        isConfirmDisabled={leaveTeam.isPending}
+        onConfirm={handleLeave}
+        onCancel={() => {
+          if (!leaveTeam.isPending) setLeaving(null);
+        }}
+      />
 
       <Modal
         isOpen={deleting !== null}
