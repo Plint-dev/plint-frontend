@@ -325,6 +325,27 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <div className="flex flex-wrap items-center gap-2">
+                    {/* 이름 앞 별: 기본은 채운 별, 나머지는 빈 별을 누르면 기본으로 */}
+                    {profile.isDefault ? (
+                      <span
+                        role="img"
+                        aria-label="기본 프로필"
+                        className="text-[15px] leading-none text-primary"
+                      >
+                        ★
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={`${profile.title}을 기본 프로필로`}
+                        title="기본 프로필로"
+                        disabled={makeDefault.isPending}
+                        onClick={() => handleMakeDefault(profile)}
+                        className="cursor-pointer text-[15px] leading-none text-fg-faint hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        ☆
+                      </button>
+                    )}
                     <p className="text-[15px] font-semibold">{profile.title}</p>
                     {profile.isDefault && (
                       <span className="rounded bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
@@ -355,14 +376,6 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
                   </div>
                 </div>
                 <div className="flex shrink-0 gap-2">
-                  {!profile.isDefault && (
-                    <RowButton
-                      onClick={() => handleMakeDefault(profile)}
-                      disabled={makeDefault.isPending}
-                    >
-                      기본으로
-                    </RowButton>
-                  )}
                   <RowButton
                     onClick={() =>
                       navigate(`${PROFILE_PATH}?id=${profile.profileId}`)
