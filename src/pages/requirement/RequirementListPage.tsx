@@ -319,7 +319,8 @@ const RequirementListContent = ({ projectId }: { projectId: number }) => {
               triggerClassName={filterChipClass(field !== 'ALL')}
               trigger={
                 <>
-                  분야: {field === 'ALL' ? '전체' : FIELD_LABEL[field]}
+                  {/* 고르기 전에는 '분야'만, 고르면 섹션처럼 '분야: 정책' */}
+                  {field === 'ALL' ? '분야' : `분야: ${FIELD_LABEL[field]}`}
                   <ArrowDownIcon size={12} />
                 </>
               }
@@ -337,13 +338,13 @@ const RequirementListContent = ({ projectId }: { projectId: number }) => {
                 </DropdownItem>
               ))}
             </Dropdown>
-            {/* 정렬은 분야 바로 뒤, 필터와 같은 칩에 '정렬:'을 붙여 구분 */}
+            {/* 정렬은 분야 바로 뒤, 값만 (예: ID 순) */}
             <Dropdown
               triggerLabel={`정렬, 현재 ${SORT_LABEL[sort]}`}
               triggerClassName={FILTER_CHIP_CLASS}
               trigger={
                 <>
-                  정렬: {SORT_LABEL[sort]}
+                  {SORT_LABEL[sort]}
                   <ArrowDownIcon size={12} />
                 </>
               }

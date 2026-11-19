@@ -27,7 +27,7 @@ export interface RequirementListItem {
   fields: Field[];
   // AI가 아직 정하지 못했으면 null
   priority: RequirementPriority | null;
-  // false면 AI 추천 (회색)
+  // false면 AI가 정한 값 (화면에 '확인 전')
   priorityConfirmed: boolean;
   // 미결 이슈 수
   issueCount: number;

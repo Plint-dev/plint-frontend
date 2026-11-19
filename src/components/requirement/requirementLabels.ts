@@ -60,10 +60,11 @@ export const FILTER_KINDS: Record<
   },
 };
 
+// 글자로만 읽을 때 (화면 읽기 프로그램용). 화면에는 PriorityText
 export const getPriorityText = (
   priority: RequirementPriority | null,
   isConfirmed: boolean,
 ) =>
   `${priority ? PRIORITY_LABEL[priority] : NO_PRIORITY_LABEL}${
-    isConfirmed ? '' : ' · AI 추천'
+    isConfirmed ? '' : ', 확인 전'
   }`;

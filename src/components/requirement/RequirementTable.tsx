@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import type { KeyboardEvent, ReactNode } from 'react';
 
-import { getPriorityText } from '@/components/requirement/requirementLabels';
+import PriorityText from '@/components/requirement/PriorityText';
 import { cn } from '@/lib/cn';
 import { FIELD_LABEL } from '@/types/code';
 
@@ -15,7 +15,8 @@ interface RequirementTableProps {
   empty?: ReactNode;
 }
 
-const HEAD_CLASS = 'px-1.5 text-left text-[13px] font-medium text-fg-sub';
+// 정렬은 칸마다 (cn이 text-left · text-center 충돌을 정리하지 않음)
+const HEAD_CLASS = 'px-1.5 text-[13px] font-medium text-fg-sub';
 const CELL_CLASS = 'px-1.5 text-[13px]';
 
 // 08a 요구사항 표: ID · 요구사항 · 분야 · 우선순위 · 이슈
@@ -47,19 +48,19 @@ const RequirementTable = ({
       </colgroup>
       <thead>
         <tr className="h-10 border-b border-line">
-          <th scope="col" className={cn(HEAD_CLASS, 'pl-4')}>
+          <th scope="col" className={cn(HEAD_CLASS, 'pl-4 text-left')}>
             ID
           </th>
-          <th scope="col" className={HEAD_CLASS}>
+          <th scope="col" className={cn(HEAD_CLASS, 'text-left')}>
             요구사항
           </th>
-          <th scope="col" className={HEAD_CLASS}>
+          <th scope="col" className={cn(HEAD_CLASS, 'text-center')}>
             분야
           </th>
-          <th scope="col" className={HEAD_CLASS}>
+          <th scope="col" className={cn(HEAD_CLASS, 'text-center')}>
             우선순위
           </th>
-          <th scope="col" className={cn(HEAD_CLASS, 'pr-4')}>
+          <th scope="col" className={cn(HEAD_CLASS, 'pr-4 text-center')}>
             이슈
           </th>
         </tr>
@@ -87,24 +88,19 @@ const RequirementTable = ({
             >
               <td className={cn(CELL_CLASS, 'pl-4')}>{requirement.label}</td>
               <td className={cn(CELL_CLASS, 'truncate')}>{requirement.text}</td>
-              <td className={cn(CELL_CLASS, 'truncate')}>
+              <td className={cn(CELL_CLASS, 'truncate text-center')}>
                 {/* 표에는 첫 분야만, 전체는 상세 패널에서 */}
                 {requirement.fields[0]
                   ? FIELD_LABEL[requirement.fields[0]]
                   : '-'}
               </td>
-              <td
-                className={cn(
-                  CELL_CLASS,
-                  !requirement.priorityConfirmed && 'text-fg-faint',
-                )}
-              >
-                {getPriorityText(
-                  requirement.priority,
-                  requirement.priorityConfirmed,
-                )}
+              <td className={cn(CELL_CLASS, 'text-center')}>
+                <PriorityText
+                  priority={requirement.priority}
+                  isConfirmed={requirement.priorityConfirmed}
+                />
               </td>
-              <td className={cn(CELL_CLASS, 'pr-4')}>
+              <td className={cn(CELL_CLASS, 'pr-4 text-center')}>
                 {requirement.issueCount > 0 ? (
                   // 이슈 목록에서 이 요구사항의 이슈만 보여 줌
                   <Link
