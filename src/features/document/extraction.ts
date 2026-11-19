@@ -35,6 +35,8 @@ export const toExtractChecks = ({
         id: check.index,
         kind: check.kind,
         page: check.originalPage,
+        status: check.status,
+        originalText: check.originalText ?? null,
         before: paragraphText(content.content[range.start - 1]),
         after: paragraphText(content.content[range.end + 1]),
         extractedText: content.content

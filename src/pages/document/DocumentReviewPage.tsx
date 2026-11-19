@@ -33,6 +33,7 @@ import {
   useVersions,
 } from '@/features/document/hooks';
 import {
+  excludedChecksOf,
   findTextRange,
   toIssueListItems,
   toReviewBlocks,
@@ -306,7 +307,13 @@ const DocumentReviewPage = () => {
   const serverBlocks = useMemo(
     () =>
       detail
-        ? toReviewBlocks(projectName, detail.content, review, checkMarks)
+        ? toReviewBlocks(
+            projectName,
+            detail.content,
+            review,
+            checkMarks,
+            excludedChecksOf(detail),
+          )
         : [],
     [projectName, detail, review, checkMarks],
   );
@@ -389,6 +396,7 @@ const DocumentReviewPage = () => {
           nextDetail.content,
           isAnalyzed ? reviewResult?.data : undefined,
           toCheckMarks(nextDetail.content, matchChecks),
+          excludedChecksOf(nextDetail),
         )
       : [];
     const found = findSameSentence(nextBlocks, sentence);
