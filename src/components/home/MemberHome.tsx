@@ -9,6 +9,7 @@ import StatusDot from '@/components/ui/StatusDot';
 import { formatMonthDay } from '@/lib/date';
 
 import type { MyOpinionRequest } from '@/features/issue/types';
+import type { ReactNode } from 'react';
 import type { HomeResponse } from '@/features/team/types';
 import type { HomeTask, HomeTaskStatus } from '@/mocks/home';
 
@@ -17,6 +18,8 @@ interface MemberHomeProps {
   // 프로젝트가 없으면 null
   home: HomeResponse | null;
   opinionRequests: MyOpinionRequest[];
+  // 제목 바로 아래 안내 (보이는 프로젝트 없이 숨긴 프로젝트만 있을 때)
+  notice?: ReactNode;
 }
 
 const TASK_STATUS: Record<
@@ -40,7 +43,12 @@ const HEAD_CELL = 'px-0 text-[13px] font-medium text-fg-sub';
 const CELL = 'text-center text-[13px]';
 
 // 02d 관리자가 아닌 멤버의 홈
-const MemberHome = ({ firstName, home, opinionRequests }: MemberHomeProps) => {
+const MemberHome = ({
+  firstName,
+  home,
+  opinionRequests,
+  notice,
+}: MemberHomeProps) => {
   const navigate = useNavigate();
   // TODO: #52 태스크 API 연결 후 home.myTasks로 교체 (지금은 서버도 빈 목록)
   const tasks: HomeTask[] = [];
@@ -53,6 +61,7 @@ const MemberHome = ({ firstName, home, opinionRequests }: MemberHomeProps) => {
   return (
     <div className="flex flex-col gap-5">
       <HomeHeading title={getHeadline(firstName, home)} />
+      {notice}
 
       {changeNotice && isPlanBannerOpen && (
         <div className="flex items-center gap-3 rounded-lg bg-primary-soft p-5">

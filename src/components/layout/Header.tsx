@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import NotificationMenu from '@/components/layout/NotificationMenu';
@@ -20,8 +19,6 @@ interface HeaderProps {
   currentTeamId: number;
   projects: HeaderOption[];
   currentProjectId?: number;
-  // 프로젝트 추가(기획서 올리기)는 관리자 + 기획만
-  canAddProject?: boolean;
   // 02n 다른 팀을 골라 그 팀의 프로젝트를 고르는 중 (아직 이동 전). 목록은 받는 중이면 undefined
   pendingTeamId?: number | null;
   pendingProjects?: HeaderOption[];
@@ -49,47 +46,11 @@ const FOCUS_CLASS =
 
 const SWITCHER_CLASS = `inline-flex cursor-pointer items-center gap-2 rounded-md text-[13px] leading-normal font-medium text-fg ${FOCUS_CLASS}`;
 
-// 팀 목록 맨 아래 '팀 추가'. 누르면 오른쪽에 만들기 · 찾기가 열림
-// 목록이 닫히면 같이 사라져서 다음에 열 때는 접힌 상태로 시작
-const TeamAddItem = () => {
-  const navigate = useNavigate();
-  const [isOpen, setIsOpen] = useState(false);
-
-  return (
-    <div className="relative">
-      <DropdownItem
-        aria-expanded={isOpen}
-        onClick={(event) => {
-          // 목록이 닫히지 않게 막고 옆 메뉴만 펼침
-          event.stopPropagation();
-          setIsOpen((prev) => !prev);
-        }}
-      >
-        팀 추가
-        <span aria-hidden="true" className="ml-auto pl-4 text-fg-sub">
-          ›
-        </span>
-      </DropdownItem>
-      {isOpen && (
-        <div className="absolute top-0 left-full ml-2 flex min-w-30 flex-col rounded-lg border border-line bg-surface p-1.5 shadow-menu">
-          <DropdownItem onClick={() => navigate('/onboarding')}>
-            만들기
-          </DropdownItem>
-          <DropdownItem onClick={() => navigate('/find-team')}>
-            찾기
-          </DropdownItem>
-        </div>
-      )}
-    </div>
-  );
-};
-
 const Header = ({
   teams,
   currentTeamId,
   projects,
   currentProjectId,
-  canAddProject = false,
   pendingTeamId = null,
   pendingProjects,
   isPendingProjectsError = false,
@@ -146,8 +107,6 @@ const Header = ({
             {team.name}
           </DropdownItem>
         ))}
-        <DropdownDivider />
-        <TeamAddItem />
       </Dropdown>
       {hasProjectSlot && (
         <>
@@ -198,14 +157,6 @@ const Header = ({
                   {project.name}
                 </DropdownItem>
               ))
-            )}
-            {canAddProject && !pendingTeam && (
-              <>
-                <DropdownDivider />
-                <DropdownItem onClick={() => navigate('/documents/upload')}>
-                  프로젝트 추가
-                </DropdownItem>
-              </>
             )}
           </Dropdown>
         </>
