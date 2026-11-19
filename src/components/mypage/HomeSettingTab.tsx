@@ -231,10 +231,13 @@ const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
                     >
                       {index + 1}
                     </span>
-                    <span className="flex items-center gap-1 text-xs font-medium text-primary">
-                      <img src={swapIcon} alt="" width={13} height={13} />
-                      변경
-                    </span>
+                    {/* 지금 고른 칸에만 '변경' (오른쪽 목록에서 바꿀 칸) */}
+                    {isSelected && (
+                      <span className="flex items-center gap-1 text-xs font-medium text-primary">
+                        <img src={swapIcon} alt="" width={13} height={13} />
+                        변경
+                      </span>
+                    )}
                   </span>
                   <span className="text-base font-semibold">
                     {widgetTitle(slot, firstName)}
