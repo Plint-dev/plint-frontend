@@ -1,12 +1,10 @@
 import { useNavigate } from 'react-router';
 import type { ReactNode } from 'react';
 
-import {
-  PRIORITY_DESCRIPTION,
-  PRIORITY_LABEL,
-  getPriorityText,
-} from '@/components/requirement/requirementLabels';
-import PriorityText from '@/components/requirement/PriorityText';
+import { getPriorityText } from '@/components/requirement/requirementLabels';
+import PriorityText, {
+  PriorityLabel,
+} from '@/components/requirement/PriorityText';
 import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Button from '@/components/ui/Button';
 import Dropdown from '@/components/ui/Dropdown';
@@ -70,14 +68,8 @@ const RequirementDetailPanel = ({
       onClick={() => {
         if (!isPriorityUpdating) onPriorityChange(priority);
       }}
-      className="min-w-60 py-2.5"
     >
-      <span className="flex flex-col gap-0.5">
-        <span className="text-sm font-medium">{PRIORITY_LABEL[priority]}</span>
-        <span className="text-xs font-normal text-fg-muted">
-          {PRIORITY_DESCRIPTION[priority]}
-        </span>
-      </span>
+      <PriorityLabel priority={priority} />
     </DropdownItem>
   );
 
@@ -151,6 +143,7 @@ const RequirementDetailPanel = ({
             {canChangePriority && !isDeleted ? (
               <Dropdown
                 align="right"
+                widthClassName="min-w-32"
                 // 상세 패널이 스크롤되는 영역이라 목록이 패널 밖(왼쪽)으로 나가면 잘림
                 isFixed
                 triggerLabel={`우선순위, 현재 ${priorityText}`}

@@ -8,6 +8,8 @@ interface DropdownProps {
   triggerLabel?: string;
   triggerClassName?: string;
   align?: 'left' | 'right';
+  // 펼친 목록의 최소 너비 (기본 min-w-50)
+  widthClassName?: string;
   // 스크롤되는 패널(overflow) 안에서 쓸 때: 목록을 화면 기준(fixed)으로 띄워 패널에 잘리지 않게. 스크롤 · 창 크기가 바뀌면 닫음
   isFixed?: boolean;
   // 바깥에서 열고 닫을 때 (없으면 혼자 관리)
@@ -22,6 +24,7 @@ const Dropdown = ({
   triggerLabel,
   triggerClassName,
   align = 'left',
+  widthClassName = 'min-w-50',
   isFixed = false,
   isOpen: controlledIsOpen,
   onOpenChange,
@@ -115,7 +118,8 @@ const Dropdown = ({
           }}
           style={isFixed && fixedPosition ? fixedPosition : undefined}
           className={cn(
-            'z-20 flex min-w-50 flex-col rounded-lg border border-line bg-surface p-1.5 shadow-menu',
+            'z-20 flex flex-col rounded-lg border border-line bg-surface p-1.5 shadow-menu',
+            widthClassName,
             isFixed
               ? 'fixed'
               : cn(
