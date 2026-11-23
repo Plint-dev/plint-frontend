@@ -13,14 +13,6 @@ export const PRIORITY_LABEL: Record<RequirementPriority, string> = {
   EXCLUDED: '이번엔 제외',
 };
 
-// 08c 우선순위 고르기 설명
-export const PRIORITY_DESCRIPTION: Record<RequirementPriority, string> = {
-  MUST: '꼭 만들어야 해요',
-  SHOULD: '되도록 만들어요',
-  COULD: '여유가 있으면 만들어요',
-  EXCLUDED: '기획서에는 두고 이번에는 만들지 않아요',
-};
-
 export const CHANGE_LABEL: Record<RequirementChange, string> = {
   MODIFIED: '수정',
   ADDED: '추가',

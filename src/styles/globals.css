@@ -46,6 +46,8 @@
   --color-disabled-bg: #e2e2de;
   --color-disabled-fg: #9ea1a6;
   --color-dot-gray: #b0b3b8;
+  /* 요구사항 우선순위 '권장' 점 (경고 노랑과 따로) */
+  --color-priority-should: #f5b800;
   --color-toast-action: #8fb3ff;
   --color-toast-error: #ff7a6b;
   --color-dim: rgb(23 23 26 / 0.4);
