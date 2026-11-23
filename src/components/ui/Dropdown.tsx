@@ -8,6 +8,8 @@ interface DropdownProps {
   triggerLabel?: string;
   triggerClassName?: string;
   align?: 'left' | 'right';
+  // 스크롤되는 패널(overflow) 안에서 쓸 때: 목록을 화면 기준(fixed)으로 띄워 패널에 잘리지 않게. 스크롤 · 창 크기가 바뀌면 닫음
+  isFixed?: boolean;
   // 바깥에서 열고 닫을 때 (없으면 혼자 관리)
   isOpen?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
@@ -20,6 +22,7 @@ const Dropdown = ({
   triggerLabel,
   triggerClassName,
   align = 'left',
+  isFixed = false,
   isOpen: controlledIsOpen,
   onOpenChange,
   children,
@@ -36,6 +39,36 @@ const Dropdown = ({
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
+  // isFixed일 때 목록 위치 (열 때 버튼 위치로 계산)
+  const [fixedPosition, setFixedPosition] = useState<{
+    top: number;
+    left?: number;
+    right?: number;
+  } | null>(null);
+
+  const open = (next: boolean) => {
+    if (next && isFixed && buttonRef.current) {
+      const rect = buttonRef.current.getBoundingClientRect();
+      setFixedPosition(
+        align === 'right'
+          ? { top: rect.bottom + 8, right: window.innerWidth - rect.right }
+          : { top: rect.bottom + 8, left: rect.left },
+      );
+    }
+    setIsOpen(next);
+  };
+
+  useEffect(() => {
+    if (!isOpen || !isFixed) return;
+    // 위치를 열 때 한 번만 잡으므로, 스크롤 · 창 크기가 바뀌면 어긋나지 않게 닫음
+    const close = () => setIsOpen(false);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [isOpen, isFixed, setIsOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -65,7 +98,7 @@ const Dropdown = ({
         aria-label={triggerLabel}
         aria-expanded={isOpen}
         aria-controls={panelId}
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => open(!isOpen)}
         className={triggerClassName}
       >
         {trigger}
@@ -80,9 +113,15 @@ const Dropdown = ({
             setIsOpen(false);
             buttonRef.current?.focus();
           }}
+          style={isFixed && fixedPosition ? fixedPosition : undefined}
           className={cn(
-            'absolute top-full z-20 mt-2 flex min-w-50 flex-col rounded-lg border border-line bg-surface p-1.5 shadow-menu',
-            align === 'right' ? 'right-0' : 'left-0',
+            'z-20 flex min-w-50 flex-col rounded-lg border border-line bg-surface p-1.5 shadow-menu',
+            isFixed
+              ? 'fixed'
+              : cn(
+                  'absolute top-full mt-2',
+                  align === 'right' ? 'right-0' : 'left-0',
+                ),
           )}
         >
           {children}

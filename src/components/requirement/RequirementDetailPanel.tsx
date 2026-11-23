@@ -151,6 +151,8 @@ const RequirementDetailPanel = ({
             {canChangePriority && !isDeleted ? (
               <Dropdown
                 align="right"
+                // 상세 패널이 스크롤되는 영역이라 목록이 패널 밖(왼쪽)으로 나가면 잘림
+                isFixed
                 triggerLabel={`우선순위, 현재 ${priorityText}`}
                 triggerClassName="flex cursor-pointer items-center gap-2 rounded-md border border-border-strong bg-surface py-[5px] pr-2 pl-2.5 aria-expanded:border-fg"
                 trigger={
