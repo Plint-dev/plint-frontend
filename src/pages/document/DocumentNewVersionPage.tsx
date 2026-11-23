@@ -48,8 +48,9 @@ const DocumentNewVersionPage = () => {
     }),
     [projectId, replaceFile, startAnalysis, uploadVersion],
   );
+  // 뒤로가기로 빈 새 버전 올리기 화면에 다시 오지 않게 기록을 바꿈
   const handleAnalyzed = useCallback(
-    () => navigate('/documents/review'),
+    () => navigate('/documents/review', { replace: true }),
     [navigate],
   );
 

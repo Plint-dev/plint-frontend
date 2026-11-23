@@ -62,10 +62,17 @@ interface UploadFlowProps {
   server: UploadServer;
   // AI 분석 요청을 마치면 원문 검토로 이동
   onAnalyzed: () => void;
+  // 처음 올리기(새 프로젝트) 전에 확인. false면 올리지 않음 (같은 이름 프로젝트 경고 등)
+  beforeCreate?: (name: string) => Promise<boolean>;
 }
 
 // 올리기 (03a~03d · 06a) → 추출 결과 확인 (03e~03g) → AI 분석
-const UploadFlow = ({ newVersion, server, onAnalyzed }: UploadFlowProps) => {
+const UploadFlow = ({
+  newVersion,
+  server,
+  onAnalyzed,
+  beforeCreate,
+}: UploadFlowProps) => {
   const { showToast } = useToast();
   const [step, setStep] = useState<'upload' | 'review'>('upload');
   const [mode, setMode] = useState<UploadMode>('pdf');
@@ -173,7 +180,13 @@ const UploadFlow = ({ newVersion, server, onAnalyzed }: UploadFlowProps) => {
     }
   };
 
-  const handleSubmit = () => void upload(server);
+  const handleSubmit = async () => {
+    if (versionId === null && beforeCreate) {
+      const isConfirmed = await beforeCreate(projectName.trim());
+      if (!isConfirmed) return;
+    }
+    await upload(server);
+  };
 
   // 서버에 올린 뒤면 다음 올리기는 같은 버전에 다시 올리기 (DOC-06)
   const handleReupload = () => {
@@ -249,7 +262,7 @@ const UploadFlow = ({ newVersion, server, onAnalyzed }: UploadFlowProps) => {
       onFileChange={setFile}
       onTextChange={setText}
       onPickFileHandled={handlePickFileHandled}
-      onSubmit={handleSubmit}
+      onSubmit={() => void handleSubmit()}
       newVersion={newVersion}
     />
   );
