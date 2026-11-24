@@ -27,6 +27,10 @@ export type IssueStatus =
   | 'REJECTED'
   | 'APPLIED'
   | 'CLOSED';
+
+// 종료된 이유 (팀 규칙 바뀜 · 요구사항 바뀜 · 요구사항 삭제 · 해결)
+export type IssueCloseReason =
+  'RULE_CHANGED' | 'REQ_REPLACED' | 'REQ_DELETED' | 'RESOLVED';
 export type IssueSource = 'AI' | 'FEEDBACK' | 'MANUAL';
 // 서버 탐지 유형 (화면에서는 toConflictType으로 바꿔 보여 줌)
 export type IssueDetectType = string;
@@ -147,6 +151,8 @@ export interface IssueDetail {
   severity: IssueSeverity | null;
   issueType: IssueType;
   status: IssueStatus;
+  // 종료된 이유 (종료 전 null)
+  closeReason: IssueCloseReason | null;
   summary: string | null;
   description: string | null;
   requirements: { requirementId: number; label: string; text: string }[];
