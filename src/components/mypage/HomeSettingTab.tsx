@@ -188,7 +188,7 @@ const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
       onSuccess: () => {
         // 저장한 값이 서버 값이 되므로 고치던 칸은 비움
         setDraft(null);
-        showToast({ message: '홈 화면 설정을 저장했어요' });
+        showToast({ message: '홈 설정을 저장했어요' });
       },
       onError: () =>
         showToast({

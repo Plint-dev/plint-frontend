@@ -48,6 +48,7 @@ import TeamRulePage from '@/pages/team-rule/TeamRulePage';
 import AdminNoticeEditPage from '@/pages/admin/AdminNoticeEditPage';
 import AdminNoticeListPage from '@/pages/admin/AdminNoticeListPage';
 import AdminNoticeNewPage from '@/pages/admin/AdminNoticeNewPage';
+import AdminServiceFeedbackListPage from '@/pages/admin/AdminServiceFeedbackListPage';
 import { canUploadDocument, isPlanner } from '@/lib/permission';
 import { MENU } from '@/types/code';
 
@@ -231,6 +232,10 @@ const router = createBrowserRouter([
                 element: <Navigate to="/admin/notices" replace />,
               },
               { path: '/admin/notices', element: <AdminNoticeListPage /> },
+              {
+                path: '/admin/service-feedbacks',
+                element: <AdminServiceFeedbackListPage />,
+              },
               { path: '/admin/notices/new', element: <AdminNoticeNewPage /> },
               {
                 path: '/admin/notices/:noticeId/edit',
