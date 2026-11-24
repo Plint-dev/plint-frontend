@@ -31,6 +31,7 @@ import IssueDetailPage from '@/pages/issue/IssueDetailPage';
 import IssueListPage from '@/pages/issue/IssueListPage';
 import MemberPage from '@/pages/member/MemberPage';
 import MyPage from '@/pages/mypage/MyPage';
+import ProjectManagePage from '@/pages/member/ProjectManagePage';
 import TeamSettingPage from '@/pages/member/TeamSettingPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import OnboardingPage from '@/pages/onboarding/OnboardingPage';
@@ -169,6 +170,14 @@ const router = createBrowserRouter([
               {
                 element: <RequireMenu menu={MENU.MEMBER} />,
                 children: [{ path: '/members', element: <MemberPage /> }],
+              },
+
+              // 15 프로젝트 관리 (관리자. 추가 · 숨김 · 삭제는 화면 안에서 관리자 + 기획만)
+              {
+                element: <RequireMenu isAdminOnly />,
+                children: [
+                  { path: '/projects', element: <ProjectManagePage /> },
+                ],
               },
 
               // 15 팀 설정 (관리자. 팀 정보 탭은 화면 안에서 대표 관리자만)

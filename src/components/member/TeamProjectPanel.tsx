@@ -30,7 +30,7 @@ const ERROR_MESSAGES = {
   PROJECT_404_NOT_FOUND: '이미 삭제된 프로젝트예요.',
 };
 
-// 15 팀 설정 · 프로젝트 탭: 보이는 프로젝트 · 숨긴 프로젝트 목록, 추가 · 숨김 · 숨김 해제 · 삭제
+// 15 프로젝트 관리: 보이는 프로젝트 · 숨긴 프로젝트 목록, 추가 · 숨김 · 숨김 해제 · 삭제
 const TeamProjectPanel = ({ teamId, canManage }: TeamProjectPanelProps) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
