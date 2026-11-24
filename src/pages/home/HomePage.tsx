@@ -48,7 +48,7 @@ const HomePage = () => {
 
   // 보이는 프로젝트가 없으면 제목 아래에 숨긴 프로젝트 안내 (팀 설정은 관리자만)
   const notice = (
-    <HiddenProjectNotice teamId={team.teamId} canOpenSettings={isAdmin} />
+    <HiddenProjectNotice teamId={team.teamId} canOpenProjects={isAdmin} />
   );
   return canSeeAdminHome({ isAdmin }) ? (
     <AdminHome

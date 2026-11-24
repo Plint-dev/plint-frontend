@@ -13,6 +13,7 @@ export type MenuKey =
   | 'feedback'
   | 'teamRule'
   | 'member'
+  | 'project'
   | 'recruit'
   | 'setting'
   | 'mypage';
@@ -104,6 +105,17 @@ export const MENU_GROUPS: MenuGroup[] = [
         label: '사용자 피드백',
         path: '/feedback',
         menu: MENU.FEEDBACK,
+      },
+    ],
+  },
+  {
+    label: '프로젝트',
+    items: [
+      {
+        key: 'project',
+        label: '프로젝트 관리',
+        path: '/projects',
+        isAdminOnly: true,
       },
     ],
   },
