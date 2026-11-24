@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Navigate, useNavigate, useParams } from 'react-router';
 
 import FormCard from '@/components/recruit/FormCard';
 import { WORK_TYPE_LABEL } from '@/components/recruit/recruitLabels';
@@ -10,6 +10,7 @@ import Textarea from '@/components/ui/Textarea';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import PageTop from '@/components/layout/PageTop';
+import BackLink from '@/components/ui/BackLink';
 import {
   useApplication,
   useApplicationMutations,
@@ -114,12 +115,9 @@ const ApplyForm = ({ post, profile, draft }: ApplyFormProps) => {
   return (
     <div className="mx-auto flex w-[580px] max-w-full flex-col gap-5">
       <PageTop gap={5} bleed>
-        <Link
-          to={`/find-team/posts/${post.postId}`}
-          className="self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
-        >
-          ← {post.teamName}
-        </Link>
+        <BackLink to={`/find-team/posts/${post.postId}`}>
+          {post.teamName}
+        </BackLink>
         <div className="flex flex-col gap-1">
           <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
             지원서 작성

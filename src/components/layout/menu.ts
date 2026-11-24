@@ -81,7 +81,7 @@ export const MENU_GROUPS: MenuGroup[] = [
   {
     label: '결정',
     items: [
-      { key: 'issue', label: '이슈·결정', path: '/issues', menu: MENU.ISSUE },
+      { key: 'issue', label: '이슈 · 결정', path: '/issues', menu: MENU.ISSUE },
     ],
   },
   {
@@ -118,7 +118,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       },
       {
         key: 'member',
-        label: '멤버·역할',
+        label: '멤버 · 역할',
         path: '/members',
         menu: MENU.MEMBER,
       },

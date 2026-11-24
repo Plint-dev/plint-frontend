@@ -20,6 +20,7 @@ import Textarea from '@/components/ui/Textarea';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import PageTop from '@/components/layout/PageTop';
+import BackLink from '@/components/ui/BackLink';
 import { useMember } from '@/features/auth/member';
 import { useJobPost, usePostMutations } from '@/features/matching/hooks';
 import { MAX_QUESTIONS } from '@/features/matching/types';
@@ -217,13 +218,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
   return (
     <div className="flex flex-col gap-5">
       <PageTop gap={5}>
-        <button
-          type="button"
-          onClick={() => setIsLeaveOpen(true)}
-          className="cursor-pointer self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
-        >
-          ← 팀원 모집
-        </button>
+        <BackLink onClick={() => setIsLeaveOpen(true)}>팀원 모집</BackLink>
         <div className="flex flex-col gap-3">
           <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
             {isPublished ? '모집 공고 수정' : '모집 공고 작성'}

@@ -224,7 +224,7 @@ const IssueListPage = () => {
       <PageTop gap={6}>
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-            이슈·결정
+            이슈 · 결정
           </h1>
           <CreateButton
             // 프로젝트가 정해져야 올릴 수 있음 (불러오는 중 · 기획서 없음)

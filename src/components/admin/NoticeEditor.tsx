@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 
 import AdminNoticeKindChip from '@/components/admin/AdminNoticeKindChip';
 import {
@@ -14,6 +14,7 @@ import PageTop from '@/components/layout/PageTop';
 import { cn } from '@/lib/cn';
 
 import type { NoticeListViewItem } from '@/components/home/dashboard/NoticeView';
+import BackLink from '@/components/ui/BackLink';
 import type { AdminNoticeForm } from '@/features/admin/types';
 
 // 홈 공지 칸에 보이는 줄 수 (시안 기준)
@@ -99,13 +100,8 @@ const NoticeEditor = ({
   return (
     <div className="flex flex-col gap-5 p-8 [--page-top:2rem]">
       <PageTop>
+        <BackLink to="/admin/notices">공지 목록</BackLink>
         <div className="flex flex-col gap-1 leading-normal">
-          <Link
-            to="/admin/notices"
-            className="self-start text-[13px] font-medium text-fg-sub hover:underline"
-          >
-            ← 공지 목록
-          </Link>
           <h1 className="text-[22px] font-bold">{heading}</h1>
           {meta && <p className="text-[13px] text-fg-sub">{meta}</p>}
         </div>

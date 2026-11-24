@@ -44,6 +44,7 @@ import type {
   OpinionRequestCreate,
 } from '@/features/issue/types';
 import type { IssueOpinion } from '@/components/issue/OpinionList';
+import BackLink from '@/components/ui/BackLink';
 
 const SECTION_TITLE = 'text-[15px] leading-normal font-semibold';
 
@@ -89,7 +90,7 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
         </p>
         {isNotFound ? (
           <Link to="/issues" className="text-[13px] font-medium text-primary">
-            이슈·결정 목록으로
+            이슈 · 결정 목록으로
           </Link>
         ) : (
           <Button variant="outline" onClick={() => void issueQuery.refetch()}>
@@ -201,15 +202,12 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
   return (
     <div className="flex flex-col gap-6">
       <PageTop gap={6}>
-        <Link
-          to="/issues"
-          className="w-fit text-sm leading-normal text-fg-sub hover:text-fg"
-        >
-          ← 이슈·결정 · {issue.label}
-        </Link>
+        <BackLink to="/issues">이슈 · 결정</BackLink>
 
         <div className="flex flex-col gap-4">
+          {/* 이슈 번호는 제목 앞에 흐리게 (목록 번호 칸과 같은 I-번호) */}
           <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+            <span className="mr-2 text-fg-muted">{issue.label}</span>{' '}
             {issue.title}
           </h1>
           <div className="flex flex-wrap items-center gap-2.5">
