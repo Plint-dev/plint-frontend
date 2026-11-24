@@ -11,6 +11,7 @@ interface RequireMenuProps {
   menu?: Menu;
   isOwnerOnly?: boolean;
   isAdminOnly?: boolean;
+  isTeamSetting?: boolean;
   // 메뉴 안에서 더 좁은 권한이 필요한 화면 (예: 기획서 올리기는 관리자 + 기획)
   allow?: (team: MeTeam) => boolean;
 }
@@ -21,12 +22,13 @@ const RequireMenu = ({
   menu,
   isOwnerOnly,
   isAdminOnly,
+  isTeamSetting,
   allow,
 }: RequireMenuProps) => {
   const { team } = useMember();
   const hasMenu =
-    (menu === undefined && !isOwnerOnly && !isAdminOnly) ||
-    canSeeMenu({ menu, isOwnerOnly, isAdminOnly }, team);
+    (menu === undefined && !isOwnerOnly && !isAdminOnly && !isTeamSetting) ||
+    canSeeMenu({ menu, isOwnerOnly, isAdminOnly, isTeamSetting }, team);
 
   if (!hasMenu || (allow && !allow(team))) {
     return <Navigate to={getFirstMenuPath(team)} replace />;

@@ -8,7 +8,6 @@ import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
-import PageTop from '@/components/layout/PageTop';
 import CreateButton from '@/components/ui/CreateButton';
 import { useMember } from '@/features/auth/member';
 import { useAiJob } from '@/features/document/hooks';
@@ -79,8 +78,8 @@ const RuleChanges = ({ rule, draft }: PendingEdit) => (
   </div>
 );
 
-// 14a 팀 규칙 · 14b 관리 열림 · 14c 추가 · 14d 수정 확인 · 14e 삭제 확인 · 14f 보기 전용
-const TeamRulePage = () => {
+// 14a 팀 규칙 · 14b 관리 열림 · 14c 추가 · 14d 수정 확인 · 14e 삭제 확인 · 14f 보기 전용 (팀 설정의 탭)
+const TeamRuleSection = () => {
   const { team } = useMember();
   const { project } = useCurrentProject();
   const queryClient = useQueryClient();
@@ -278,29 +277,22 @@ const TeamRulePage = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageTop>
-        <div className="flex items-center justify-between">
-          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-            팀 규칙
-          </h1>
-          <div className="flex items-center gap-2">
-            {canManage && rules.length > 0 && (
-              <Button
-                variant={isEditing ? 'dark' : 'secondary'}
-                size="sm"
-                onClick={() => setIsEditing(!isEditing)}
-              >
-                {isEditing ? '완료' : '관리'}
-              </Button>
-            )}
-            {canManage && (
-              <CreateButton onClick={() => setFormTarget({ mode: 'add' })}>
-                규칙 추가
-              </CreateButton>
-            )}
-          </div>
+      {canManage && (
+        <div className="flex items-center justify-end gap-2">
+          {rules.length > 0 && (
+            <Button
+              variant={isEditing ? 'dark' : 'secondary'}
+              size="sm"
+              onClick={() => setIsEditing(!isEditing)}
+            >
+              {isEditing ? '완료' : '관리'}
+            </Button>
+          )}
+          <CreateButton onClick={() => setFormTarget({ mode: 'add' })}>
+            규칙 추가
+          </CreateButton>
         </div>
-      </PageTop>
+      )}
 
       {isRechecking && (
         <p
@@ -419,4 +411,4 @@ const TeamRulePage = () => {
   );
 };
 
-export default TeamRulePage;
+export default TeamRuleSection;

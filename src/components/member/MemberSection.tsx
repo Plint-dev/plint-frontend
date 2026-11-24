@@ -13,7 +13,6 @@ import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
-import PageTop from '@/components/layout/PageTop';
 import CreateButton from '@/components/ui/CreateButton';
 import { meQuery } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
@@ -131,8 +130,8 @@ const copyLater = async (text: Promise<string>) => {
   await navigator.clipboard.writeText(await text);
 };
 
-// 15a 멤버 · 역할 · 15b 멤버 초대 · 15d 멤버 메뉴 (대표 관리자) · 15e 보기 전용
-const MemberPage = () => {
+// 15a 멤버 · 역할 · 15b 멤버 초대 · 15d 멤버 메뉴 (대표 관리자) · 15e 보기 전용 (팀 설정의 탭)
+const MemberSection = () => {
   const { team } = useMember();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -379,19 +378,14 @@ const MemberPage = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageTop>
-        <div className="flex items-center justify-between">
-          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-            멤버 · 역할
-          </h1>
-          {canManage && (
-            // 초대는 '추가'가 아니라 문구는 동사 그대로 (초대 중 목록에 한 줄 더함)
-            <CreateButton onClick={() => setIsInviteOpen(true)}>
-              멤버 초대
-            </CreateButton>
-          )}
+      {canManage && (
+        <div className="flex items-center justify-end">
+          {/* 초대는 '추가'가 아니라 문구는 동사 그대로 (초대 중 목록에 한 줄 더함) */}
+          <CreateButton onClick={() => setIsInviteOpen(true)}>
+            멤버 초대
+          </CreateButton>
         </div>
-      </PageTop>
+      )}
 
       <MemberTable
         members={members}
@@ -515,4 +509,4 @@ const MemberPage = () => {
   );
 };
 
-export default MemberPage;
+export default MemberSection;
