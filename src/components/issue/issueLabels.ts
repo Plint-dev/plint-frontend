@@ -1,6 +1,7 @@
 import { JOB_LABEL } from '@/types/code';
 
 import type {
+  IssueCloseReason,
   DecisionResult,
   IssueListItem,
   IssueSeverity,
@@ -67,6 +68,14 @@ export const STATUS: Record<IssueStatus, { label: string; color: DotColor }> = {
   REJECTED: { label: '반려', color: 'red' },
   APPLIED: { label: '반영', color: 'green' },
   CLOSED: { label: '종료', color: 'gray' },
+};
+
+// 종료된 이슈 안내 (09b)
+export const CLOSE_REASON_MESSAGE: Record<IssueCloseReason, string> = {
+  RULE_CHANGED: '팀 규칙이 바뀌어 종료된 이슈예요.',
+  REQ_REPLACED: '요구사항이 새 문장으로 바뀌어 종료된 이슈예요.',
+  REQ_DELETED: '요구사항이 기획서에서 삭제되어 종료된 이슈예요.',
+  RESOLVED: '해결되어 종료된 이슈예요.',
 };
 
 export const SOURCE_LABEL: Record<IssueSource, string> = {

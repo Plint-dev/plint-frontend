@@ -6,6 +6,7 @@ import DecisionForm from '@/components/issue/DecisionForm';
 import DecisionSummary from '@/components/issue/DecisionSummary';
 import IssueInfoPanel from '@/components/issue/IssueInfoPanel';
 import {
+  CLOSE_REASON_MESSAGE,
   DECISION_LABEL,
   DETECT_TYPE,
   ISSUE_TYPE_LABEL,
@@ -369,7 +370,9 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
 
           {!isPending && !issue.decision && (
             <p className="rounded-xl bg-subtle px-4 py-3.5 text-[13px] leading-normal text-fg-sub">
-              {STATUS[issue.status].label}된 이슈예요.
+              {issue.closeReason
+                ? CLOSE_REASON_MESSAGE[issue.closeReason]
+                : `${STATUS[issue.status].label}된 이슈예요.`}
             </p>
           )}
         </div>
