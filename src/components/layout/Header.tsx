@@ -36,6 +36,8 @@ interface HeaderProps {
   userJobLabel: string;
   onTeamSelect: (teamId: number) => void;
   onProjectSelect: (projectId: number) => void;
+  // 프로젝트 목록 아래 '프로젝트 추가' (기획서를 올릴 수 있는 관리자 + 기획만)
+  onProjectAdd?: () => void;
   onNotificationOpen: (id: number) => void;
   onNotificationReadAll: () => void;
   onLogout?: () => void;
@@ -43,6 +45,10 @@ interface HeaderProps {
 
 const FOCUS_CLASS =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+
+// 팀 · 프로젝트가 많아도 목록만 스크롤되고 화면 밖으로 넘치지 않게
+const OPTION_LIST_CLASS =
+  'flex max-h-[min(360px,60vh)] flex-col overflow-y-auto';
 
 const SWITCHER_CLASS = `inline-flex cursor-pointer items-center gap-2 rounded-md text-[13px] leading-normal font-medium text-fg ${FOCUS_CLASS}`;
 
@@ -66,6 +72,7 @@ const Header = ({
   userJobLabel,
   onTeamSelect,
   onProjectSelect,
+  onProjectAdd,
   onNotificationOpen,
   onNotificationReadAll,
   onLogout,
@@ -98,15 +105,17 @@ const Header = ({
           </>
         }
       >
-        {teams.map((team) => (
-          <DropdownItem
-            key={team.id}
-            isSelected={team.id === currentTeamId}
-            onClick={() => onTeamSelect(team.id)}
-          >
-            {team.name}
-          </DropdownItem>
-        ))}
+        <div className={OPTION_LIST_CLASS}>
+          {teams.map((team) => (
+            <DropdownItem
+              key={team.id}
+              isSelected={team.id === currentTeamId}
+              onClick={() => onTeamSelect(team.id)}
+            >
+              {team.name}
+            </DropdownItem>
+          ))}
+        </div>
       </Dropdown>
       {hasProjectSlot && (
         <>
@@ -148,15 +157,28 @@ const Header = ({
                   : '불러오는 중…'}
               </p>
             ) : (
-              projectOptions.map((project) => (
-                <DropdownItem
-                  key={project.id}
-                  isSelected={!pendingTeam && project.id === currentProjectId}
-                  onClick={() => onProjectSelect(project.id)}
-                >
-                  {project.name}
-                </DropdownItem>
-              ))
+              <div className={OPTION_LIST_CLASS}>
+                {projectOptions.map((project) => (
+                  <DropdownItem
+                    key={project.id}
+                    isSelected={!pendingTeam && project.id === currentProjectId}
+                    onClick={() => onProjectSelect(project.id)}
+                  >
+                    {project.name}
+                  </DropdownItem>
+                ))}
+                {/* 목록 맨 끝 (스크롤해서 내려가면 보임). 다른 팀을 고르는 중에는 지금 팀 기준이라 숨김 */}
+                {onProjectAdd && !pendingTeam && (
+                  <>
+                    <DropdownDivider />
+                    <DropdownItem onClick={onProjectAdd}>
+                      <span className="font-medium text-primary">
+                        + 프로젝트 추가
+                      </span>
+                    </DropdownItem>
+                  </>
+                )}
+              </div>
             )}
           </Dropdown>
         </>

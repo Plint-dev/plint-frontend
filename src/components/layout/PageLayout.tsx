@@ -15,6 +15,7 @@ import {
 import { toNotificationTarget } from '@/features/notification/link';
 import { useCurrentProject, useProjects } from '@/features/team/hooks';
 import { withEuro } from '@/lib/josa';
+import { canUploadDocument } from '@/lib/permission';
 import { useTeamStore } from '@/store/teamStore';
 import { JOB_LABEL } from '@/types/code';
 
@@ -173,6 +174,11 @@ const PageLayout = () => {
           onProjectMenuOpenChange={changeProjectMenuOpen}
           onTeamSelect={selectTeam}
           onProjectSelect={selectProject}
+          onProjectAdd={
+            canUploadDocument(team)
+              ? () => navigate('/documents/upload')
+              : undefined
+          }
           onLogout={() => logout.mutate()}
         />
         {/* 화면 윗부분 고정(PageTop)이 본문 여백을 덮는 데 쓰는 값 */}
