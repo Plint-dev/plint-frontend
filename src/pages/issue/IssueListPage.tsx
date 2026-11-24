@@ -298,7 +298,7 @@ const IssueListPage = () => {
           <input
             type="search"
             aria-label="이슈 검색"
-            placeholder="제목, R-번호 검색"
+            placeholder="제목, I-번호 검색"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="h-10 min-w-[240px] flex-1 rounded-[10px] border border-input-border bg-surface px-3 text-[13px] leading-normal outline-none placeholder:text-fg-sub focus:border-primary"
