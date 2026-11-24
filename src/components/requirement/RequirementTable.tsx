@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import type { KeyboardEvent, ReactNode } from 'react';
 
-import PriorityText from '@/components/requirement/PriorityText';
+import { PriorityLabel } from '@/components/requirement/PriorityText';
 import { cn } from '@/lib/cn';
 import { FIELD_LABEL } from '@/types/code';
 
@@ -95,10 +95,8 @@ const RequirementTable = ({
                   : '-'}
               </td>
               <td className={cn(CELL_CLASS, 'text-center')}>
-                <PriorityText
-                  priority={requirement.priority}
-                  isConfirmed={requirement.priorityConfirmed}
-                />
+                {/* 확인 전 여부는 상세 패널에서만 (표는 점 + 이름만) */}
+                <PriorityLabel priority={requirement.priority} />
               </td>
               <td className={cn(CELL_CLASS, 'pr-4 text-center')}>
                 {requirement.issueCount > 0 ? (

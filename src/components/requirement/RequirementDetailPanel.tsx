@@ -2,8 +2,9 @@ import { useNavigate } from 'react-router';
 import type { ReactNode } from 'react';
 
 import { getPriorityText } from '@/components/requirement/requirementLabels';
-import PriorityText, {
+import {
   PriorityLabel,
+  UnconfirmedText,
 } from '@/components/requirement/PriorityText';
 import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Button from '@/components/ui/Button';
@@ -25,7 +26,7 @@ interface RequirementDetailPanelProps {
   detail: RequirementDetail | undefined;
   isDetailError: boolean;
   onDetailRetry: () => void;
-  // 저장하는 동안에도 드롭다운은 그대로 두고(포커스 유지) '저장 중'으로 표시, 다시 고르지 않게 막음
+  // 저장하는 동안 다시 고르지 않게 막음 (드롭다운은 그대로 둬 포커스 유지)
   isPriorityUpdating: boolean;
   // 관리자 + 기획만 우선순위를 고를 수 있음. 그 외는 읽기만
   canChangePriority: boolean;
@@ -57,9 +58,7 @@ const RequirementDetailPanel = ({
   const navigate = useNavigate();
   const isDeleted = requirement.deleted;
   const isConfirmed = requirement.priorityConfirmed;
-  const priorityText = `${getPriorityText(requirement.priority, isConfirmed)}${
-    isPriorityUpdating ? ' · 저장 중' : ''
-  }`;
+  const priorityText = getPriorityText(requirement.priority, isConfirmed);
 
   const renderPriorityItem = (priority: RequirementPriority) => (
     <DropdownItem
@@ -139,7 +138,8 @@ const RequirementDetailPanel = ({
         </Row>
         <div className="flex items-center gap-3 text-[13px] leading-normal">
           <dt className="w-[88px] shrink-0 text-fg-sub">우선순위</dt>
-          <dd>
+          {/* 확인 전은 고르기 버튼 밖 오른쪽에 작은 회색 글씨로 */}
+          <dd className="flex items-center gap-2">
             {canChangePriority && !isDeleted ? (
               <Dropdown
                 align="right"
@@ -150,13 +150,7 @@ const RequirementDetailPanel = ({
                 triggerClassName="flex cursor-pointer items-center gap-2 rounded-md border border-border-strong bg-surface py-[5px] pr-2 pl-2.5 aria-expanded:border-fg"
                 trigger={
                   <>
-                    <PriorityText
-                      priority={requirement.priority}
-                      isConfirmed={isConfirmed}
-                    />
-                    {isPriorityUpdating && (
-                      <span className="text-fg-sub">저장 중</span>
-                    )}
+                    <PriorityLabel priority={requirement.priority} />
                     <ArrowDownIcon size={12} className="text-fg-muted" />
                   </>
                 }
@@ -166,11 +160,9 @@ const RequirementDetailPanel = ({
                 {renderPriorityItem('EXCLUDED')}
               </Dropdown>
             ) : (
-              <PriorityText
-                priority={requirement.priority}
-                isConfirmed={isConfirmed}
-              />
+              <PriorityLabel priority={requirement.priority} />
             )}
+            {!isConfirmed && <UnconfirmedText />}
           </dd>
         </div>
       </dl>
