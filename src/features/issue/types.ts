@@ -32,7 +32,7 @@ export type IssueSource = 'AI' | 'FEEDBACK' | 'MANUAL';
 export type IssueDetectType = string;
 // REQUESTING: 의견 요청 중 (관리자 탭)
 export type IssueListTab =
-  'PENDING' | 'REQUESTING' | 'MINE' | 'REQUESTED_TO_ME' | 'ALL';
+  'PENDING' | 'DECIDED' | 'REQUESTING' | 'MINE' | 'REQUESTED_TO_ME' | 'ALL';
 
 export interface IssuePerson {
   userId: number;

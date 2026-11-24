@@ -86,18 +86,27 @@ const SERVER_DETECT_TYPES = [
   'LEGAL',
 ];
 
-// 탭마다 있을 수 있는 상태만 고르게 (결정 대기 = 논의 · 의견 요청 중 · 보류, 의견 요청 중 = 의견 요청 중)
+// 탭마다 있을 수 있는 상태만 고르게 (결정 대기 = 논의 · 의견 요청 중 · 보류, 결정 완료 = 승인 · 반려 · 반영 · 종료, 의견 요청 중 = 의견 요청 중)
 const OPEN_STATUSES: IssueStatus[] = ['DISCUSSION', 'REQUESTING', 'HELD'];
+const DECIDED_STATUSES: IssueStatus[] = [
+  'APPROVED',
+  'REJECTED',
+  'APPLIED',
+  'CLOSED',
+];
 const statusesOf = (tab: IssueTab): IssueStatus[] =>
   tab === 'PENDING'
     ? OPEN_STATUSES
-    : tab === 'REQUESTING'
-      ? ['REQUESTING']
-      : (Object.keys(STATUS) as IssueStatus[]);
+    : tab === 'DECIDED'
+      ? DECIDED_STATUSES
+      : tab === 'REQUESTING'
+        ? ['REQUESTING']
+        : (Object.keys(STATUS) as IssueStatus[]);
 
 const TAB_LABEL: Record<IssueTab, string> = {
   REQUESTED_TO_ME: '받은 요청',
   PENDING: '결정 대기',
+  DECIDED: '결정 완료',
   REQUESTING: '의견 요청 중',
   ALL: '전체',
 };
@@ -190,8 +199,8 @@ const IssueListPage = () => {
   }
 
   const tabs: IssueTab[] = team.isAdmin
-    ? ['PENDING', 'REQUESTING', 'ALL']
-    : ['REQUESTED_TO_ME', 'PENDING', 'ALL'];
+    ? ['PENDING', 'DECIDED', 'REQUESTING', 'ALL']
+    : ['REQUESTED_TO_ME', 'PENDING', 'DECIDED', 'ALL'];
 
   // 새 이슈는 결정 대기에 보이도록 첫 페이지 · 조건 없이
   const handleCreate = async (request: IssueCreateRequest) => {
@@ -217,7 +226,9 @@ const IssueListPage = () => {
       ? '나에게 도착한 의견 요청이 없어요'
       : tab === 'REQUESTING'
         ? '의견을 요청한 이슈가 없어요'
-        : '이슈가 없어요';
+        : tab === 'DECIDED'
+          ? '결정한 이슈가 없어요'
+          : '이슈가 없어요';
 
   return (
     <div className="flex flex-col gap-6">
