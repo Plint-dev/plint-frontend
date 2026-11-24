@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 
 import AutoUpdateList from '@/components/task/AutoUpdateList';
 import UpdateReviewCard from '@/components/task/UpdateReviewCard';
@@ -8,6 +8,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import PageTop from '@/components/layout/PageTop';
+import BackLink from '@/components/ui/BackLink';
 import {
   useApplyUpdate,
   useHandleUpdateItem,
@@ -33,12 +34,7 @@ const UPDATE_ERROR_MESSAGES = {
 
 const heading = (
   <PageTop gap={6}>
-    <Link
-      to="/tasks"
-      className="w-fit text-[13px] leading-normal text-fg-sub hover:text-fg"
-    >
-      ← 태스크
-    </Link>
+    <BackLink to="/tasks">태스크</BackLink>
     <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
       태스크 갱신안
     </h1>

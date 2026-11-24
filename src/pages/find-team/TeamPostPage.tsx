@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Navigate, useNavigate, useParams } from 'react-router';
 
 import PostingSummary from '@/components/recruit/PostingSummary';
 import { formatDay } from '@/components/recruit/recruitLabels';
@@ -7,6 +7,7 @@ import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useToast from '@/components/ui/useToast';
 import PageTop from '@/components/layout/PageTop';
+import BackLink from '@/components/ui/BackLink';
 import { useJobPost } from '@/features/matching/hooks';
 import { getErrorMessage } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
@@ -61,12 +62,7 @@ const TeamPostPage = () => {
   return (
     <div className="flex flex-col gap-5">
       <PageTop gap={5} bleed>
-        <Link
-          to="/find-team"
-          className="self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
-        >
-          ← 공고 목록
-        </Link>
+        <BackLink to="/find-team">공고 목록</BackLink>
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">

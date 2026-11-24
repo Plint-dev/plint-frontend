@@ -230,7 +230,7 @@ const WelcomePage = () => {
             </ul>
           )}
           <Link to="/issues" className={LINK_CLASS}>
-            이슈·결정에서 보기
+            이슈 · 결정에서 보기
           </Link>
         </Card>
       </div>

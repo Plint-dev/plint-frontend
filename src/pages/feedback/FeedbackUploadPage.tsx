@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 
 import {
   MAX_CSV_BYTES,
@@ -18,6 +18,7 @@ import { cn } from '@/lib/cn';
 import { canManageFeedback } from '@/lib/permission';
 
 import type { CsvTable } from '@/components/feedback/parseCsv';
+import BackLink from '@/components/ui/BackLink';
 
 interface CsvFile extends CsvTable {
   name: string;
@@ -138,17 +139,10 @@ const FeedbackUploadPage = () => {
   return (
     <div className="flex flex-col gap-6">
       <PageTop>
-        <div className="flex flex-col gap-1">
-          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-            CSV 올리기
-          </h1>
-          <Link
-            to="/feedback"
-            className="self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
-          >
-            ← 사용자 피드백
-          </Link>
-        </div>
+        <BackLink to="/feedback">사용자 피드백</BackLink>
+        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+          CSV 올리기
+        </h1>
       </PageTop>
 
       <input

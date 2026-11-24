@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { Navigate, useNavigate, useParams } from 'react-router';
 
 import { formatSlot } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import PageTop from '@/components/layout/PageTop';
+import BackLink from '@/components/ui/BackLink';
 import {
   useInterviewSlots,
   useMyApplications,
@@ -84,12 +85,7 @@ const InterviewPickPage = () => {
   return (
     <div className="mx-auto flex w-[460px] max-w-full flex-col gap-5">
       <PageTop gap={5} bleed>
-        <Link
-          to="/find-team/applications"
-          className="self-start text-[13px] leading-normal text-fg-sub hover:text-fg"
-        >
-          ← 내 지원 현황
-        </Link>
+        <BackLink to="/find-team/applications">내 지원 현황</BackLink>
         <div className="flex flex-col gap-1">
           <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
             면접 시간 선택

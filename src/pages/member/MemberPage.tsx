@@ -131,7 +131,7 @@ const copyLater = async (text: Promise<string>) => {
   await navigator.clipboard.writeText(await text);
 };
 
-// 15a 멤버·역할 · 15b 멤버 초대 · 15d 멤버 메뉴 (대표 관리자) · 15e 보기 전용
+// 15a 멤버 · 역할 · 15b 멤버 초대 · 15d 멤버 메뉴 (대표 관리자) · 15e 보기 전용
 const MemberPage = () => {
   const { team } = useMember();
   const navigate = useNavigate();
@@ -382,7 +382,7 @@ const MemberPage = () => {
       <PageTop>
         <div className="flex items-center justify-between">
           <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-            멤버·역할
+            멤버 · 역할
           </h1>
           {canManage && (
             // 초대는 '추가'가 아니라 문구는 동사 그대로 (초대 중 목록에 한 줄 더함)

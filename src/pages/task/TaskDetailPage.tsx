@@ -28,6 +28,7 @@ import {
 import { useCurrentProject, useTeamMembers } from '@/features/team/hooks';
 
 import type { TaskMemberOption } from '@/components/task/TaskCreatePanel';
+import BackLink from '@/components/ui/BackLink';
 import type {
   GithubConnectRequest,
   TaskPatchRequest,
@@ -175,12 +176,7 @@ const TaskDetailPage = () => {
     <div className="-mx-8 -my-10 flex min-h-[calc(100vh-3.5rem)]">
       <div className="flex min-w-0 flex-1 flex-col gap-6 px-8 py-8 [--page-top:2rem]">
         <PageTop gap={6}>
-          <Link
-            to="/tasks"
-            className="w-fit text-[13px] leading-normal text-fg-sub hover:text-fg"
-          >
-            ← 태스크
-          </Link>
+          <BackLink to="/tasks">태스크</BackLink>
 
           <div className="flex flex-col gap-4">
             <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
