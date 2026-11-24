@@ -27,8 +27,9 @@ export const teamKeys = {
   members: (teamId: number) => [...teamKeys.all, 'members', teamId] as const,
   detail: (teamId: number) => [...teamKeys.all, 'detail', teamId] as const,
   invites: (teamId: number) => [...teamKeys.all, 'invites', teamId] as const,
-  notificationSettings: (teamId: number) =>
-    [...teamKeys.all, 'notification-settings', teamId] as const,
+  // 내 알림 설정 (팀과 상관없이 하나)
+  notificationSettings: () =>
+    [...teamKeys.all, 'notification-settings'] as const,
 };
 
 // TEAM-02
@@ -257,22 +258,22 @@ export const useManageInvite = (teamId: number) => {
 };
 
 // TEAM-17
-export const useNotificationSettings = (teamId: number) =>
+export const useNotificationSettings = () =>
   useQuery({
-    queryKey: teamKeys.notificationSettings(teamId),
-    queryFn: () => teamApi.getNotificationSettings(teamId),
+    queryKey: teamKeys.notificationSettings(),
+    queryFn: teamApi.getNotificationSettings,
   });
 
 // TEAM-18. 저장 뒤 서버가 정리한 값(요약 시간 순서 등)으로 다시 받음
-export const useSaveNotificationSettings = (teamId: number) => {
+export const useSaveNotificationSettings = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (body: NotificationSettingsRequest) =>
-      teamApi.saveNotificationSettings(teamId, body),
+      teamApi.saveNotificationSettings(body),
     onSuccess: () =>
       queryClient.invalidateQueries({
-        queryKey: teamKeys.notificationSettings(teamId),
+        queryKey: teamKeys.notificationSettings(),
       }),
   });
 };

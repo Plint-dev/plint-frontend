@@ -181,9 +181,9 @@ const router = createBrowserRouter([
                 ],
               },
 
-              // 15 팀 설정 (관리자. 팀 정보 탭은 화면 안에서 대표 관리자만)
+              // 15 팀 설정 (대표 관리자. 팀 정보 · 팀 해체)
               {
-                element: <RequireMenu isAdminOnly />,
+                element: <RequireMenu isOwnerOnly />,
                 children: [{ path: '/settings', element: <TeamSettingPage /> }],
               },
 
