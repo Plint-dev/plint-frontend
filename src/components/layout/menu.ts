@@ -97,17 +97,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       },
     ],
   },
-  {
-    label: '피드백',
-    items: [
-      {
-        key: 'feedback',
-        label: '사용자 피드백',
-        path: '/feedback',
-        menu: MENU.FEEDBACK,
-      },
-    ],
-  },
+  // 사용자 피드백(팀 앱의 피드백 수집)은 메뉴에서만 뺌. 화면 · API는 남겨 둠, 의견은 마이페이지 피드백으로
   {
     label: '프로젝트',
     items: [
