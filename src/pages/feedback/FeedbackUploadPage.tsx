@@ -229,7 +229,8 @@ const FeedbackUploadPage = () => {
             <div className="grid grid-cols-3 gap-3">
               <Select
                 variant="dialog"
-                label="내용 (필수)"
+                label="내용"
+                isRequired
                 value={contentColumn}
                 options={columnOptions('열을 골라 주세요')}
                 error={contentError}

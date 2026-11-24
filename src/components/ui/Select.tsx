@@ -22,6 +22,8 @@ interface SelectProps extends Omit<
   variant?: SelectVariant;
   label?: string;
   error?: string;
+  // 꼭 채울 칸이면 이름 뒤 빨간 *
+  isRequired?: boolean;
 }
 
 // 목록은 브라우저 기본 select 사용 (Figma에 펼친 목록 디자인 없음)
@@ -30,6 +32,7 @@ const Select = ({
   variant = 'chip',
   label,
   error,
+  isRequired,
   id,
   value,
   className,
@@ -46,6 +49,7 @@ const Select = ({
     <FormField
       id={selectId}
       label={label}
+      isRequired={isRequired}
       error={error}
       className={isChip ? 'inline-flex max-w-full flex-col gap-1.5' : undefined}
     >
