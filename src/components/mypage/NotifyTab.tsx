@@ -69,13 +69,9 @@ const LockIcon = () => (
   </svg>
 );
 
-interface TeamNotifyFormProps {
-  teamId: number;
-}
-
-// 15c 팀 설정 · 알림 (관리자)
-const TeamNotifyForm = ({ teamId }: TeamNotifyFormProps) => {
-  const settingsQuery = useNotificationSettings(teamId);
+// 마이페이지 · 알림. 내 설정이 모든 팀에 적용 (예전 팀 설정 · 알림)
+const NotifyTab = () => {
+  const settingsQuery = useNotificationSettings();
 
   if (settingsQuery.isPending) return null;
   // 받아 둔 값이 있으면 다시 받기에 실패해도 폼을 그대로 둠
@@ -92,18 +88,17 @@ const TeamNotifyForm = ({ teamId }: TeamNotifyFormProps) => {
     );
   }
 
-  return <NotifyForm teamId={teamId} saved={settingsQuery.data} />;
+  return <NotifyForm saved={settingsQuery.data} />;
 };
 
 interface NotifyFormProps {
-  teamId: number;
   saved: NotificationSettings;
 }
 
 // 처음 받은 값으로 폼을 채우고, 저장 뒤 다시 받아도 고치던 값을 덮지 않음
-const NotifyForm = ({ teamId, saved }: NotifyFormProps) => {
+const NotifyForm = ({ saved }: NotifyFormProps) => {
   const { showToast } = useToast();
-  const saveSettings = useSaveNotificationSettings(teamId);
+  const saveSettings = useSaveNotificationSettings();
   const [items, setItems] = useState(saved.items);
   const [digestTimes, setDigestTimesState] = useState(saved.digestTimes);
   const [dnd, setDnd] = useState({
@@ -350,4 +345,4 @@ const NotifyForm = ({ teamId, saved }: NotifyFormProps) => {
   );
 };
 
-export default TeamNotifyForm;
+export default NotifyTab;

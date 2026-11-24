@@ -4,6 +4,7 @@ import AccountTab from '@/components/mypage/AccountTab';
 import FeedbackTab from '@/components/mypage/FeedbackTab';
 import HomeSettingTab from '@/components/mypage/HomeSettingTab';
 import MyInfoTab from '@/components/mypage/MyInfoTab';
+import NotifyTab from '@/components/mypage/NotifyTab';
 import ProfileHeader from '@/components/mypage/ProfileHeader';
 import Tabs from '@/components/ui/Tabs';
 import PageTop from '@/components/layout/PageTop';
@@ -13,6 +14,7 @@ import { getGreetingName, useMember } from '@/features/auth/member';
 const TABS = [
   { value: 'info', label: '내 정보' },
   { value: 'home', label: '홈 설정' },
+  { value: 'notify', label: '알림' },
   { value: 'feedback', label: '피드백' },
   { value: 'account', label: '계정 관리' },
 ] as const;
@@ -67,6 +69,7 @@ const MyPage = () => {
         {tab === 'home' && (
           <HomeSettingTab firstName={getGreetingName(me.name)} />
         )}
+        {tab === 'notify' && <NotifyTab />}
         {tab === 'feedback' && <FeedbackTab />}
         {tab === 'account' && (
           <AccountTab

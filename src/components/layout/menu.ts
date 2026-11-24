@@ -22,7 +22,7 @@ export interface MenuItem {
   key: MenuKey;
   label: string;
   path: string;
-  // 서버 메뉴 키 (GET /me의 menus). 서버 메뉴가 없는 팀원 모집은 isOwnerOnly, 팀 설정은 isAdminOnly로
+  // 서버 메뉴 키 (GET /me의 menus). 서버 메뉴가 없는 팀원 모집 · 팀 설정은 isOwnerOnly, 프로젝트 관리는 isAdminOnly로
   menu?: Menu;
   isOwnerOnly?: boolean;
   isAdminOnly?: boolean;
@@ -134,7 +134,7 @@ export const MENU_GROUPS: MenuGroup[] = [
         key: 'setting',
         label: '팀 설정',
         path: '/settings',
-        isAdminOnly: true,
+        isOwnerOnly: true,
       },
     ],
   },
