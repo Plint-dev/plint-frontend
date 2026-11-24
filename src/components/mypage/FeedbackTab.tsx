@@ -138,10 +138,13 @@ const FeedbackTab = () => {
                 label={formatMonthDay(toSeoulDate(item.createdAt))}
                 className="items-start"
               >
-                <ServiceFeedbackKindChip kind={item.kind} />
-                <p className="min-w-0 flex-1 whitespace-pre-wrap">
-                  {item.content}
-                </p>
+                {/* 여러 줄이어도 라벨은 첫 줄에 맞춤 */}
+                <div className="flex min-w-0 flex-1 items-start gap-2">
+                  <ServiceFeedbackKindChip kind={item.kind} />
+                  <p className="min-w-0 flex-1 whitespace-pre-wrap">
+                    {item.content}
+                  </p>
+                </div>
               </InfoRow>
             ))
           )}
