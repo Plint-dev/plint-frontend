@@ -4,8 +4,14 @@ import { Link, Outlet, useLocation } from 'react-router';
 import AdminSidebar from '@/components/admin/AdminSidebar';
 import { useLogout, useMe } from '@/features/auth/hooks';
 
-// 상단 바 위치 표시: 운영 콘솔 / 공지사항 (/ 공지 올리기 · 공지 수정)
+// 상단 바 위치 표시: 운영 콘솔 / 공지사항 (/ 공지 올리기 · 공지 수정) · 운영 콘솔 / 사용자 피드백
 const getCrumbs = (pathname: string) => {
+  if (pathname.startsWith('/admin/service-feedbacks')) {
+    return [
+      { label: '운영 콘솔' },
+      { label: '사용자 피드백', to: '/admin/service-feedbacks' },
+    ];
+  }
   const crumbs: { label: string; to?: string }[] = [
     { label: '운영 콘솔' },
     { label: '공지사항', to: '/admin/notices' },
