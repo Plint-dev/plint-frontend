@@ -11,7 +11,7 @@ import {
 } from '@/components/issue/issueLabels';
 import StatusDot from '@/components/ui/StatusDot';
 
-import type { IssueListItem } from '@/features/issue/types';
+import type { IssueListItem, IssueStatus } from '@/features/issue/types';
 
 interface IssueTableProps {
   issues: IssueListItem[];
@@ -19,6 +19,9 @@ interface IssueTableProps {
   // 목록이 비었을 때 표 안에 보여줄 내용
   empty?: ReactNode;
 }
+
+// 결정 전 상태 (기한이 의미 있는 상태)
+const OPEN_STATUSES: IssueStatus[] = ['DISCUSSION', 'REQUESTING', 'HELD'];
 
 const HEAD_CLASS = 'px-2 py-3 text-[13px] font-normal text-fg-sub';
 const CELL_CLASS = 'px-2 py-3.5 text-center';
@@ -111,8 +114,10 @@ const IssueTable = ({ issues, onSelect, empty }: IssueTableProps) => {
                 <td className={CELL_CLASS}>{issue.assignee?.name ?? '-'}</td>
                 <td className={CELL_CLASS}>{requesterLabel(issue)}</td>
                 <td className={CELL_CLASS}>
-                  {/* 오늘 마감 · 기한 지남만 강조 */}
-                  {issue.dDay !== null && issue.dDay <= 0 ? (
+                  {/* 결정된 이슈는 기한 없음 · 오늘 마감 · 기한 지남만 강조 */}
+                  {!OPEN_STATUSES.includes(issue.status) ? (
+                    '-'
+                  ) : issue.dDay !== null && issue.dDay <= 0 ? (
                     <span className="rounded bg-conflict px-2 py-0.5 text-xs font-medium text-white">
                       {formatDDay(issue.dDay)}
                     </span>

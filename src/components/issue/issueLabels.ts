@@ -81,6 +81,14 @@ export const DECISION_LABEL: Record<DecisionResult, string> = {
   HELD: '보류',
 };
 
+// 상세 결정의 result는 문자열로 와서 아는 값만 라벨로
+export const toDecisionResult = (
+  result: string | undefined,
+): DecisionResult | null =>
+  result === 'APPROVED' || result === 'REJECTED' || result === 'HELD'
+    ? result
+    : null;
+
 export const isPendingStatus = (status: IssueStatus) =>
   status === 'DISCUSSION' || status === 'REQUESTING' || status === 'HELD';
 

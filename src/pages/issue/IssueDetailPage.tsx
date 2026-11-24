@@ -12,6 +12,7 @@ import {
   STATUS,
   isPendingStatus,
   toConflictType,
+  toDecisionResult,
 } from '@/components/issue/issueLabels';
 import OpinionForm from '@/components/issue/OpinionForm';
 import OpinionList from '@/components/issue/OpinionList';
@@ -36,7 +37,7 @@ import {
 } from '@/features/issue/hooks';
 import { useCurrentProject, useTeamMembers } from '@/features/team/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
-import { daysUntil, formatMonthDay } from '@/lib/date';
+import { daysUntil, formatMonthDay, toSeoulDate } from '@/lib/date';
 
 import type { DecisionDraft } from '@/components/issue/DecisionForm';
 import type {
@@ -103,6 +104,7 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
 
   const issue = issueQuery.data;
   const isPending = isPendingStatus(issue.status);
+  const decisionResult = toDecisionResult(issue.decision?.result);
   const detectType = toConflictType(issue.detectType);
   const dDay = issue.deadline ? daysUntil(issue.deadline) : null;
   const opinions: IssueOpinion[] = issue.opinions.items.map((opinion) => ({
@@ -343,6 +345,32 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
               />
             )}
 
+          {/* 결정 내용 · 사유 (보류는 다시 결정할 수 있어 아래에 결정 칸이 이어짐) */}
+          {issue.decision && (
+            <section className="flex flex-col gap-3">
+              <h2 className={SECTION_TITLE}>결정</h2>
+              <div className="flex flex-col gap-2 rounded-xl border border-line px-4 py-3.5">
+                <div className="flex flex-wrap items-center gap-2 text-[13px] leading-normal">
+                  {decisionResult ? (
+                    <StatusDot
+                      color={STATUS[decisionResult].color}
+                      label={DECISION_LABEL[decisionResult]}
+                    />
+                  ) : (
+                    <span className="font-medium">{issue.decision.result}</span>
+                  )}
+                  <span className="text-fg-sub">
+                    {issue.decision.decidedBy} ·{' '}
+                    {formatMonthDay(toSeoulDate(issue.decision.decidedAt))}
+                  </span>
+                </div>
+                <p className="text-sm leading-normal whitespace-pre-wrap">
+                  {issue.decision.reason || '사유 없음'}
+                </p>
+              </div>
+            </section>
+          )}
+
           {isAdmin &&
             isPending &&
             (issue.permissions.canDecide ? (
@@ -357,7 +385,7 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
               </p>
             ))}
 
-          {!isPending && (
+          {!isPending && !issue.decision && (
             <p className="rounded-xl bg-subtle px-4 py-3.5 text-[13px] leading-normal text-fg-sub">
               {STATUS[issue.status].label}된 이슈예요.
             </p>
