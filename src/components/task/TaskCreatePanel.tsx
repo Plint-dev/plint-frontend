@@ -149,7 +149,8 @@ const TaskCreatePanel = ({
         <Input
           ref={titleInputRef}
           variant="dialog"
-          label="제목 (필수)"
+          label="제목"
+          isRequired
           value={title}
           onChange={(event) => setTitle(event.target.value)}
         />

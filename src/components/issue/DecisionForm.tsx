@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 
 import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Button from '@/components/ui/Button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Dropdown from '@/components/ui/Dropdown';
 import DropdownItem from '@/components/ui/DropdownItem';
 import Input from '@/components/ui/Input';
@@ -37,7 +38,6 @@ const DecisionForm = ({
   isDeciding,
   onDecide,
 }: DecisionFormProps) => {
-  const reasonRef = useRef<HTMLTextAreaElement>(null);
   const afterRef = useRef<HTMLInputElement>(null);
   const [targetLabel, setTargetLabel] = useState(requirements[0]?.label);
   const target = requirements.find(
@@ -46,7 +46,12 @@ const DecisionForm = ({
   // 지금 문장에서 고쳐 쓰도록 채워 둠
   const [afterText, setAfterText] = useState(target?.text ?? '');
   const [reason, setReason] = useState('');
-  const [errors, setErrors] = useState<{ after?: string; reason?: string }>({});
+  // 문장을 그대로 두고 승인하려 할 때 한 번 더 물음
+  const [isKeepOpen, setIsKeepOpen] = useState(false);
+  const isTextChanged = !!target && afterText.trim() !== target.text.trim();
+  // 결정 사유는 모든 결정에 필수. 문장을 다 지운 채 승인하면 요구사항이 사라지므로 승인은 막음
+  const hasReason = reason.trim().length > 0;
+  const canApprove = hasReason && (!target || afterText.trim().length > 0);
 
   const selectTarget = (label: string) => {
     setTargetLabel(label);
@@ -54,28 +59,10 @@ const DecisionForm = ({
       requirements.find((requirement) => requirement.label === label)?.text ??
         '',
     );
-    setErrors((prev) => ({ ...prev, after: undefined }));
   };
 
-  // 승인 + 수정안이면 서버가 원문 반영 · 작은 버전 · 태스크 갱신 (백엔드 준비 중)
-  const decide = (result: DecisionResult) => {
-    const nextErrors = {
-      // 문장을 다 지운 채 승인하면 요구사항이 사라지므로 막음
-      after:
-        result === 'APPROVED' && target && !afterText.trim()
-          ? '바꾼 문장을 입력해 주세요.'
-          : undefined,
-      reason: reason.trim() ? undefined : '결정 사유를 입력해 주세요.',
-    };
-    setErrors(nextErrors);
-    if (nextErrors.after) {
-      afterRef.current?.focus();
-      return;
-    }
-    if (nextErrors.reason) {
-      reasonRef.current?.focus();
-      return;
-    }
+  // 승인 + 수정안이면 서버가 원문 반영 · 작은 버전 · 태스크 갱신. 문장 그대로면 결정만 저장
+  const submit = (result: DecisionResult) =>
     onDecide({
       result,
       reason: reason.trim(),
@@ -85,10 +72,17 @@ const DecisionForm = ({
               requirementId: target.requirementId,
               label: target.label,
               afterText: afterText.trim(),
-              isChanged: afterText.trim() !== target.text,
+              isChanged: isTextChanged,
             }
           : undefined,
     });
+
+  const decide = (result: DecisionResult) => {
+    if (result === 'APPROVED' && target && !isTextChanged) {
+      setIsKeepOpen(true);
+      return;
+    }
+    submit(result);
   };
 
   return (
@@ -134,12 +128,9 @@ const DecisionForm = ({
               <Input
                 ref={afterRef}
                 label="바꾼 문장"
+                isRequired
                 value={afterText}
-                error={errors.after}
-                onChange={(event) => {
-                  setAfterText(event.target.value);
-                  setErrors((prev) => ({ ...prev, after: undefined }));
-                }}
+                onChange={(event) => setAfterText(event.target.value)}
               />
             </div>
           </div>
@@ -147,22 +138,18 @@ const DecisionForm = ({
       )}
 
       <Textarea
-        ref={reasonRef}
-        label="결정 사유 (필수)"
+        label="결정 사유"
+        isRequired
         placeholder="왜 이렇게 정했는지 써 주세요"
         value={reason}
-        error={errors.reason}
-        onChange={(event) => {
-          setReason(event.target.value);
-          setErrors((prev) => ({ ...prev, reason: undefined }));
-        }}
+        onChange={(event) => setReason(event.target.value)}
       />
 
       <div className="flex justify-end gap-2">
         <Button
           variant="secondary"
           size="lg"
-          disabled={isDeciding}
+          disabled={isDeciding || !hasReason}
           onClick={() => decide('HELD')}
         >
           보류
@@ -170,7 +157,7 @@ const DecisionForm = ({
         <Button
           variant="secondary"
           size="lg"
-          disabled={isDeciding}
+          disabled={isDeciding || !hasReason}
           onClick={() => decide('REJECTED')}
         >
           반려
@@ -178,11 +165,35 @@ const DecisionForm = ({
         <Button
           size="lg"
           isLoading={isDeciding}
+          disabled={!canApprove}
           onClick={() => decide('APPROVED')}
         >
           승인
         </Button>
       </div>
+
+      {target && (
+        <ConfirmDialog
+          isOpen={isKeepOpen}
+          title="문장을 바꾸지 않고 승인할까요?"
+          description={`${target.label} 문장은 그대로 두고 이슈만 승인해요. 기획서 버전은 바뀌지 않아요.`}
+          target={
+            <>
+              <span className="mr-2 text-fg-sub">{target.label}</span>
+              {target.text}
+            </>
+          }
+          confirmLabel="그대로 승인"
+          onConfirm={() => {
+            setIsKeepOpen(false);
+            submit('APPROVED');
+          }}
+          onCancel={() => {
+            setIsKeepOpen(false);
+            afterRef.current?.focus();
+          }}
+        />
+      )}
     </div>
   );
 };

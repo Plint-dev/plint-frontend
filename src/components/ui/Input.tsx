@@ -10,6 +10,8 @@ interface InputProps extends ComponentProps<'input'> {
   variant?: InputVariant;
   label?: string;
   error?: string;
+  // 꼭 채울 칸이면 이름 뒤 빨간 *
+  isRequired?: boolean;
   hint?: string;
 }
 
@@ -31,6 +33,7 @@ const Input = ({
   variant = 'default',
   label,
   error,
+  isRequired,
   hint,
   id,
   className,
@@ -45,7 +48,13 @@ const Input = ({
     Boolean(error) || ariaInvalid === true || ariaInvalid === 'true';
 
   return (
-    <FormField id={inputId} label={label} error={error} hint={hint}>
+    <FormField
+      id={inputId}
+      label={label}
+      error={error}
+      hint={hint}
+      isRequired={isRequired}
+    >
       <input
         id={inputId}
         aria-invalid={isInvalid || ariaInvalid}

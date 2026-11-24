@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 
 import AiJudgeSection from '@/components/issue/AiJudgeSection';
 import DecisionForm from '@/components/issue/DecisionForm';
+import DecisionSummary from '@/components/issue/DecisionSummary';
 import IssueInfoPanel from '@/components/issue/IssueInfoPanel';
 import {
   DECISION_LABEL,
@@ -12,7 +13,6 @@ import {
   STATUS,
   isPendingStatus,
   toConflictType,
-  toDecisionResult,
 } from '@/components/issue/issueLabels';
 import OpinionForm from '@/components/issue/OpinionForm';
 import OpinionList from '@/components/issue/OpinionList';
@@ -37,7 +37,7 @@ import {
 } from '@/features/issue/hooks';
 import { useCurrentProject, useTeamMembers } from '@/features/team/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
-import { daysUntil, formatMonthDay, toSeoulDate } from '@/lib/date';
+import { daysUntil, formatMonthDay } from '@/lib/date';
 
 import type { DecisionDraft } from '@/components/issue/DecisionForm';
 import type {
@@ -104,7 +104,13 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
 
   const issue = issueQuery.data;
   const isPending = isPendingStatus(issue.status);
-  const decisionResult = toDecisionResult(issue.decision?.result);
+  const decisionSummary = issue.decision && (
+    <DecisionSummary
+      status={issue.status}
+      decision={issue.decision}
+      hasRequirements={issue.requirements.length > 0}
+    />
+  );
   const detectType = toConflictType(issue.detectType);
   const dDay = issue.deadline ? daysUntil(issue.deadline) : null;
   const opinions: IssueOpinion[] = issue.opinions.items.map((opinion) => ({
@@ -237,16 +243,15 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
 
       <div className="flex items-start gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-10">
+          {/* 결정된 이슈는 어떻게 결정됐는지를 맨 위에 */}
+          {!isPending && decisionSummary}
+
           <section className="flex flex-col gap-3">
             <h2 className={SECTION_TITLE}>쟁점</h2>
-            {(issue.summary ?? issue.description) && (
+            {/* AI 이슈의 summary는 description(판정 이유)을 300자로 자른 것이라 전문 하나만 */}
+            {(issue.description ?? issue.summary) && (
               <p className="text-sm leading-normal whitespace-pre-wrap">
-                {issue.summary ?? issue.description}
-              </p>
-            )}
-            {issue.summary && issue.description && (
-              <p className="text-[13px] leading-normal whitespace-pre-wrap text-fg-sub">
-                {issue.description}
+                {issue.description ?? issue.summary}
               </p>
             )}
             {issue.quote && (
@@ -345,31 +350,8 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
               />
             )}
 
-          {/* 결정 내용 · 사유 (보류는 다시 결정할 수 있어 아래에 결정 칸이 이어짐) */}
-          {issue.decision && (
-            <section className="flex flex-col gap-3">
-              <h2 className={SECTION_TITLE}>결정</h2>
-              <div className="flex flex-col gap-2 rounded-xl border border-line px-4 py-3.5">
-                <div className="flex flex-wrap items-center gap-2 text-[13px] leading-normal">
-                  {decisionResult ? (
-                    <StatusDot
-                      color={STATUS[decisionResult].color}
-                      label={DECISION_LABEL[decisionResult]}
-                    />
-                  ) : (
-                    <span className="font-medium">{issue.decision.result}</span>
-                  )}
-                  <span className="text-fg-sub">
-                    {issue.decision.decidedBy} ·{' '}
-                    {formatMonthDay(toSeoulDate(issue.decision.decidedAt))}
-                  </span>
-                </div>
-                <p className="text-sm leading-normal whitespace-pre-wrap">
-                  {issue.decision.reason || '사유 없음'}
-                </p>
-              </div>
-            </section>
-          )}
+          {/* 보류한 이슈는 다시 결정하니 결정 칸 바로 위에 지난 결정 */}
+          {isPending && decisionSummary}
 
           {isAdmin &&
             isPending &&

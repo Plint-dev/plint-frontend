@@ -9,12 +9,15 @@ interface TextareaProps extends ComponentProps<'textarea'> {
   variant?: 'filled' | 'dialog';
   label?: string;
   error?: string;
+  // 꼭 채울 칸이면 이름 뒤 빨간 *
+  isRequired?: boolean;
 }
 
 const Textarea = ({
   variant = 'filled',
   label,
   error,
+  isRequired,
   id,
   className,
   'aria-invalid': ariaInvalid,
@@ -25,7 +28,12 @@ const Textarea = ({
   const textareaId = id ?? generatedId;
 
   return (
-    <FormField id={textareaId} label={label} error={error}>
+    <FormField
+      id={textareaId}
+      label={label}
+      error={error}
+      isRequired={isRequired}
+    >
       <textarea
         id={textareaId}
         aria-invalid={error ? true : ariaInvalid}

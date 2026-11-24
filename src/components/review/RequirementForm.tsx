@@ -148,7 +148,8 @@ const RequirementForm = ({
 
       <Input
         variant="filled"
-        label="이유 (필수)"
+        label="이유"
+        isRequired
         required
         placeholder="바꾸려는 이유를 적어 주세요"
         value={reason}

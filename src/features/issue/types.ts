@@ -184,6 +184,12 @@ export interface IssueDetail {
     reason: string | null;
     decidedAt: string;
     decidedBy: string;
+    // 수정안을 반영한 작은 버전 (v2.1). 문장 그대로 승인 · 반려 · 보류면 null
+    appliedVersion: string | null;
+    // 고른 참고 선택지 (label A · B)
+    option: { label: string; title: string } | null;
+    // 바꾼 문장 (label R-12). 문장 그대로 승인 · 반려 · 보류면 빈 목록
+    changes: { label: string; beforeText: string; afterText: string }[];
   } | null;
   permissions: {
     canDecide: boolean;

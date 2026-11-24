@@ -6,6 +6,8 @@ interface FormFieldProps {
   error?: string;
   // 칸 아래 안내 문구. 오류가 있으면 오류로 바뀜
   hint?: string;
+  // 꼭 채울 칸: 이름 뒤 빨간 * (화면 읽기 프로그램에는 "필수")
+  isRequired?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -16,6 +18,7 @@ const FormField = ({
   label,
   error,
   hint,
+  isRequired = false,
   className,
   children,
 }: FormFieldProps) => {
@@ -24,6 +27,14 @@ const FormField = ({
       {label && (
         <label htmlFor={id} className="text-[13px] leading-normal font-medium">
           {label}
+          {isRequired && (
+            <>
+              <span aria-hidden="true" className="ml-1 text-danger">
+                *
+              </span>
+              <span className="sr-only">(필수)</span>
+            </>
+          )}
         </label>
       )}
       {children}
