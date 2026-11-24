@@ -14,9 +14,11 @@ export interface MyServiceFeedback {
 }
 
 export interface AdminServiceFeedbackItem extends MyServiceFeedback {
-  userName: string;
   userEmail: string;
 }
+
+// 운영 콘솔 정렬 (기본 최신순)
+export type ServiceFeedbackSort = 'LATEST' | 'OLDEST';
 
 export interface AdminServiceFeedbackListResponse {
   items: AdminServiceFeedbackItem[];

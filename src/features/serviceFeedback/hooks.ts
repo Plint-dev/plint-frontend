@@ -7,11 +7,19 @@ import {
 
 import { serviceFeedbackApi } from '@/features/serviceFeedback/api';
 
+import type {
+  ServiceFeedbackKind,
+  ServiceFeedbackSort,
+} from '@/features/serviceFeedback/types';
+
 export const serviceFeedbackKeys = {
   all: ['serviceFeedback'] as const,
   mine: () => [...serviceFeedbackKeys.all, 'mine'] as const,
-  adminList: (page: number) =>
-    [...serviceFeedbackKeys.all, 'admin', page] as const,
+  adminList: (
+    page: number,
+    kind: ServiceFeedbackKind | null,
+    sort: ServiceFeedbackSort,
+  ) => [...serviceFeedbackKeys.all, 'admin', page, kind, sort] as const,
 };
 
 export const useMyServiceFeedbacks = () =>
@@ -30,9 +38,13 @@ export const useSendServiceFeedback = () => {
 };
 
 // 쪽을 넘겨도 받는 동안 앞 쪽을 그대로 보여 줌
-export const useAdminServiceFeedbacks = (page: number) =>
+export const useAdminServiceFeedbacks = (
+  page: number,
+  kind: ServiceFeedbackKind | null,
+  sort: ServiceFeedbackSort,
+) =>
   useQuery({
-    queryKey: serviceFeedbackKeys.adminList(page),
-    queryFn: () => serviceFeedbackApi.getAll(page),
+    queryKey: serviceFeedbackKeys.adminList(page, kind, sort),
+    queryFn: () => serviceFeedbackApi.getAll(page, kind, sort),
     placeholderData: keepPreviousData,
   });

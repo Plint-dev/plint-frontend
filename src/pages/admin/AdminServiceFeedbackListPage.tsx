@@ -1,17 +1,46 @@
 import { useState } from 'react';
 
 import ServiceFeedbackKindChip from '@/components/mypage/ServiceFeedbackKindChip';
+import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Button from '@/components/ui/Button';
+import Dropdown from '@/components/ui/Dropdown';
+import DropdownItem from '@/components/ui/DropdownItem';
+import { FILTER_CHIP_CLASS } from '@/components/ui/filterChip';
 import Pagination from '@/components/ui/Pagination';
 import PageTop from '@/components/layout/PageTop';
 import { useAdminServiceFeedbacks } from '@/features/serviceFeedback/hooks';
+import { SERVICE_FEEDBACK_KIND_LABEL } from '@/features/serviceFeedback/labels';
 import { getErrorMessage } from '@/lib/apiError';
 import { formatMonthDay, toSeoulDate } from '@/lib/date';
+
+import type {
+  ServiceFeedbackKind,
+  ServiceFeedbackSort,
+} from '@/features/serviceFeedback/types';
+
+const KINDS = Object.keys(SERVICE_FEEDBACK_KIND_LABEL) as ServiceFeedbackKind[];
+
+const SORT_LABEL: Record<ServiceFeedbackSort, string> = {
+  LATEST: '최신순',
+  OLDEST: '오래된순',
+};
 
 // 운영 콘솔 · 마이페이지에서 받은 Plint 피드백 (20개씩, 최신순)
 const AdminServiceFeedbackListPage = () => {
   const [page, setPage] = useState(1);
-  const feedbacksQuery = useAdminServiceFeedbacks(page);
+  // 종류 null = 전체
+  const [kind, setKind] = useState<ServiceFeedbackKind | null>(null);
+  const [sort, setSort] = useState<ServiceFeedbackSort>('LATEST');
+  const feedbacksQuery = useAdminServiceFeedbacks(page, kind, sort);
+
+  const changeKind = (next: ServiceFeedbackKind | null) => {
+    setKind(next);
+    setPage(1);
+  };
+  const changeSort = (next: ServiceFeedbackSort) => {
+    setSort(next);
+    setPage(1);
+  };
   const totalPages = Math.max(1, feedbacksQuery.data?.totalPages ?? 1);
 
   const renderBody = () => {
@@ -33,7 +62,7 @@ const AdminServiceFeedbackListPage = () => {
     if (feedbacksQuery.data.items.length === 0) {
       return (
         <p className="rounded-lg bg-subtle px-5 py-10 text-center text-sm leading-normal text-fg-sub">
-          아직 받은 피드백이 없어요
+          {kind ? '이 종류의 피드백이 없어요' : '아직 받은 피드백이 없어요'}
         </p>
       );
     }
@@ -47,7 +76,7 @@ const AdminServiceFeedbackListPage = () => {
             <th scope="col" className="py-3 font-normal">
               내용
             </th>
-            <th scope="col" className="w-[220px] py-3 font-normal">
+            <th scope="col" className="w-[240px] py-3 font-normal">
               보낸 사람
             </th>
             <th scope="col" className="w-[80px] py-3 pr-4 font-normal">
@@ -65,10 +94,7 @@ const AdminServiceFeedbackListPage = () => {
                 <ServiceFeedbackKindChip kind={item.kind} />
               </td>
               <td className="py-3 pr-4 whitespace-pre-wrap">{item.content}</td>
-              <td className="py-3 pr-4">
-                <p className="truncate">{item.userName}</p>
-                <p className="truncate text-xs text-fg-sub">{item.userEmail}</p>
-              </td>
+              <td className="truncate py-3 pr-4">{item.userEmail}</td>
               <td className="py-3 pr-4 text-fg-sub">
                 {formatMonthDay(toSeoulDate(item.createdAt))}
               </td>
@@ -82,15 +108,57 @@ const AdminServiceFeedbackListPage = () => {
   return (
     <div className="flex flex-col gap-6 px-8 py-10">
       <PageTop>
-        <h1 className="text-[22px] leading-normal font-bold">
-          사용자 피드백
-          {feedbacksQuery.data && (
-            <span className="ml-2 text-base font-medium text-fg-muted">
-              {feedbacksQuery.data.totalElements}
-            </span>
-          )}
-        </h1>
+        <h1 className="text-[22px] leading-normal font-bold">사용자 피드백</h1>
       </PageTop>
+
+      <div className="flex items-center gap-2">
+        <Dropdown
+          triggerLabel={`정렬, 현재 ${SORT_LABEL[sort]}`}
+          triggerClassName={FILTER_CHIP_CLASS}
+          trigger={
+            <>
+              {SORT_LABEL[sort]}
+              <ArrowDownIcon size={12} />
+            </>
+          }
+        >
+          {(Object.keys(SORT_LABEL) as ServiceFeedbackSort[]).map((value) => (
+            <DropdownItem
+              key={value}
+              isSelected={sort === value}
+              onClick={() => changeSort(value)}
+            >
+              {SORT_LABEL[value]}
+            </DropdownItem>
+          ))}
+        </Dropdown>
+        <Dropdown
+          triggerLabel={`종류, 현재 ${kind ? SERVICE_FEEDBACK_KIND_LABEL[kind] : '전체'}`}
+          triggerClassName={FILTER_CHIP_CLASS}
+          trigger={
+            <>
+              {kind ? SERVICE_FEEDBACK_KIND_LABEL[kind] : '전체'}
+              <ArrowDownIcon size={12} />
+            </>
+          }
+        >
+          <DropdownItem
+            isSelected={kind === null}
+            onClick={() => changeKind(null)}
+          >
+            전체
+          </DropdownItem>
+          {KINDS.map((value) => (
+            <DropdownItem
+              key={value}
+              isSelected={kind === value}
+              onClick={() => changeKind(value)}
+            >
+              {SERVICE_FEEDBACK_KIND_LABEL[value]}
+            </DropdownItem>
+          ))}
+        </Dropdown>
+      </div>
 
       {renderBody()}
 
