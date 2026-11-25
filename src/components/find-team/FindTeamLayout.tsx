@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { Navigate, NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router';
 
 import NotificationMenu from '@/components/layout/NotificationMenu';
 import Avatar from '@/components/ui/Avatar';
-import BackLink from '@/components/ui/BackLink';
 import Dropdown from '@/components/ui/Dropdown';
 import DropdownDivider from '@/components/ui/DropdownDivider';
 import DropdownItem from '@/components/ui/DropdownItem';
@@ -96,11 +95,14 @@ const FindTeamLayout = () => {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          {/* 팀이 있으면 팀 화면으로 (다른 화면의 뒤로가기와 같은 모양) */}
+          {/* 팀이 있으면 팀 화면으로 */}
           {currentTeam && (
-            <BackLink to="/" hasPageGap={false}>
+            <Link
+              to="/"
+              className="mr-2 border-r border-line pr-4 text-[13px] leading-normal text-fg-sub hover:text-fg"
+            >
               팀으로 돌아가기
-            </BackLink>
+            </Link>
           )}
           <NotificationMenu
             notifications={notificationItems.map((item) => ({
