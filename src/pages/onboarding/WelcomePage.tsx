@@ -9,7 +9,7 @@ import {
 import Button from '@/components/ui/Button';
 import StatusDot from '@/components/ui/StatusDot';
 import PageTop from '@/components/layout/PageTop';
-import { getGreetingName, useMember } from '@/features/auth/member';
+import { useMember } from '@/features/auth/member';
 import { useVersions } from '@/features/document/hooks';
 import { useIssues } from '@/features/issue/hooks';
 import { useRequirements } from '@/features/requirement/hooks';
@@ -100,7 +100,7 @@ const WelcomePage = () => {
   const { project } = useCurrentProject();
   const projectId = project?.projectId;
   // 홈과 같은 인사말 이름
-  const firstName = getGreetingName(me.name);
+  const firstName = me.name;
 
   const versionsQuery = useVersions(projectId);
   const latest = versionsQuery.data?.find((version) => version.latest);

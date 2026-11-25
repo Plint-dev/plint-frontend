@@ -9,7 +9,7 @@ import ProfileHeader from '@/components/mypage/ProfileHeader';
 import Tabs from '@/components/ui/Tabs';
 import PageTop from '@/components/layout/PageTop';
 import { useLogout } from '@/features/auth/hooks';
-import { getGreetingName, useMember } from '@/features/auth/member';
+import { useMember } from '@/features/auth/member';
 
 const TABS = [
   { value: 'info', label: '내 정보' },
@@ -66,9 +66,7 @@ const MyPage = () => {
             currentTeamId={team.teamId}
           />
         )}
-        {tab === 'home' && (
-          <HomeSettingTab firstName={getGreetingName(me.name)} />
-        )}
+        {tab === 'home' && <HomeSettingTab firstName={me.name} />}
         {tab === 'notify' && <NotifyTab />}
         {tab === 'feedback' && <FeedbackTab />}
         {tab === 'account' && (

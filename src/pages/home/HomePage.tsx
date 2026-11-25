@@ -4,7 +4,7 @@ import HiddenProjectNotice from '@/components/home/HiddenProjectNotice';
 import HomeHeading from '@/components/home/HomeHeading';
 import MemberHome from '@/components/home/MemberHome';
 import Button from '@/components/ui/Button';
-import { getGreetingName, useMember } from '@/features/auth/member';
+import { useMember } from '@/features/auth/member';
 import { useCurrentProject } from '@/features/team/hooks';
 import { canSeeAdminHome } from '@/lib/permission';
 
@@ -14,7 +14,7 @@ const HomePage = () => {
   const { me, team } = useMember();
   const { isAdmin, isOwner } = team;
   const { projectsQuery, project } = useCurrentProject();
-  const firstName = getGreetingName(me.name);
+  const firstName = me.name;
 
   if (projectsQuery.isError) {
     return (
