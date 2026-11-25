@@ -262,8 +262,7 @@ const ApplyForm = ({ post, profile, draft }: ApplyFormProps) => {
         <dl className="grid grid-cols-[72px_1fr] gap-y-2 text-[13px] leading-normal">
           <dt className="text-fg-sub">수집 항목</dt>
           <dd>
-            이름, 이메일, 프로필(역할 · 기술 · 근무 형태), 링크,
-            질문 답변
+            이름, 이메일, 프로필(역할 · 기술 · 근무 형태), 링크, 질문 답변
           </dd>
           <dt className="text-fg-sub">목적</dt>
           <dd>지원한 팀의 팀원 선발과 결과 안내</dd>
