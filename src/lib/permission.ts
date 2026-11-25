@@ -7,6 +7,8 @@ interface MenuAccess {
   isOwnerOnly?: boolean;
   isAdminOnly?: boolean;
   isEveryone?: boolean;
+  // 관리자(대표 관리자 포함)가 아닌 사람만 (모집 공고)
+  isMemberOnly?: boolean;
   // 팀 설정: 안의 탭(팀 규칙 · 멤버 · 역할 · 팀 정보) 중 하나라도 볼 수 있으면
   isTeamSetting?: boolean;
 }
@@ -20,6 +22,7 @@ interface Viewer {
 // 메뉴는 서버가 직무로 계산한 menus 기준 (GET /me). 서버 메뉴가 없는 팀원 모집은 대표 관리자, 팀 설정은 관리자 여부로만
 export const canSeeMenu = (item: MenuAccess, viewer: Viewer) => {
   if (item.isEveryone) return true;
+  if (item.isMemberOnly) return !viewer.isAdmin && !viewer.isOwner;
   if (item.isTeamSetting) return getTeamSettingTabs(viewer).length > 0;
   if (item.isOwnerOnly) return viewer.isOwner;
   if (item.isAdminOnly) return viewer.isAdmin;

@@ -14,6 +14,7 @@ export type MenuKey =
   | 'feedback'
   | 'project'
   | 'recruit'
+  | 'jobPosts'
   | 'setting'
   | 'mypage';
 
@@ -28,6 +29,10 @@ export interface MenuItem {
   isTeamSetting?: boolean;
   // 팀 메뉴 권한과 상관없이 모두에게 (마이페이지)
   isEveryone?: boolean;
+  // 관리자(대표 관리자 포함)가 아닌 사람만
+  isMemberOnly?: boolean;
+  // 팀 화면 밖(다른 레이아웃)으로 가는 링크: 이름 옆 ↗ 아이콘, 첫 메뉴로 보내지 않음
+  isOutside?: boolean;
   // plannerLabel: 기획 직무에게만 다르게 보이는 이름 (원문 검토 / 그 외 원문 확인)
   // jobs: 하위 메뉴를 볼 수 있는 직무 (없으면 상위 메뉴와 같음)
   children?: {
@@ -118,6 +123,14 @@ export const MENU_GROUPS: MenuGroup[] = [
         path: '/recruit',
         isOwnerOnly: true,
       },
+      // 18 팀 찾기 모집 공고 (팀 화면 밖). 관리자가 아닌 팀원만
+      {
+        key: 'jobPosts',
+        label: '모집 공고',
+        path: '/find-team',
+        isMemberOnly: true,
+        isOutside: true,
+      },
       {
         key: 'setting',
         label: '팀 설정',
@@ -142,7 +155,8 @@ export const getFirstMenuPath = (viewer: {
 }) => {
   for (const group of MENU_GROUPS) {
     for (const item of group.items) {
-      if (canSeeMenu(item, viewer)) return item.children?.[0].path ?? item.path;
+      if (!item.isOutside && canSeeMenu(item, viewer))
+        return item.children?.[0].path ?? item.path;
     }
   }
   return '/';
