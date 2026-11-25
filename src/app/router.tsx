@@ -20,6 +20,7 @@ import FeedbackPage from '@/pages/feedback/FeedbackPage';
 import FeedbackUploadPage from '@/pages/feedback/FeedbackUploadPage';
 import PublicFeedbackFormPage from '@/pages/feedback/PublicFeedbackFormPage';
 import FindTeamLayout from '@/components/find-team/FindTeamLayout';
+import AccountPage from '@/pages/account/AccountPage';
 import ApplyPage from '@/pages/find-team/ApplyPage';
 import FindTeamPage from '@/pages/find-team/FindTeamPage';
 import FindTeamProfilePage from '@/pages/find-team/FindTeamProfilePage';
@@ -212,6 +213,8 @@ const router = createBrowserRouter([
         children: [
           { path: '/find-team', element: <FindTeamPage /> },
           { path: '/find-team/profile', element: <FindTeamProfilePage /> },
+          // 팀이 없는 사람의 계정 관리 (TC-23)
+          { path: '/account', element: <AccountPage /> },
           { path: '/find-team/posts/:postId', element: <TeamPostPage /> },
           { path: '/find-team/posts/:postId/apply', element: <ApplyPage /> },
           { path: '/find-team/applications', element: <MyApplicationsPage /> },

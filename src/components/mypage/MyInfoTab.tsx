@@ -53,8 +53,6 @@ const roleChip = (team: MeTeam) => {
 const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
   const navigate = useNavigate();
   // 지금 팀의 관리자(대표 관리자 포함)에게는 모집 공고를 안 보여 줌 (사이드바와 같은 기준)
-  const currentTeam = teams.find((team) => team.teamId === currentTeamId);
-  const isManager = Boolean(currentTeam?.isAdmin || currentTeam?.isOwner);
   const { showToast } = useToast();
   const showApiError = useApiErrorToast();
   const rename = useRename();
@@ -206,11 +204,9 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
               triggerClassName="flex size-6 cursor-pointer items-center justify-center self-center rounded-md text-lg leading-none font-normal text-fg-sub hover:bg-secondary hover:text-fg"
               trigger={<span aria-hidden="true">+</span>}
             >
-              {!isManager && (
-                <DropdownItem onClick={() => navigate('/find-team')}>
-                  모집 공고 보기
-                </DropdownItem>
-              )}
+              <DropdownItem onClick={() => navigate('/find-team')}>
+                모집 공고 보기
+              </DropdownItem>
               <DropdownItem onClick={() => navigate('/onboarding')}>
                 팀 만들기
               </DropdownItem>
