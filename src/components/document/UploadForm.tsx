@@ -11,7 +11,6 @@ import { tableHtmlToText } from '@/lib/pasteTable';
 import { MAX_FILE_SIZE } from '@/features/document/types';
 
 import type { UploadFile } from '@/components/document/UploadFileCard';
-import type { SameNameProject } from '@/components/document/UploadFlow';
 
 export type UploadMode = 'pdf' | 'text';
 
@@ -33,8 +32,7 @@ interface UploadFormProps {
   // 06a 새 버전 올리기: 프로젝트 이름 대신 버전을 보여 주고 취소 버튼을 둠
   newVersion?: { fromLabel: string; toLabel: string; onCancel: () => void };
   // 같은 이름의 프로젝트가 있으면 이름 칸 아래에 알리고 올리지 않음 (TC-18)
-  sameNameProject?: SameNameProject | null;
-  onOpenProject?: (project: SameNameProject) => void;
+  isNameTaken?: boolean;
 }
 
 const LABEL_CLASS = 'text-[13px] font-medium text-fg-sub';
@@ -71,8 +69,7 @@ const UploadForm = ({
   onPickFileHandled,
   onSubmit,
   newVersion,
-  sameNameProject,
-  onOpenProject,
+  isNameTaken = false,
 }: UploadFormProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -163,7 +160,7 @@ const UploadForm = ({
 
   // 새 버전은 이미 있는 프로젝트라 이름을 받지 않음
   const isNameValid =
-    Boolean(newVersion) || (Boolean(projectName.trim()) && !sameNameProject);
+    Boolean(newVersion) || (Boolean(projectName.trim()) && !isNameTaken);
   const canSubmit =
     isNameValid &&
     (mode === 'pdf' ? file?.status === 'READY' : Boolean(text.trim()));
@@ -211,22 +208,9 @@ const UploadForm = ({
                   : '붙여넣은 글의 첫 줄로 채워져요'
               }
               value={projectName}
-              error={
-                sameNameProject ? '이미 있는 프로젝트 이름이에요.' : undefined
-              }
+              error={isNameTaken ? '이미 있는 프로젝트 이름이에요.' : undefined}
               onChange={(event) => onProjectNameChange(event.target.value)}
             />
-            {sameNameProject && onOpenProject && (
-              <button
-                type="button"
-                onClick={() => onOpenProject(sameNameProject)}
-                className="w-fit cursor-pointer text-[13px] leading-normal font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                {sameNameProject.hidden
-                  ? '숨긴 프로젝트 보기 →'
-                  : '기존 프로젝트로 가기 →'}
-              </button>
-            )}
           </div>
         )}
 

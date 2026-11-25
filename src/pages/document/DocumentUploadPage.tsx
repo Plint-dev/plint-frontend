@@ -9,12 +9,8 @@ import {
   useStartAnalysis,
 } from '@/features/document/hooks';
 import { useProjectsWithHidden } from '@/features/team/hooks';
-import { useTeamStore } from '@/store/teamStore';
 
-import type {
-  SameNameProject,
-  UploadServer,
-} from '@/components/document/UploadFlow';
+import type { UploadServer } from '@/components/document/UploadFlow';
 
 const sameName = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -23,9 +19,6 @@ const sameName = (a: string, b: string) =>
 const DocumentUploadPage = () => {
   const navigate = useNavigate();
   const { team } = useMember();
-  const setCurrentProjectId = useTeamStore(
-    (state) => state.setCurrentProjectId,
-  );
   // 숨긴 프로젝트도 같은 이름이면 막음 (서버 기준과 같게)
   const projectsQuery = useProjectsWithHidden(team.teamId);
   const { mutateAsync: createProject } = useCreateProject();
@@ -34,32 +27,14 @@ const DocumentUploadPage = () => {
   // 처음 올릴 때 만든 프로젝트 (다시 올리기 · 분석 시작에 씀)
   const projectIdRef = useRef<number | null>(null);
 
-  // 같은 팀에 같은 이름의 프로젝트 (TC-18). 이름 칸에서 막음, 서버도 409로 막음
-  const findSameName = useCallback(
-    (name: string): SameNameProject | null => {
-      const existing = (projectsQuery.data ?? []).find((project) =>
+  // 같은 팀에 같은 이름의 프로젝트가 있는지 (TC-18). 이름 칸에서 막음, 서버도 409로 막음
+  const isNameTaken = useCallback(
+    (name: string) =>
+      (projectsQuery.data ?? []).some((project) =>
         sameName(project.name, name),
-      );
-      return existing
-        ? {
-            projectId: existing.projectId,
-            name: existing.name,
-            hidden: Boolean(existing.hidden),
-          }
-        : null;
-    },
+      ),
     [projectsQuery.data],
   );
-
-  // 숨긴 프로젝트는 프로젝트 관리에서 다시 보이게, 아니면 그 프로젝트 원문 검토로
-  const openProject = (project: SameNameProject) => {
-    if (project.hidden) {
-      navigate('/projects');
-      return;
-    }
-    setCurrentProjectId(project.projectId);
-    navigate('/documents/review');
-  };
 
   const server = useMemo<UploadServer>(
     () => ({
@@ -97,8 +72,7 @@ const DocumentUploadPage = () => {
     <UploadFlow
       server={server}
       onAnalyzed={handleAnalyzed}
-      findSameName={findSameName}
-      onOpenProject={openProject}
+      isNameTaken={isNameTaken}
     />
   );
 };
