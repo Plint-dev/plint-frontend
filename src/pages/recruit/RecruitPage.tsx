@@ -65,9 +65,13 @@ const RecruitPage = () => {
   const { team } = useMember();
   const postsQuery = useTeamPosts(team.teamId);
   const posts = postsQuery.data ?? [];
-  // 공고가 여러 개면 고른 공고 (기본은 최근 공고)
+  // 공고가 여러 개면 고른 공고 (기본은 모집 중인 공고, 없으면 최근 공고)
+  // 면접 시간 열기 등에서 돌아와도 지원자가 있는 공고가 보이게
   const [postId, setPostId] = useState<number | null>(null);
-  const summary = posts.find((post) => post.postId === postId) ?? posts[0];
+  const summary =
+    posts.find((post) => post.postId === postId) ??
+    posts.find((post) => post.status === 'OPEN') ??
+    posts[0];
   const postQuery = useJobPost(summary?.postId);
   const post = postQuery.data;
   const [roleJob, setRoleJob] = useState<Job | typeof ALL_ROLES>(ALL_ROLES);

@@ -91,6 +91,11 @@ export const usePostMutations = (teamId: number) => {
   });
   const deletePost = useMutation({
     mutationFn: matchingApi.deletePost,
+    // 지운 공고 상세 · 지원자 목록은 다시 받지 않게 버림 (받으면 404)
+    onSuccess: (_, postId) => {
+      queryClient.removeQueries({ queryKey: matchingKeys.post(postId) });
+      queryClient.removeQueries({ queryKey: matchingKeys.applicants(postId) });
+    },
     onSettled: refresh,
   });
 

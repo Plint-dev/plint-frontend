@@ -143,6 +143,8 @@ export interface JobPostDetail {
     workType: boolean;
   };
   applied: boolean;
+  // 내가 속한 팀의 공고 (신고 버튼을 숨김)
+  isMyTeamPost: boolean;
 }
 
 // MAT-07 · 08 팀 찾기 프로필

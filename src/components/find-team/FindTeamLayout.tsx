@@ -36,7 +36,7 @@ const FindTeamLayout = () => {
   const navigate = useNavigate();
   const logout = useLogout();
   const { data: me } = useMe();
-  const notificationsQuery = useNotifications();
+  const notificationsQuery = useNotifications(isLoggedIn);
   const readNotifications = useReadNotifications();
   const [isNotificationMenuOpen, setIsNotificationMenuOpen] = useState(false);
   if (!isLoggedIn) {

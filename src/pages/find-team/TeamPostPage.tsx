@@ -80,13 +80,15 @@ const TeamPostPage = () => {
             </p>
           </div>
           <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              size="lg"
-              onClick={() => setIsReportOpen(true)}
-            >
-              신고
-            </Button>
+            {!post.isMyTeamPost && (
+              <Button
+                variant="secondary"
+                size="lg"
+                onClick={() => setIsReportOpen(true)}
+              >
+                신고
+              </Button>
+            )}
             <Button
               size="lg"
               disabled={!canApply}
