@@ -337,8 +337,10 @@ const OpinionRequestModal = ({
       </Modal>
       <ConfirmDialog
         isOpen={isConfirmOpen}
-        title="작성 중인 내용이 파기됩니다. 취소하시겠습니까?"
-        confirmLabel="닫기"
+        title="작성 중인 내용을 삭제할까요?"
+        description="지금까지 작성한 내용은 저장되지 않아요."
+        type="danger"
+        confirmLabel="삭제"
         cancelLabel="계속 쓰기"
         onConfirm={() => {
           setIsConfirmOpen(false);
