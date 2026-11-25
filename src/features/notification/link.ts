@@ -42,7 +42,12 @@ export const toNotificationTarget = (
     case 'TEAM_MEMBERS':
       return { path: teamSettingPath('MEMBER') };
     case 'APPLICANT':
-      return { path: '/recruit' };
+      return {
+        path:
+          link.postId === undefined
+            ? '/recruit'
+            : `/recruit/posts/${link.postId}`,
+      };
     case 'MY_APPLICATION':
       return { path: '/find-team/applications' };
     default:

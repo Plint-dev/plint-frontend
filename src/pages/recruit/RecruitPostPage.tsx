@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
+import LoadingText from '@/components/recruit/LoadingText';
 import ChoiceChips from '@/components/recruit/ChoiceChips';
-import FormCard, { FIELD_LABEL_CLASS } from '@/components/recruit/FormCard';
+import { FIELD_LABEL_CLASS, RequiredMark } from '@/components/recruit/FormCard';
 import PostingSummary from '@/components/recruit/PostingSummary';
 import TagInput from '@/components/recruit/TagInput';
 import {
@@ -54,7 +56,38 @@ const toOptions = <T extends string>(labels: Record<T, string>) =>
 
 type Step = 1 | 2;
 
+interface FormSectionProps {
+  title: string;
+  isRequired?: boolean;
+  children: ReactNode;
+}
+
+// 공고 작성 화면의 묶음: 회색 상자 없이 흰 바탕에 제목 + 칸, 묶음 사이는 얇은 선
+const FormSection = ({
+  title,
+  isRequired = false,
+  children,
+}: FormSectionProps) => {
+  const titleId = useId();
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="flex flex-col gap-4 border-t border-line pt-8"
+    >
+      <h2 id={titleId} className="text-base leading-normal font-semibold">
+        {title}
+        {isRequired && <RequiredMark />}
+      </h2>
+      {children}
+    </section>
+  );
+};
+
+// 공고 제목 최대 글자 수 (서버와 같음)
+const TITLE_MAX = 60;
+
 interface Errors {
+  title?: string;
   roles?: string;
   intro?: string;
   period?: string;
@@ -81,6 +114,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
   const [postId, setPostId] = useState(base?.postId ?? null);
   const [status, setStatus] = useState<PostStatus>(base?.status ?? 'DRAFT');
   const [step, setStep] = useState<Step>(initialStep);
+  const [title, setTitle] = useState(base?.title ?? '');
   const [roles, setRoles] = useState<RoleCount[]>(
     base?.roles.map(({ role, headcount }) => ({ role, headcount })) ?? [
       { role: 'FRONTEND', headcount: 1 },
@@ -109,6 +143,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
 
   // 비워 둔 칸은 보내지 않음 (임시 저장은 빈 칸 허용, 올릴 때는 서버가 필수 칸 검사)
   const toRequest = (): JobPostRequest => ({
+    title: title.trim() || undefined,
     roles,
     intro: intro.trim() || undefined,
     stage: phase,
@@ -122,7 +157,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
     deadline: deadline || undefined,
   });
 
-  const save = (publish: boolean, onSaved: () => void) => {
+  const save = (publish: boolean, onSaved: (savedId: number) => void) => {
     const body = toRequest();
     if (postId === null) {
       createPost.mutate(
@@ -131,7 +166,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
           onSuccess: (result) => {
             setPostId(result.postId);
             setStatus(result.status);
-            onSaved();
+            onSaved(result.postId);
           },
           onError: showApiError,
         },
@@ -150,7 +185,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
       {
         onSuccess: (result) => {
           setStatus(result.status);
-          onSaved();
+          onSaved(result.postId);
         },
         onError: showApiError,
       },
@@ -164,6 +199,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
 
   const validateStep1 = () => {
     const next: Errors = {};
+    if (!title.trim()) next.title = '공고 제목을 입력해 주세요.';
     if (roles.length === 0) next.roles = '모집 역할을 1개 이상 넣어 주세요';
     else if (new Set(roles.map((role) => role.role)).size !== roles.length)
       next.roles = '같은 역할이 두 번 들어 있어요. 인원을 합쳐 주세요';
@@ -190,7 +226,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
       setErrors({ deadline: '모집 마감일을 정해 주세요.' });
       return;
     }
-    save(isOpen, () => {
+    save(isOpen, (savedId) => {
       showToast({
         message: !isOpen
           ? status === 'DRAFT'
@@ -200,7 +236,13 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
             ? '공고를 저장했어요'
             : '공고를 올렸어요. 팀 찾기에 바로 보여요',
       });
-      navigate('/recruit', { replace: true });
+      // 올렸거나 마감한 공고는 그 공고 상세로, 아직 임시 저장이면 목록의 임시 저장 탭으로
+      navigate(
+        !isOpen && status === 'DRAFT'
+          ? '/recruit?status=DRAFT'
+          : `/recruit/posts/${savedId}`,
+        { replace: true },
+      );
     });
   };
 
@@ -219,7 +261,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
     <div className="flex flex-col gap-5">
       <PageTop gap={5}>
         <BackLink onClick={() => setIsLeaveOpen(true)}>팀원 모집</BackLink>
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-5">
           <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
             {isPublished ? '모집 공고 수정' : '모집 공고 작성'}
           </h1>
@@ -242,11 +284,26 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
           </ol>
         </div>
       </PageTop>
-      {/* 고정 영역은 화면 끝까지, 작성 칸은 640px */}
-      <div className="flex w-[640px] max-w-full flex-col gap-5">
+      {/* 고정 영역은 화면 끝까지, 작성 칸은 한 열 640px */}
+      <div className="flex w-[640px] max-w-full flex-col gap-8 pb-4">
         {step === 1 ? (
           <>
-            <FormCard title="모집 역할과 인원">
+            {/* 공고 제목은 묶음 없이 폼 맨 위 */}
+            <Input
+              variant="dialog"
+              label="공고 제목"
+              isRequired
+              placeholder="예: 디자이너 모집"
+              maxLength={TITLE_MAX}
+              value={title}
+              error={errors.title}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                setErrors({ ...errors, title: undefined });
+              }}
+            />
+
+            <FormSection title="모집 역할과 인원" isRequired>
               <ul className="flex flex-col gap-2">
                 {roles.map((role, index) => (
                   <li key={index} className="flex items-center gap-2">
@@ -322,12 +379,13 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   {errors.roles}
                 </p>
               )}
-            </FormCard>
+            </FormSection>
 
-            <FormCard title="프로젝트">
+            <FormSection title="프로젝트">
               <Textarea
                 variant="dialog"
                 label="프로젝트 소개"
+                isRequired
                 rows={3}
                 value={intro}
                 error={errors.intro}
@@ -339,9 +397,10 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
               <div className="flex flex-col gap-2">
                 <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
                   진행 단계
+                  <RequiredMark />
                 </span>
                 <ChoiceChips
-                  label="진행 단계"
+                  label="진행 단계 (필수)"
                   options={toOptions(PHASE_LABEL)}
                   value={phase}
                   onChange={setPhase}
@@ -352,6 +411,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   variant="dialog"
                   type="date"
                   label="시작하는 날"
+                  isRequired
                   value={periodStart}
                   error={errors.period}
                   onChange={(event) => {
@@ -363,6 +423,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   variant="dialog"
                   type="date"
                   label="끝나는 날"
+                  isRequired
                   value={periodEnd}
                   min={periodStart || undefined}
                   onChange={(event) => {
@@ -376,6 +437,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   inputMode="numeric"
                   min={1}
                   label="주당 시간"
+                  isRequired
                   placeholder="10"
                   value={hoursPerWeek}
                   error={errors.hours}
@@ -388,9 +450,10 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
               <div className="flex flex-col gap-2">
                 <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
                   근무 형태
+                  <RequiredMark />
                 </span>
                 <ChoiceChips
-                  label="근무 형태"
+                  label="근무 형태 (필수)"
                   options={toOptions(WORK_TYPE_LABEL)}
                   value={workType}
                   onChange={setWorkType}
@@ -399,9 +462,10 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
               <div className="flex flex-col gap-2">
                 <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
                   필요한 기술
+                  <RequiredMark />
                 </span>
                 <TagInput
-                  label="필요한 기술"
+                  label="필요한 기술 (필수)"
                   tags={skills}
                   onChange={(next) => {
                     setSkills(next);
@@ -417,9 +481,9 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   </p>
                 )}
               </div>
-            </FormCard>
+            </FormSection>
 
-            <div className="flex gap-2">
+            <div className="flex justify-end gap-2 border-t border-line pt-6">
               {!isPublished && (
                 <Button
                   variant="secondary"
@@ -442,11 +506,14 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
           </>
         ) : (
           <>
-            <FormCard title="지원 양식">
-              <div className="flex items-center justify-between border-b border-line pb-3">
-                <span className="text-sm leading-normal">면접</span>
+            <FormSection title="지원 양식">
+              <div className="flex items-center justify-between">
+                <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
+                  면접
+                  <RequiredMark />
+                </span>
                 <SegmentedControl
-                  label="면접"
+                  label="면접 (필수)"
                   options={[
                     { value: 'YES', label: '있음' },
                     { value: 'NO', label: '없음' },
@@ -497,14 +564,15 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   </button>
                 )}
               </div>
-            </FormCard>
+            </FormSection>
 
-            <FormCard title="마감과 공개">
+            <FormSection title="마감과 공개">
               <div className="w-[240px]">
                 <Input
                   variant="dialog"
                   type="date"
                   label="모집 마감일"
+                  isRequired
                   value={deadline}
                   error={errors.deadline}
                   onChange={(event) => {
@@ -514,7 +582,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                 />
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-sm leading-normal">공고 열기</span>
+                <span className={FIELD_LABEL_CLASS}>공고 열기</span>
                 <Switch
                   label="공고 열기"
                   checked={isOpen}
@@ -522,12 +590,13 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   onChange={setIsOpen}
                 />
               </div>
-            </FormCard>
+            </FormSection>
 
-            <div className="flex gap-2">
+            <div className="flex gap-2 border-t border-line pt-6">
               <Button variant="secondary" size="lg" onClick={() => setStep(1)}>
                 이전
               </Button>
+              <span className="flex-1" />
               <Button
                 variant="secondary"
                 size="lg"
@@ -611,7 +680,9 @@ const RecruitPostPage = () => {
   const postQuery = useJobPost(postId);
 
   if (postId === undefined) return <RecruitPostForm initialStep={1} />;
-  if (postQuery.isPending) return null;
+  if (postQuery.isPending) {
+    return <LoadingText>공고를 불러오는 중이에요…</LoadingText>;
+  }
   if (postQuery.isError) {
     return (
       <div className="flex flex-col items-center gap-3 py-20 text-center">

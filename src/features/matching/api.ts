@@ -16,6 +16,8 @@ import type {
   JobPostDetail,
   JobPostListParams,
   JobPostListResponse,
+  JobPostReportRequest,
+  JobPostReportResponse,
   JobPostStatusResponse,
   JobPostUpdateRequest,
   MyApplication,
@@ -111,4 +113,7 @@ export const matchingApi = {
   // MAT-20 면접 시간 고르기
   selectInterviewSlot: (slotId: number) =>
     http.post<InterviewSelectResponse>(`/interview-slots/${slotId}/select`),
+  // 모집 공고 신고 (사유는 없으면 null)
+  reportPost: (postId: number, body: JobPostReportRequest) =>
+    http.post<JobPostReportResponse>(`/job-posts/${postId}/reports`, body),
 };

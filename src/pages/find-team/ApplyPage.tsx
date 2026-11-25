@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 
+import LoadingText from '@/components/recruit/LoadingText';
 import FormCard from '@/components/recruit/FormCard';
 import { WORK_TYPE_LABEL } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
@@ -322,7 +323,11 @@ const ApplyPage = () => {
     myApplicationsQuery.isPending ||
     (draftId !== undefined && draftQuery.isPending)
   ) {
-    return null;
+    return <LoadingText>지원서를 불러오는 중이에요…</LoadingText>;
+  }
+  // 지원했거나 · 모집 중이 아니거나 · 우리 팀 공고면 지원할 수 없어 상세로
+  if (post.applied || post.status !== 'OPEN' || post.isMyTeamPost) {
+    return <Navigate to={`/find-team/posts/${id}`} replace />;
   }
   // 프로필이 지원서에 그대로 붙어서 먼저 만들어야 함 (MATCH_400_PROFILE_REQUIRED)
   if (!profile.exists) {
@@ -336,9 +341,6 @@ const ApplyPage = () => {
         </Button>
       </div>
     );
-  }
-  if (post.applied || post.status !== 'OPEN') {
-    return <Navigate to={`/find-team/posts/${id}`} replace />;
   }
 
   return <ApplyForm post={post} profile={profile} draft={draftQuery.data} />;

@@ -36,6 +36,8 @@ export interface Period {
 
 // MAT-01 · 05 공고 작성 · 수정. 임시 저장은 빈 칸 허용
 export interface JobPostRequest {
+  // 공고 제목 (60자). 올릴 때 필수, 임시 저장은 비워도 됨
+  title?: string;
   roles?: RoleCount[];
   intro?: string;
   stage?: ProjectStage;
@@ -65,9 +67,20 @@ export interface JobPostStatusResponse {
   status: PostStatus;
 }
 
+// 모집 공고 신고
+export interface JobPostReportRequest {
+  reason: string | null;
+}
+
+export interface JobPostReportResponse {
+  reportId: number;
+}
+
 // MAT-02 우리 팀 공고 (임시 저장 포함, 최근 순)
 export interface TeamJobPost {
   postId: number;
+  // 제목 없이 임시 저장했거나 제목이 생기기 전 공고면 null
+  title: string | null;
   roles: RoleCount[];
   status: PostStatus;
   deadline: string | null;
@@ -90,6 +103,7 @@ export interface JobPostListParams {
 
 export interface JobPostListItem {
   postId: number;
+  title: string | null;
   teamName: string;
   roles: PostRole[];
   stage: ProjectStage | null;
@@ -114,6 +128,7 @@ export interface JobPostListResponse {
 // MAT-04
 export interface JobPostDetail {
   postId: number;
+  title: string | null;
   teamName: string;
   intro: string | null;
   roles: PostRole[];
@@ -134,6 +149,8 @@ export interface JobPostDetail {
     workType: boolean;
   };
   applied: boolean;
+  // 내가 속한 팀의 공고 (신고 버튼을 숨김)
+  isMyTeamPost: boolean;
 }
 
 // MAT-07 · 08 팀 찾기 프로필
@@ -205,6 +222,8 @@ export interface ApplicationStatusResponse {
 export interface MyApplication {
   applicationId: number;
   postId: number;
+  // 공고 제목 (없으면 null)
+  title: string | null;
   teamName: string;
   role: Job;
   status: ApplicationStatus;

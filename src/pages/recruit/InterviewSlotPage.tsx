@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 
+import LoadingText from '@/components/recruit/LoadingText';
 import FormCard, { FIELD_LABEL_CLASS } from '@/components/recruit/FormCard';
 import {
   formatDayWithWeekday,
@@ -91,7 +92,9 @@ const InterviewSlotPage = () => {
   const isSending = openInterviewSlots.isPending;
 
   if (Number.isNaN(applicationId)) return <Navigate to="/recruit" replace />;
-  if (applicationQuery.isPending) return null;
+  if (applicationQuery.isPending) {
+    return <LoadingText>지원서를 불러오는 중이에요…</LoadingText>;
+  }
   if (applicationQuery.isError) {
     return (
       <div className="flex flex-col items-center gap-3 py-20 text-center">
@@ -105,6 +108,10 @@ const InterviewSlotPage = () => {
     );
   }
   const name = application?.profile.name ?? '';
+  // 이 지원서의 공고 상세(지원자 목록)로 돌아감
+  const postPath = application
+    ? `/recruit/posts/${application.postId}`
+    : '/recruit';
   const stage = application?.status ?? 'APPLIED';
 
   const minutes = Number(duration);
@@ -167,7 +174,7 @@ const InterviewSlotPage = () => {
                 .join(', ')}`,
             });
           }
-          navigate('/recruit', { replace: true });
+          navigate(postPath, { replace: true });
         },
         onError: showApiError,
       },
@@ -177,7 +184,7 @@ const InterviewSlotPage = () => {
   return (
     <div className="flex flex-col gap-5">
       <PageTop>
-        <BackLink to="/recruit">
+        <BackLink to={postPath}>
           팀원 모집 · {name} · {application ? JOB_LABEL[application.role] : ''}{' '}
           · {stage === 'DRAFT' ? '' : STAGE_LABEL[stage]}
         </BackLink>
@@ -317,7 +324,7 @@ const InterviewSlotPage = () => {
         <Button
           variant="secondary"
           size="lg"
-          onClick={() => navigate('/recruit')}
+          onClick={() => navigate(postPath)}
         >
           취소
         </Button>

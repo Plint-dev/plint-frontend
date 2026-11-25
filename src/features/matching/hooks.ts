@@ -49,6 +49,13 @@ export const useTeamPosts = (teamId: number) =>
     queryFn: () => matchingApi.getTeamPosts(teamId),
   });
 
+// 모집 공고 신고
+export const useReportPost = () =>
+  useMutation({
+    mutationFn: (postId: number) =>
+      matchingApi.reportPost(postId, { reason: null }),
+  });
+
 // MAT-04 (postId가 없으면 받지 않음: 새 공고 작성)
 export const useJobPost = (postId: number | undefined) =>
   useQuery({
@@ -84,6 +91,11 @@ export const usePostMutations = (teamId: number) => {
   });
   const deletePost = useMutation({
     mutationFn: matchingApi.deletePost,
+    // 지운 공고 상세 · 지원자 목록은 다시 받지 않게 버림 (받으면 404)
+    onSuccess: (_, postId) => {
+      queryClient.removeQueries({ queryKey: matchingKeys.post(postId) });
+      queryClient.removeQueries({ queryKey: matchingKeys.applicants(postId) });
+    },
     onSettled: refresh,
   });
 

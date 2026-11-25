@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 
+import LoadingText from '@/components/recruit/LoadingText';
 import { formatSlot } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
@@ -53,7 +54,9 @@ const InterviewPickPage = () => {
     );
   }
   const data = slotsQuery.data;
-  if (!data || applicationsQuery.isPending) return null;
+  if (!data || applicationsQuery.isPending) {
+    return <LoadingText>면접 시간을 불러오는 중이에요…</LoadingText>;
+  }
 
   const application = applicationsQuery.data?.find(
     (item) => item.applicationId === id,
