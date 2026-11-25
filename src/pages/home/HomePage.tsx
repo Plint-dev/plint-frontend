@@ -67,7 +67,8 @@ const HomePage = () => {
       teamName={team.teamName}
       project={null}
       home={null}
-      isTeamNamed={team.teamName !== `${me.name}의 팀`}
+      isTeamNamed={team.isTeamNamed}
+      hasInvited={team.hasInvited}
     />
   ) : (
     <MemberHome firstName={firstName} home={null} opinionRequests={[]} />

@@ -97,6 +97,10 @@ export interface MeTeam {
   fields: Field[];
   // 직무로 계산한 보이는 메뉴
   menus: Menu[];
+  // 시작하기 · 팀 이름을 한 번이라도 정했는지 (기본 이름으로 되돌려도 true, TC-5)
+  isTeamNamed: boolean;
+  // 시작하기 · 팀원을 초대한 적이 있는지
+  hasInvited: boolean;
 }
 
 export type LoginMethod = 'PASSWORD' | 'GOOGLE';
