@@ -3,8 +3,8 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import LoadingText from '@/components/recruit/LoadingText';
 import ChoiceChips from '@/components/recruit/ChoiceChips';
-import FormCard, { FIELD_LABEL_CLASS } from '@/components/recruit/FormCard';
-import TagInput from '@/components/recruit/TagInput';
+import { FieldGroup, FormSection } from '@/components/recruit/FormCard';
+import SkillPicker from '@/components/recruit/SkillPicker';
 import { WORK_TYPE_LABEL } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -80,7 +80,6 @@ const ProfileForm = ({ profile, target }: ProfileFormProps) => {
         ? {
             roles: [],
             skills: [],
-            availableHours: null,
             workType: null,
             portfolioUrl: null,
             githubUrl: profile.githubConnected ? profile.githubUrl : null,
@@ -91,9 +90,6 @@ const ProfileForm = ({ profile, target }: ProfileFormProps) => {
   );
   const [jobs, setJobs] = useState<Job[]>(initial.roles);
   const [skills, setSkills] = useState(initial.skills);
-  const [availability, setAvailability] = useState(
-    initial.availableHours ?? '',
-  );
   const [workType, setWorkType] = useState<WorkType | undefined>(
     initial.workType ?? undefined,
   );
@@ -117,7 +113,6 @@ const ProfileForm = ({ profile, target }: ProfileFormProps) => {
     const body = {
       roles: jobs,
       skills,
-      availableHours: availability.trim() || undefined,
       workType,
       portfolioUrl: toUrl(portfolio),
       githubUrl: toUrl(github),
@@ -170,150 +165,139 @@ const ProfileForm = ({ profile, target }: ProfileFormProps) => {
         </h1>
       </PageTop>
 
-      <FormCard title="기본 정보">
-        {isApplicant && (
-          <Input
-            variant="dialog"
-            label="프로필 이름"
-            placeholder="예: 백엔드용"
-            value={title}
-            maxLength={TITLE_LIMIT}
-            onChange={(event) => {
-              setTitle(event.target.value);
-              setError(undefined);
-            }}
-          />
-        )}
-        <div className="grid grid-cols-2 gap-2.5">
-          <Input variant="dialog" label="이름" value={profile.name} readOnly />
-          <Input
-            variant="dialog"
-            label="이메일"
-            value={profile.email}
-            readOnly
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
-            역할 (여러 개 선택 가능)
-          </span>
-          <ChoiceChips
-            label="역할"
-            options={(Object.keys(JOB_LABEL) as Job[]).map((value) => ({
-              value,
-              label: JOB_LABEL[value],
-            }))}
-            values={jobs}
-            onChange={(value) => {
-              setJobs(toggle(jobs, value));
-              setError(undefined);
-            }}
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
-            기술
-          </span>
-          <TagInput label="기술" tags={skills} onChange={setSkills} />
-        </div>
-        <div className="grid grid-cols-2 gap-2.5">
-          <Input
-            variant="dialog"
-            label="가능한 시간"
-            placeholder="주 12시간 · 평일 저녁, 주말"
-            value={availability}
-            onChange={(event) => setAvailability(event.target.value)}
-          />
-          <div className="flex flex-col gap-1.5">
-            <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
-              근무 형태
-            </span>
+      <div className="flex flex-col gap-8">
+        <FormSection title="기본 정보">
+          {isApplicant && (
+            <Input
+              variant="dialog"
+              label="프로필 이름"
+              isRequired
+              placeholder="예: 백엔드용"
+              value={title}
+              maxLength={TITLE_LIMIT}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                setError(undefined);
+              }}
+            />
+          )}
+          <div className="grid grid-cols-2 gap-2.5">
+            <Input
+              variant="dialog"
+              label="이름"
+              value={profile.name}
+              readOnly
+            />
+            <Input
+              variant="dialog"
+              label="이메일"
+              value={profile.email}
+              readOnly
+            />
+          </div>
+          <FieldGroup label="역할 (여러 개 선택 가능)" isRequired>
+            <ChoiceChips
+              label="역할 (필수)"
+              options={(Object.keys(JOB_LABEL) as Job[]).map((value) => ({
+                value,
+                label: JOB_LABEL[value],
+              }))}
+              values={jobs}
+              onChange={(value) => {
+                setJobs(toggle(jobs, value));
+                setError(undefined);
+              }}
+            />
+          </FieldGroup>
+          <FieldGroup label="기술">
+            <SkillPicker label="기술" value={skills} onChange={setSkills} />
+          </FieldGroup>
+          <FieldGroup label="근무 형태">
             <ChoiceChips
               label="근무 형태"
               options={(Object.keys(WORK_TYPE_LABEL) as WorkType[]).map(
-                (value) => ({
-                  value,
-                  label: value === 'BOTH' ? '둘 다' : WORK_TYPE_LABEL[value],
-                }),
+                (value) => ({ value, label: WORK_TYPE_LABEL[value] }),
               )}
               value={workType}
               onChange={setWorkType}
             />
-          </div>
-        </div>
-      </FormCard>
+          </FieldGroup>
+        </FormSection>
 
-      <FormCard title="링크와 인증">
-        <Input
-          variant="dialog"
-          label="포트폴리오 링크"
-          placeholder="notion.so/..."
-          value={portfolio}
-          onChange={(event) => setPortfolio(event.target.value)}
-        />
-        <div className="flex items-end gap-2">
-          <div className="flex-1">
-            {/* GitHub을 연결하면 연결한 계정 주소로 고정 */}
-            <Input
-              variant="dialog"
-              label="GitHub 링크"
-              placeholder="github.com/..."
-              value={github}
-              readOnly={profile.githubConnected}
-              onChange={(event) => setGithub(event.target.value)}
-            />
-          </div>
-          {!profile.githubConnected && (
-            <Button
-              variant="outline"
-              size="md"
-              className="border-transparent"
-              isLoading={isConnecting}
-              disabled={!profile.exists}
-              onClick={() => void handleConnectGithub()}
-            >
-              GitHub 연결
-            </Button>
-          )}
-        </div>
-        <p className="flex gap-3 text-xs leading-normal">
-          <span
-            className={cn(
-              'flex items-center gap-1.5',
-              profile.githubConnected
-                ? 'font-medium text-success'
-                : 'text-fg-sub',
+        <FormSection title="링크와 인증">
+          <Input
+            variant="dialog"
+            label="포트폴리오 링크"
+            placeholder="notion.so/..."
+            value={portfolio}
+            onChange={(event) => setPortfolio(event.target.value)}
+          />
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              {/* GitHub을 연결하면 연결한 계정 주소로 고정 */}
+              <Input
+                variant="dialog"
+                label="GitHub 링크"
+                placeholder="github.com/..."
+                value={github}
+                readOnly={profile.githubConnected}
+                onChange={(event) => setGithub(event.target.value)}
+              />
+            </div>
+            {!profile.githubConnected && (
+              <Button
+                variant="outline"
+                size="md"
+                isLoading={isConnecting}
+                disabled={!profile.exists}
+                onClick={() => void handleConnectGithub()}
+              >
+                GitHub 연결
+              </Button>
             )}
-          >
+          </div>
+          <p className="flex gap-3 text-xs leading-normal">
             <span
-              aria-hidden="true"
               className={cn(
-                'size-1.5 rounded-full',
-                profile.githubConnected ? 'bg-success' : 'bg-dot-gray',
+                'flex items-center gap-1.5',
+                profile.githubConnected
+                  ? 'font-medium text-success'
+                  : 'text-fg-sub',
               )}
-            />
-            {profile.githubConnected
-              ? `GitHub 연결됨 · ${profile.githubLogin ?? ''}`
-              : profile.exists
-                ? 'GitHub 연결 안 됨 (선택)'
-                : '프로필을 저장하면 GitHub을 연결할 수 있어요 (선택)'}
-          </span>
-        </p>
-      </FormCard>
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'size-1.5 rounded-full',
+                  profile.githubConnected ? 'bg-success' : 'bg-dot-gray',
+                )}
+              />
+              {profile.githubConnected
+                ? `GitHub 연결됨 · ${profile.githubLogin ?? ''}`
+                : profile.exists
+                  ? 'GitHub 연결 안 됨 (선택)'
+                  : '프로필을 저장하면 GitHub을 연결할 수 있어요 (선택)'}
+            </span>
+          </p>
+        </FormSection>
+      </div>
 
-      {error && (
-        <p role="alert" className="text-xs leading-normal text-danger">
-          {error}
-        </p>
-      )}
-      <Button
-        size="lg"
-        className="self-start"
-        isLoading={isSaving}
-        onClick={handleSave}
-      >
-        {isApplicant ? '저장' : '저장하고 공고 보기'}
-      </Button>
+      {/* 버튼 줄은 공고 작성과 같게: 위 얇은 선 + 오른쪽 정렬 (묶음과 32px 간격) */}
+      <div className="mt-3 flex flex-col gap-2 border-t border-line pt-6">
+        {error && (
+          <p
+            role="alert"
+            className="self-end text-[13px] leading-normal text-danger"
+          >
+            {error}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button size="lg" isLoading={isSaving} onClick={handleSave}>
+            {isApplicant ? '저장' : '저장하고 공고 보기'}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 };

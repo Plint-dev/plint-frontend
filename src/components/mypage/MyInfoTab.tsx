@@ -204,7 +204,7 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
               trigger={<span aria-hidden="true">+</span>}
             >
               <DropdownItem onClick={() => navigate('/find-team')}>
-                팀 찾기
+                모집 공고 보기
               </DropdownItem>
               <DropdownItem onClick={() => navigate('/onboarding')}>
                 팀 만들기

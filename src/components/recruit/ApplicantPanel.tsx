@@ -163,10 +163,6 @@ const ApplicantPanel = ({
             <dd>{profile.skills.join(', ') || '-'}</dd>
           </div>
           <div className={ROW_CLASS}>
-            <dt className="text-fg-sub">가능한 시간</dt>
-            <dd>{profile.availableHours ?? '-'}</dd>
-          </div>
-          <div className={ROW_CLASS}>
             <dt className="text-fg-sub">근무 형태</dt>
             <dd>
               {profile.workType ? WORK_TYPE_LABEL[profile.workType] : '-'}

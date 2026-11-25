@@ -20,7 +20,6 @@ import type { JobPostDetail } from '@/features/matching/types';
 const MATCH_LABEL: Record<keyof JobPostDetail['matchDetail'], string> = {
   role: '역할',
   skills: '기술',
-  hours: '가능한 시간',
   workType: '근무 형태',
 };
 
@@ -58,10 +57,10 @@ const TeamPostPage = () => {
       </div>
     );
   }
-  const matchItems = Object.entries(post.matchDetail) as [
-    keyof JobPostDetail['matchDetail'],
-    boolean,
-  ][];
+  // 라벨이 있는 조건만 (역할 · 기술 · 근무 형태)
+  const matchItems = (
+    Object.keys(MATCH_LABEL) as (keyof JobPostDetail['matchDetail'])[]
+  ).map((key) => [key, Boolean(post.matchDetail[key])] as const);
   const matchedCount = matchItems.filter(([, isMatched]) => isMatched).length;
   const canApply = post.status === 'OPEN' && !post.applied;
 
@@ -138,7 +137,7 @@ const TeamPostPage = () => {
             <h2 className="text-sm font-semibold">지원할 때 필요한 것</h2>
             <dl className="grid grid-cols-[90px_1fr] gap-y-1.5">
               <dt className="text-fg-sub">프로필</dt>
-              <dd>팀 찾기 프로필이 그대로 붙어요</dd>
+              <dd>지원용 프로필이 그대로 붙어요</dd>
               <dt className="text-fg-sub">질문</dt>
               <dd>
                 {post.questions.length > 0

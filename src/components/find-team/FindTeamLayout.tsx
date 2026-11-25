@@ -66,7 +66,7 @@ const FindTeamLayout = () => {
     <div className="min-h-screen overflow-x-clip bg-surface">
       <header className="sticky top-0 z-10 flex h-14 items-center gap-6 border-b border-line bg-surface px-8">
         <span className="text-[15px] leading-normal font-semibold">Plint</span>
-        <nav aria-label="팀 찾기 메뉴" className="flex gap-6">
+        <nav aria-label="모집 공고 메뉴" className="flex gap-6">
           {NAV.map((item) => (
             <NavLink
               key={item.to}

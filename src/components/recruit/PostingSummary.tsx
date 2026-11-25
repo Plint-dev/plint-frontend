@@ -1,24 +1,16 @@
 import {
   formatPeriod,
-  PHASE_LABEL,
   WORK_TYPE_LABEL,
 } from '@/components/recruit/recruitLabels';
 import { JOB_LABEL } from '@/types/code';
 
-import type {
-  Period,
-  ProjectStage,
-  RoleCount,
-  WorkType,
-} from '@/features/matching/types';
+import type { Period, RoleCount, WorkType } from '@/features/matching/types';
 
 interface PostingContent {
   intro: string | null;
   roles: RoleCount[];
-  stage: ProjectStage | null;
   period: Period | null;
   workType: WorkType | null;
-  hoursPerWeek: number | null;
   skills: string[];
 }
 
@@ -50,15 +42,10 @@ const PostingSummary = ({ posting }: PostingSummaryProps) => (
     <section className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold">조건</h3>
       <dl className="grid grid-cols-[76px_1fr] gap-y-1.5">
-        <dt className="text-fg-sub">진행 단계</dt>
-        <dd>{posting.stage ? PHASE_LABEL[posting.stage] : '-'}</dd>
         <dt className="text-fg-sub">기간</dt>
-        <dd>{formatPeriod(posting.period) || '-'}</dd>
+        <dd>{formatPeriod(posting.period)}</dd>
         <dt className="text-fg-sub">근무 형태</dt>
-        <dd>
-          {posting.workType ? WORK_TYPE_LABEL[posting.workType] : '-'}
-          {posting.hoursPerWeek !== null && ` · 주 ${posting.hoursPerWeek}시간`}
-        </dd>
+        <dd>{posting.workType ? WORK_TYPE_LABEL[posting.workType] : '-'}</dd>
         <dt className="text-fg-sub">필요한 기술</dt>
         <dd>{posting.skills.join(', ') || '-'}</dd>
       </dl>

@@ -1,4 +1,4 @@
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import PageTop from '@/components/layout/PageTop';
 import LoadingText from '@/components/recruit/LoadingText';
@@ -7,7 +7,10 @@ import {
   formatDay,
   formatRoleCounts,
   POST_STATUS_LABEL,
+  POST_STATUS_TONE,
   STAGES,
+  STAGE_LABEL,
+  stageCountText,
 } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
 import CreateButton from '@/components/ui/CreateButton';
@@ -15,8 +18,13 @@ import Tabs from '@/components/ui/Tabs';
 import { useMember } from '@/features/auth/member';
 import { useTeamPosts } from '@/features/matching/hooks';
 import { getErrorMessage } from '@/lib/apiError';
+import { cn } from '@/lib/cn';
 
-import type { PostStatus, TeamJobPost } from '@/features/matching/types';
+import type {
+  ApplicantStage,
+  PostStatus,
+  TeamJobPost,
+} from '@/features/matching/types';
 
 const STATUS_TABS: PostStatus[] = ['OPEN', 'DRAFT', 'CLOSED'];
 
@@ -29,8 +37,17 @@ const EMPTY_TAB_TEXT: Record<PostStatus, string> = {
 const isPostStatus = (value: string | null): value is PostStatus =>
   STATUS_TABS.includes(value as PostStatus);
 
-const totalApplicants = (post: TeamJobPost) =>
-  STAGES.reduce((sum, stage) => sum + (post.applicationCounts[stage] ?? 0), 0);
+// 공고 상세(지원 탭). 임시 저장은 이어서 쓰기
+const postPath = (post: TeamJobPost) =>
+  post.status === 'DRAFT'
+    ? `/recruit/new?postId=${post.postId}`
+    : `/recruit/posts/${post.postId}`;
+
+// 게시 중 공고 전체에서 한 단계 지원자 수 합
+const sumOpen = (posts: TeamJobPost[], stage: ApplicantStage) =>
+  posts
+    .filter((post) => post.status === 'OPEN')
+    .reduce((sum, post) => sum + (post.applicationCounts[stage] ?? 0), 0);
 
 // 17 팀원 모집 · 공고 목록 (대표 관리자). 공고를 누르면 공고 상세(지원자), 임시 저장은 이어서 쓰기
 const RecruitPage = () => {
@@ -47,6 +64,9 @@ const RecruitPage = () => {
     ? tabParam
     : (STATUS_TABS.find((status) => countOf(status) > 0) ?? 'OPEN');
   const visible = posts.filter((post) => post.status === tab);
+  // 맨 위 요약: 게시 중 공고 전체의 새 지원 · 면접 (0인 쪽은 뺌)
+  const toReview = sumOpen(posts, 'APPLIED');
+  const interviewing = sumOpen(posts, 'INTERVIEW');
 
   const title = (
     <div className="flex items-center justify-between">
@@ -84,7 +104,7 @@ const RecruitPage = () => {
     return (
       <div className="flex flex-col gap-6">
         <PageTop>{title}</PageTop>
-        <div className="flex flex-col items-center gap-4 rounded-xl bg-subtle py-20">
+        <div className="flex flex-col items-center gap-4 rounded-2xl border border-line bg-surface py-20">
           <p className="text-[15px] leading-normal font-semibold">
             아직 모집 공고가 없어요
           </p>
@@ -96,17 +116,34 @@ const RecruitPage = () => {
     );
   }
 
-  const openPost = (post: TeamJobPost) =>
-    navigate(
-      post.status === 'DRAFT'
-        ? `/recruit/new?postId=${post.postId}`
-        : `/recruit/posts/${post.postId}`,
-    );
-
   return (
     <div className="flex flex-col gap-5">
       <PageTop endsWithTabs gap={5}>
         {title}
+        {(toReview > 0 || interviewing > 0) && (
+          <p className="-mt-2 text-sm leading-normal text-fg-sub">
+            {toReview > 0 && (
+              <>
+                확인할 지원{' '}
+                <span
+                  className={cn(
+                    'font-semibold',
+                    stageCountText('APPLIED', toReview),
+                  )}
+                >
+                  {toReview}명
+                </span>
+              </>
+            )}
+            {toReview > 0 && interviewing > 0 && ' · '}
+            {interviewing > 0 && (
+              <>
+                면접 예정{' '}
+                <span className="font-semibold text-fg">{interviewing}명</span>
+              </>
+            )}
+          </p>
+        )}
         <Tabs
           hasLine={false}
           label="공고 상태"
@@ -120,7 +157,7 @@ const RecruitPage = () => {
       </PageTop>
 
       {visible.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 py-16 text-center">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-surface py-16 text-center">
           <p className="text-sm leading-normal text-fg-sub">
             {EMPTY_TAB_TEXT[tab]}
           </p>
@@ -131,64 +168,86 @@ const RecruitPage = () => {
           )}
         </div>
       ) : (
-        <table className="w-full table-fixed text-[13px] leading-normal">
-          <thead>
-            <tr className="border-b border-line text-left text-xs text-fg-sub">
-              <th scope="col" className="px-2 py-2.5 font-normal">
-                공고
-              </th>
-              <th scope="col" className="w-[260px] py-2.5 font-normal">
-                모집 역할
-              </th>
-              <th scope="col" className="w-[100px] py-2.5 font-normal">
-                마감일
-              </th>
-              <th scope="col" className="w-[120px] py-2.5 font-normal">
-                지원자
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((post) => {
-              const newCount = post.applicationCounts.APPLIED ?? 0;
-              return (
-                <tr
-                  key={post.postId}
-                  className="cursor-pointer border-b border-line hover:bg-subtle"
-                  onClick={() => openPost(post)}
-                >
-                  <td className="px-2 py-3">
-                    {/* 키보드로도 열 수 있게 제목을 버튼으로 (행 전체 클릭과 같은 동작) */}
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        openPost(post);
-                      }}
-                      className="max-w-full cursor-pointer truncate text-left font-medium"
+        <ul className="flex flex-col gap-3">
+          {visible.map((post) => {
+            const isDraft = post.status === 'DRAFT';
+            const roleSummary = formatRoleCounts(post.roles);
+            return (
+              <li
+                key={post.postId}
+                className="relative flex flex-col gap-4 rounded-2xl border border-line bg-surface px-5 py-5 shadow-[0_1px_3px_rgb(0_0_0/0.04)] transition-colors hover:bg-subtle has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-primary sm:px-6"
+              >
+                <div className="flex min-w-0 flex-col gap-2">
+                  <div className="flex items-center gap-2 text-[13px] leading-normal text-fg-sub">
+                    <span
+                      className={cn(
+                        'shrink-0 rounded-md px-2 py-0.5 text-xs leading-normal font-medium whitespace-nowrap',
+                        POST_STATUS_TONE[post.status].badge,
+                      )}
                     >
-                      <PostTitle title={post.title} roles={post.roles} />
-                    </button>
-                  </td>
-                  <td className="truncate py-3 text-fg-sub">
-                    {formatRoleCounts(post.roles) || '–'}
-                  </td>
-                  <td className="py-3">
-                    {post.deadline ? formatDay(post.deadline) : '–'}
-                  </td>
-                  <td className="py-3">
-                    {totalApplicants(post)}명
-                    {newCount > 0 && (
-                      <span className="ml-1.5 font-semibold text-primary">
-                        새 {newCount}
-                      </span>
+                      {POST_STATUS_LABEL[post.status]}
+                    </span>
+                    {post.deadline && (
+                      <span>{formatDay(post.deadline)} 마감</span>
                     )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                  </div>
+                  {/* 제목 링크가 카드 전체를 덮어 어디를 눌러도 공고 상세(지원 탭) · 임시 저장은 이어서 쓰기 */}
+                  <Link
+                    to={postPath(post)}
+                    className="truncate text-lg leading-normal font-semibold tracking-[-0.01em] outline-none after:absolute after:inset-0 after:rounded-2xl"
+                  >
+                    <PostTitle title={post.title} roles={post.roles} />
+                  </Link>
+                  {roleSummary && (
+                    <p className="truncate text-[13px] leading-normal text-fg-sub">
+                      {roleSummary} 모집
+                    </p>
+                  )}
+                </div>
+
+                {isDraft ? (
+                  <p className="border-t border-line pt-4 text-[13px] leading-normal text-fg-sub">
+                    게시하면 지원을 받을 수 있어요
+                  </p>
+                ) : (
+                  // 단계별 지원자 수. 숫자를 누르면 그 단계 탭이 열린 공고 상세로 (카드 덮개 위에 올림)
+                  <div className="border-t border-line pt-3">
+                    <ul
+                      aria-label="단계별 지원자"
+                      className="-mx-2 flex flex-wrap gap-x-1 gap-y-1 text-[13px] leading-normal"
+                    >
+                      {STAGES.map((stage) => {
+                        const count = post.applicationCounts[stage] ?? 0;
+                        return (
+                          <li key={stage}>
+                            <Link
+                              to={`/recruit/posts/${post.postId}?stage=${stage}`}
+                              aria-label={`${STAGE_LABEL[stage]} ${count}명 보기`}
+                              className={cn(
+                                'relative z-10 flex h-8 items-center gap-1 rounded-lg px-2 whitespace-nowrap hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                                count === 0 ? 'text-fg-faint' : 'text-fg-sub',
+                              )}
+                            >
+                              {STAGE_LABEL[stage]}
+                              <span
+                                className={cn(
+                                  'font-semibold tabular-nums',
+                                  stageCountText(stage, count),
+                                )}
+                              >
+                                {count}
+                              </span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );
