@@ -4,7 +4,6 @@ import type {
   ApplicantStage,
   Period,
   PostStatus,
-  ProjectStage,
   RoleCount,
   WorkType,
 } from '@/features/matching/types';
@@ -16,17 +15,33 @@ export const POST_STATUS_LABEL: Record<PostStatus, string> = {
   CLOSED: '마감',
 };
 
+// 공고 상태 색 (배지 · 글자 · 점). 임시 저장은 주황, 게시 중은 초록, 마감은 회색
+export const POST_STATUS_TONE: Record<
+  PostStatus,
+  { badge: string; text: string; dot: string }
+> = {
+  OPEN: {
+    badge: 'bg-success-soft text-success',
+    text: 'text-success',
+    dot: 'bg-success',
+  },
+  DRAFT: {
+    badge: 'bg-conflict-soft text-conflict',
+    text: 'text-conflict',
+    dot: 'bg-conflict',
+  },
+  CLOSED: {
+    badge: 'bg-subtle text-fg-sub',
+    text: 'text-fg-sub',
+    dot: 'bg-dot-gray',
+  },
+};
+
 // '디자인 1명 · 백엔드 2명'
 export const formatRoleCounts = (roles: RoleCount[]) =>
   roles
     .map((role) => `${JOB_LABEL[role.role]} ${role.headcount}명`)
     .join(' · ');
-
-export const PHASE_LABEL: Record<ProjectStage, string> = {
-  PLANNING: '기획 중',
-  DEVELOPING: '개발 중',
-  PRE_LAUNCH: '출시 직전',
-};
 
 export const WORK_TYPE_LABEL: Record<WorkType, string> = {
   ONLINE: '온라인',
@@ -63,6 +78,18 @@ export const STAGE_DOT: Record<ApplicantStage, string> = {
   REJECTED: 'bg-danger',
 };
 
+// 단계별 지원자 수 숫자 색. 0이면 단계와 상관없이 흐린 회색 (색은 숫자가 있을 때만)
+const STAGE_COUNT_TEXT: Record<ApplicantStage, string> = {
+  APPLIED: 'text-success',
+  DOC_PASSED: 'text-fg',
+  INTERVIEW: 'text-fg',
+  ACCEPTED: 'text-primary',
+  REJECTED: 'text-danger',
+};
+
+export const stageCountText = (stage: ApplicantStage, count: number) =>
+  count === 0 ? 'text-fg-faint' : STAGE_COUNT_TEXT[stage];
+
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -76,8 +103,16 @@ export const formatDayWithWeekday = (value: string) => {
   return `${formatDay(value)} (${WEEKDAYS[date.getDay()]})`;
 };
 
-export const formatPeriod = (period: Period | null) =>
-  period ? `${formatDay(period.start)} ~ ${formatDay(period.end)}` : '';
+// 'YYYY-MM' → 'YYYY.MM'
+const formatYearMonth = (value: string) => value.slice(0, 7).replace('-', '.');
+
+// '2026.12 ~ 2027.03' · '2026.12 ~ 미정' · '미정 ~ 2027.03', 둘 다 없으면 '기간 미정'
+export const formatPeriod = (period: Period | null) => {
+  if (!period || (!period.start && !period.end)) return '기간 미정';
+  const side = (value: string | null) =>
+    value ? formatYearMonth(value) : '미정';
+  return `${side(period.start)} ~ ${side(period.end)}`;
+};
 
 // 면접 시간 (오프셋 포함 시각) → 'M/D (요일) HH:mm ~ HH:mm'
 export const formatSlot = (startAt: string, durationMin: number) => {
@@ -103,3 +138,6 @@ export const todayString = () => {
   const today = new Date();
   return `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
 };
+
+// 이번 달 'YYYY-MM' (이 기기 기준)
+export const thisMonthString = () => todayString().slice(0, 7);

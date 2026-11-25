@@ -3,23 +3,22 @@ import { Link } from 'react-router';
 
 import {
   daysUntil,
-  formatDay,
   formatPeriod,
-  PHASE_LABEL,
   WORK_TYPE_LABEL,
 } from '@/components/recruit/recruitLabels';
+import Avatar from '@/components/ui/Avatar';
 import Button from '@/components/ui/Button';
 import Select from '@/components/ui/Select';
 import PageTop from '@/components/layout/PageTop';
 import { useJobPosts, useProfile } from '@/features/matching/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
+import { formatRelativeTime } from '@/lib/date';
 import { JOB_LABEL } from '@/types/code';
 
 import type {
   JobPostListParams,
   JobPostSort,
-  ProjectStage,
   WorkType,
 } from '@/features/matching/types';
 import type { Job } from '@/types/code';
@@ -38,6 +37,10 @@ const toOptions = <T extends string>(
   })),
 ];
 
+// 'YYYY-MM-DD' → 'M월 D일'
+const formatMonthDayKo = (value: string) =>
+  `${Number(value.slice(5, 7))}월 ${Number(value.slice(8, 10))}일`;
+
 // 고른 필터는 검은 칩
 const filterClass = (isOn: boolean) =>
   isOn ? 'bg-dark! text-white! [&+svg]:text-white!' : undefined;
@@ -49,7 +52,6 @@ const FindTeamPage = () => {
   const [job, setJob] = useState<Job | typeof ALL>(ALL);
   const [skill, setSkill] = useState(ALL);
   const [workType, setWorkType] = useState<WorkType | typeof ALL>(ALL);
-  const [phase, setPhase] = useState<ProjectStage | typeof ALL>(ALL);
   const [sort, setSort] = useState<JobPostSort>('match');
   const [page, setPage] = useState(1);
 
@@ -57,12 +59,13 @@ const FindTeamPage = () => {
     roles: job ? [job] : undefined,
     skills: skill ? [skill] : undefined,
     workType: workType || undefined,
-    stage: phase || undefined,
     sort,
     page,
     size: PAGE_SIZE,
   };
   const postsQuery = useJobPosts(params);
+  // 작성 시간("N시간 전")의 기준 시각: 목록을 받은 시각 (카드는 받은 뒤에만 보임)
+  const now = new Date(postsQuery.dataUpdatedAt).toISOString();
   const data = postsQuery.data;
   const posts = data?.items ?? [];
   // 기술 필터: 내 프로필 기술 + 지금 보이는 공고의 기술
@@ -88,7 +91,7 @@ const FindTeamPage = () => {
       <PageTop gap={6} bleed>
         <div className="flex flex-col gap-1">
           <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-            팀 찾기
+            모집 공고
           </h1>
           <p className="text-[13px] leading-normal text-fg-sub">
             내 프로필과 조건이 맞는 순으로 보여 드려요
@@ -126,16 +129,6 @@ const FindTeamPage = () => {
             className={filterClass(Boolean(workType))}
             onChange={(event) =>
               changeFilter(setWorkType)(event.target.value as WorkType)
-            }
-          />
-          <span>진행 단계</span>
-          <Select
-            aria-label="진행 단계"
-            value={phase}
-            options={toOptions(PHASE_LABEL)}
-            className={filterClass(Boolean(phase))}
-            onChange={(event) =>
-              changeFilter(setPhase)(event.target.value as ProjectStage)
             }
           />
           <Select
@@ -187,91 +180,76 @@ const FindTeamPage = () => {
           조건에 맞는 공고가 없어요. 필터를 줄여 보세요
         </p>
       ) : (
-        <ul className="flex flex-col overflow-hidden rounded-xl bg-subtle">
+        <ul className="flex flex-col gap-3">
           {posts.map((post) => {
             const { matched, total } = post.match;
             const daysLeft = post.deadline ? daysUntil(post.deadline) : null;
-            const isUrgent = daysLeft !== null && daysLeft <= 3;
-            const conditions = [
-              post.stage && PHASE_LABEL[post.stage],
+            const isUrgent =
+              daysLeft !== null && daysLeft >= 0 && daysLeft <= 3;
+            const teamName = post.teamName;
+            // 한 줄 요약: 진행 방식 · 기간 · 마감 M월 D일
+            const summary = [
               post.workType && WORK_TYPE_LABEL[post.workType],
-              post.hoursPerWeek !== null && `주 ${post.hoursPerWeek}시간`,
               formatPeriod(post.period),
+              post.deadline && `마감 ${formatMonthDayKo(post.deadline)}`,
             ].filter(Boolean);
             return (
               <li
                 key={post.postId}
-                className="flex items-center gap-6 border-b border-line px-4 py-4 last:border-b-0"
+                className="relative flex items-center gap-4 rounded-2xl border border-line bg-surface px-6 py-5 shadow-[0_1px_3px_rgb(0_0_0/0.04)] transition-colors hover:bg-subtle has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-primary"
               >
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    {/* 제목이 있으면 제목 · 팀 이름, 없으면 팀 이름만 */}
-                    <span className="text-sm leading-normal font-semibold">
-                      {post.title?.trim() || post.teamName}
-                    </span>
-                    {post.title?.trim() && (
-                      <span className="text-[13px] leading-normal text-fg-sub">
-                        {post.teamName}
-                      </span>
-                    )}
-                    {post.roles.map((role) => (
-                      <span
-                        key={role.postRoleId}
-                        className="flex items-center gap-1 text-xs leading-normal font-medium text-primary"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="size-1.5 rounded-full bg-primary"
-                        />
-                        {JOB_LABEL[role.role]} {role.headcount}명
-                      </span>
-                    ))}
-                    {post.applied && (
-                      <span className="flex items-center gap-1 text-xs leading-normal font-medium text-success">
-                        <span
-                          aria-hidden="true"
-                          className="size-1.5 rounded-full bg-success"
-                        />
-                        지원함
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[13px] leading-normal">
-                    {conditions.join(' · ')}
-                  </p>
-                  <p className="text-xs leading-normal text-fg-sub">
-                    필요한 기술: {post.skills.join(', ')}
-                  </p>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1 text-right">
+                {/* 왼쪽 칸: 배지 · 제목 · 요약 · 작성 시간과 맞는 조건 수 */}
+                <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <span
                     className={cn(
-                      'text-[13px] leading-normal font-medium',
-                      total > 0 && matched >= total - 1
-                        ? 'text-primary'
-                        : 'text-fg',
+                      'self-start rounded-md px-2 py-0.5 text-xs leading-normal font-medium',
+                      isUrgent
+                        ? 'bg-conflict-soft text-conflict'
+                        : 'bg-success-soft text-success',
                     )}
                   >
-                    조건 {total}개 중 {matched}개가 맞아요
+                    {isUrgent ? '마감 임박' : '모집중'}
                   </span>
-                  {post.deadline && (
-                    <span
-                      className={cn(
-                        'text-xs leading-normal',
-                        isUrgent ? 'text-conflict' : 'text-fg-sub',
+                  {/* 제목 링크가 카드 전체를 덮어 어디를 눌러도 상세로 */}
+                  <Link
+                    to={`/find-team/posts/${post.postId}`}
+                    className="truncate text-lg leading-normal font-semibold tracking-[-0.01em] outline-none after:absolute after:inset-0 after:rounded-2xl"
+                  >
+                    {post.title?.trim() || teamName}
+                  </Link>
+                  {summary.length > 0 && (
+                    <p className="truncate text-[13px] leading-normal text-fg-sub">
+                      {summary.join(' · ')}
+                    </p>
+                  )}
+                  {(post.createdAt || !needsProfile) && (
+                    <p className="mt-1 flex flex-wrap items-center gap-x-1 text-[13px] leading-normal text-fg-sub">
+                      {post.createdAt && (
+                        <span>{formatRelativeTime(post.createdAt, now)}</span>
                       )}
-                    >
-                      {formatDay(post.deadline)} 마감
-                      {isUrgent && ` · ${daysLeft}일 남음`}
-                    </span>
+                      {post.createdAt && !needsProfile && (
+                        <span aria-hidden="true">·</span>
+                      )}
+                      {!needsProfile && (
+                        <span
+                          className={cn(
+                            'font-medium',
+                            total > 0 && matched >= total - 1
+                              ? 'text-primary'
+                              : 'text-fg-sub',
+                          )}
+                        >
+                          조건 {total}개 중 {matched}개가 맞아요
+                        </span>
+                      )}
+                    </p>
                   )}
                 </div>
-                <Link
-                  to={`/find-team/posts/${post.postId}`}
-                  className="shrink-0 text-[13px] leading-normal font-medium text-primary hover:underline"
-                >
-                  공고 보기
-                </Link>
+                {/* 오른쪽 칸: 팀. 카드 세로 가운데, 너비 상한 넘으면 이름 말줄임 */}
+                <div className="flex max-w-28 shrink-0 items-center gap-2 text-[13px] leading-normal sm:max-w-40">
+                  <Avatar name={teamName} />
+                  <span className="truncate font-medium">{teamName}</span>
+                </div>
               </li>
             );
           })}

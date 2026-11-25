@@ -58,7 +58,7 @@ const LandingPage = () => {
           className="flex items-center gap-5 text-sm font-medium md:gap-7"
         >
           <Link to="/find-team" className="text-fg-sub">
-            팀 찾기
+            모집 공고
           </Link>
           <Link to="/login">로그인</Link>
         </nav>

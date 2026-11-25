@@ -11,6 +11,10 @@ interface TextareaProps extends ComponentProps<'textarea'> {
   error?: string;
   // 꼭 채울 칸이면 이름 뒤 빨간 *
   isRequired?: boolean;
+  // md: 4줄 고정 · lg: 긴 글(10줄 이상, 세로로 늘릴 수 있음)
+  size?: 'md' | 'lg';
+  // maxLength가 있으면 칸 오른쪽 아래에 '0 / 2,000' (다 차면 빨강)
+  showCount?: boolean;
 }
 
 const Textarea = ({
@@ -18,6 +22,8 @@ const Textarea = ({
   label,
   error,
   isRequired,
+  size = 'md',
+  showCount = false,
   id,
   className,
   'aria-invalid': ariaInvalid,
@@ -26,6 +32,8 @@ const Textarea = ({
 }: TextareaProps) => {
   const generatedId = useId();
   const textareaId = id ?? generatedId;
+  const { maxLength, value } = props;
+  const count = typeof value === 'string' ? value.length : 0;
 
   return (
     <FormField
@@ -43,7 +51,8 @@ const Textarea = ({
             .join(' ') || undefined
         }
         className={cn(
-          'h-22 w-full resize-none rounded-lg border p-3 text-sm leading-normal text-fg outline-none placeholder:text-fg-muted disabled:cursor-not-allowed disabled:text-fg-disabled',
+          'w-full rounded-lg border p-3 text-sm leading-normal text-fg outline-none placeholder:text-fg-muted disabled:cursor-not-allowed disabled:text-fg-disabled',
+          size === 'lg' ? 'min-h-60 resize-y' : 'h-22 resize-none',
           variant === 'filled' ? 'bg-fill' : 'bg-surface',
           error
             ? 'border-danger focus:ring-[0.5px] focus:ring-danger'
@@ -57,6 +66,16 @@ const Textarea = ({
         )}
         {...props}
       />
+      {showCount && maxLength !== undefined && (
+        <p
+          className={cn(
+            'self-end text-xs leading-normal tabular-nums',
+            count >= maxLength ? 'font-medium text-danger' : 'text-fg-muted',
+          )}
+        >
+          {count.toLocaleString('ko-KR')} / {maxLength.toLocaleString('ko-KR')}
+        </p>
+      )}
     </FormField>
   );
 };

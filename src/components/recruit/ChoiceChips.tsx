@@ -1,4 +1,4 @@
-import { cn } from '@/lib/cn';
+import { choiceChipClass } from '@/components/recruit/choiceChip';
 
 interface ChoiceChipsProps<T extends string> {
   label: string;
@@ -9,7 +9,7 @@ interface ChoiceChipsProps<T extends string> {
   onChange: (value: T) => void;
 }
 
-// 흰 칩 중에서 고르는 묶음. 고른 칩은 검정 (진행 단계 · 근무 형태 · 역할 · 관심 분야 · 면접 팀원)
+// 칩 중에서 고르는 묶음 (근무 형태 · 면접 · 역할)
 const ChoiceChips = <T extends string>({
   label,
   options,
@@ -36,12 +36,7 @@ const ChoiceChips = <T extends string>({
             aria-checked={isMulti ? undefined : isOn}
             aria-pressed={isMulti ? isOn : undefined}
             onClick={() => onChange(option.value)}
-            className={cn(
-              'h-9 cursor-pointer rounded-lg px-3 text-[13px] leading-normal',
-              isOn
-                ? 'bg-dark font-medium text-white'
-                : 'bg-surface text-fg-sub hover:text-fg',
-            )}
+            className={choiceChipClass(isOn)}
           >
             {option.label}
           </button>
