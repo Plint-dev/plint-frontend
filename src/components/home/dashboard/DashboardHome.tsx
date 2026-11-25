@@ -1,13 +1,32 @@
+import { Fragment } from 'react';
+
 import HomeHeading from '@/components/home/HomeHeading';
 import {
   ProjectIssueCard,
   WeeklyIssueCard,
 } from '@/components/home/dashboard/IssueCharts';
+import {
+  DecideCard,
+  MyTaskCard,
+  RecruitingCard,
+} from '@/components/home/dashboard/HomeWidgetCards';
 import NoticeCard from '@/components/home/dashboard/NoticeCard';
 import RequestCard from '@/components/home/dashboard/RequestCard';
 import Button from '@/components/ui/Button';
+import { useHomeSettings } from '@/features/account/hooks';
 import { useHomeStats } from '@/features/home/hooks';
+import { useHome } from '@/features/team/hooks';
 import { formatMonthDay, formatWeekdayKo } from '@/lib/date';
+
+import type { HomeWidget } from '@/features/account/types';
+import type { ReactNode } from 'react';
+
+// 마이페이지에서 저장한 적 없을 때 (서버 기본값과 같음)
+const DEFAULT_WIDGETS: HomeWidget[] = [
+  'WEEK_ISSUES',
+  'PROJECT_ISSUES',
+  'MY_REQUESTS',
+];
 
 interface DashboardHomeProps {
   firstName: string;
@@ -15,13 +34,20 @@ interface DashboardHomeProps {
   projectId: number;
 }
 
-// 02f 홈 · 4분할 (이번 주 이슈 · 프로젝트 이슈 / 내 요청 건 · 관리자 공지)
+// 02f 홈 · 4분할. 앞 3칸은 마이페이지 홈 설정(AUTH-15)대로, 마지막 칸은 관리자 공지 고정 (TC-27)
 const DashboardHome = ({
   firstName,
   projectName,
   projectId,
 }: DashboardHomeProps) => {
   const statsQuery = useHomeStats(projectId);
+  const settingsQuery = useHomeSettings();
+  const widgets = settingsQuery.data?.widgets ?? DEFAULT_WIDGETS;
+  // 결정할 이슈 · 모집 현황 칸을 골랐을 때만 홈 API를 씀
+  const needsHome = widgets.some(
+    (widget) => widget === 'ISSUES_TO_DECIDE' || widget === 'RECRUITING',
+  );
+  const homeQuery = useHome(needsHome ? projectId : undefined);
 
   if (statsQuery.isError) {
     return (
@@ -56,27 +82,48 @@ const DashboardHome = ({
       resolved: point.resolved,
     })) ?? [];
 
+  const renderWidget = (widget: HomeWidget): ReactNode => {
+    switch (widget) {
+      case 'WEEK_ISSUES':
+        return (
+          stats && (
+            <WeeklyIssueCard
+              points={weeklyPoints}
+              lastWeekTotal={stats.team.previousTotal}
+              busyThreshold={stats.team.busyThreshold}
+            />
+          )
+        );
+      case 'PROJECT_ISSUES':
+        return (
+          stats && (
+            <ProjectIssueCard
+              projectName={projectName}
+              points={projectPoints}
+              openCount={stats.project.open}
+            />
+          )
+        );
+      case 'MY_REQUESTS':
+        return <RequestCard firstName={firstName} projectId={projectId} />;
+      case 'ISSUES_TO_DECIDE':
+        return <DecideCard home={homeQuery.data} />;
+      case 'MY_TASKS':
+        return <MyTaskCard />;
+      case 'RECRUITING':
+        return <RecruitingCard home={homeQuery.data} />;
+    }
+  };
+
   return (
     <div className="flex flex-col gap-5">
       <HomeHeading
         title={`${firstName} 님, 이번 주 흐름을 한눈에 볼 수 있어요`}
       />
       <div className="grid gap-5 lg:grid-cols-2">
-        {stats && (
-          <>
-            <WeeklyIssueCard
-              points={weeklyPoints}
-              lastWeekTotal={stats.team.previousTotal}
-              busyThreshold={stats.team.busyThreshold}
-            />
-            <ProjectIssueCard
-              projectName={projectName}
-              points={projectPoints}
-              openCount={stats.project.open}
-            />
-          </>
-        )}
-        <RequestCard firstName={firstName} projectId={projectId} />
+        {widgets.map((widget) => (
+          <Fragment key={widget}>{renderWidget(widget)}</Fragment>
+        ))}
         <NoticeCard />
       </div>
     </div>
