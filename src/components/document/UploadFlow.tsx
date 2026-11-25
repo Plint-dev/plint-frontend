@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import ExtractReview from '@/components/document/ExtractReview';
 import UploadForm from '@/components/document/UploadForm';
 import Button from '@/components/ui/Button';
@@ -64,6 +64,10 @@ interface UploadFlowProps {
   onAnalyzed: () => void;
   // 같은 팀에 같은 이름의 프로젝트가 있는지 (TC-18). 있으면 이름 칸에서 막음
   isNameTaken?: (name: string) => boolean;
+  // 올려 두고 분석을 시작하지 않은 버전의 추출 확인을 이어서 할 때 (원문 검토 '추출 확인 이어서 하기')
+  resumeVersionId?: number;
+  // 서버에 올려 프로젝트 · 버전이 생겼는데 아직 분석을 시작하지 않았는지 (떠날 때 안내용)
+  onUnanalyzedChange?: (isUnanalyzed: boolean) => void;
 }
 
 // 올리기 (03a~03d · 06a) → 추출 결과 확인 (03e~03g) → AI 분석
@@ -72,9 +76,13 @@ const UploadFlow = ({
   server,
   onAnalyzed,
   isNameTaken,
+  resumeVersionId,
+  onUnanalyzedChange,
 }: UploadFlowProps) => {
   const { showToast } = useToast();
-  const [step, setStep] = useState<'upload' | 'review'>('upload');
+  const [step, setStep] = useState<'upload' | 'review'>(
+    resumeVersionId === undefined ? 'upload' : 'review',
+  );
   const [mode, setMode] = useState<UploadMode>('pdf');
   const [projectName, setProjectName] = useState('');
   const [file, setFile] = useState<UploadFile | null>(null);
@@ -82,12 +90,21 @@ const UploadFlow = ({
   const [shouldPickFile, setShouldPickFile] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  // 분석 요청을 서버가 받았는지 (받은 뒤엔 떠나도 분석이 계속됨)
+  const [isAnalysisStarted, setIsAnalysisStarted] = useState(false);
   // 서버에 올린 버전. 추출 확인에서 다시 올리면 같은 버전에 올림
-  const [versionId, setVersionId] = useState<number | null>(null);
+  const [versionId, setVersionId] = useState<number | null>(
+    resumeVersionId ?? null,
+  );
   // 추출 확인 항목 (DOC-04). 붙여넣은 글도 서버가 표 구간을 찾아 줌
   const versionQuery = useVersion(step === 'review' ? versionId : null);
   // 분석에서 빼기 · 되돌리기를 저장하는 중인 항목
   const [busyCheckId, setBusyCheckId] = useState<number | null>(null);
+
+  const isUnanalyzed = versionId !== null && !isAnalysisStarted;
+  useEffect(() => {
+    onUnanalyzedChange?.(isUnanalyzed);
+  }, [isUnanalyzed, onUnanalyzedChange]);
 
   const showError = (error: unknown) => {
     if (isForbidden(error)) return;
@@ -103,6 +120,7 @@ const UploadFlow = ({
     setIsAnalyzing(true);
     try {
       await send(targetVersionId, extractResult);
+      setIsAnalysisStarted(true);
       onAnalyzed();
     } catch (error) {
       // 서버 기준 아직 처리 안 한 표가 있음 → 항목을 다시 받고 그 표로 이동 (화면이 안내)
@@ -228,7 +246,14 @@ const UploadFlow = ({
   }
 
   if (step === 'review') {
-    return mode === 'pdf' ? (
+    // 이어서 하면 고른 방식이 없어 버전 원본으로 (PDF 링크가 있으면 PDF)
+    const reviewMode =
+      resumeVersionId !== undefined && versionId === resumeVersionId
+        ? versionQuery.data?.originalFileUrl
+          ? 'pdf'
+          : 'text'
+        : mode;
+    return reviewMode === 'pdf' ? (
       <ExtractReview
         mode="pdf"
         fileName={file?.name ?? ''}

@@ -81,6 +81,8 @@ export interface VersionDetail {
   // 원문을 고칠 때마다 1씩 늘어남 (처음 0). 요구사항 추가 때 그대로 보내 위치 밀림을 막음
   // 옛 서버는 안 줌 → 없으면 보내지 않음
   contentRevision?: number;
+  // 이 버전의 가장 최근 분석 작업 (진행률 · 실패 확인용, 분석 시작 전이면 null)
+  analysisJobId?: number | null;
 }
 
 // DOC-05 추출 확인 · 원문 수정. content와 checks 중 하나 이상
@@ -139,6 +141,8 @@ export interface AiJob extends AnalyzeResponse {
   targetId: number;
   errorMessage: string | null;
   finishedAt: string | null;
+  // 진행률 0~100 (기획서 분석 · 새 버전 매칭만 단계마다 오름, 그 외 작업은 끝나면 100)
+  progress?: number;
 }
 
 // DOC-03 버전 목록
