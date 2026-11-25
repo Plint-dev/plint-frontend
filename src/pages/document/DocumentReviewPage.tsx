@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import AnalysisBanner from '@/components/document/AnalysisBanner';
+import AnalysisStatusChip from '@/components/document/AnalysisStatusChip';
 import IssueList from '@/components/review/IssueList';
 import NewVersionBanner from '@/components/review/NewVersionBanner';
 import NewVersionMatchForm from '@/components/review/NewVersionMatchForm';
@@ -693,6 +694,13 @@ const DocumentReviewPage = () => {
             ) : (
               <StatusDot color="green" label="최신 버전" />
             )}
+            {/* 분석 상태는 늘 보임 (완료 · 중 % · 전 · 실패). 띠는 끝나면 사라짐 */}
+            {detailQuery.data && (
+              <AnalysisStatusChip
+                versionStatus={detailQuery.data.status}
+                analysisJobId={detailQuery.data.analysisJobId ?? null}
+              />
+            )}
             <span className="flex-1" />
             {!isReadOnly && !isCheckingNewVersion && canCheckVersion && (
               <Button
@@ -751,10 +759,15 @@ const DocumentReviewPage = () => {
         </div>
 
         <div className="flex flex-col gap-6 px-8 pt-5 pb-10">
-          {project && (
+          {project && serverVersionId !== null && detailQuery.data && (
             <AnalysisBanner
               projectId={project.projectId}
-              canRetry={canUploadDocument(viewer)}
+              versionId={serverVersionId}
+              versionStatus={detailQuery.data.status}
+              analysisJobId={detailQuery.data.analysisJobId ?? null}
+              isLatest={detailQuery.data.latest}
+              canRun={canUploadDocument(viewer)}
+              canCheckVersion={canCheckVersion}
             />
           )}
 
