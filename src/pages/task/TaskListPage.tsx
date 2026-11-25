@@ -99,18 +99,45 @@ const toListParams = (
 
 const SCOPE_LABEL = { ALL: '전체', MINE: '내 태스크' } as const;
 
+// 번호 검색어: "T-1" · "t01" · "T-01-2"(세부) · "R-7". 숫자 앞 0은 무시
+const SEARCH_LABEL = /^([tr])-?0*(\d{1,9})(?:-0*(\d{1,9}))?$/;
+// 화면 라벨: "T-01" · "T-01-2" · "R-07"
+const LABEL_PARTS = /^[TR]-(\d+)(?:-(\d+))?$/i;
+
+// 라벨 번호가 검색 번호와 정확히 같은지 (TC-25: R-1은 R-01만, R-10~19는 아님)
+const isSameNumber = (label: string, no: number, subNo: number | undefined) => {
+  const parts = LABEL_PARTS.exec(label);
+  if (!parts || Number(parts[1]) !== no) return false;
+  return subNo === undefined || Number(parts[2]) === subNo;
+};
+
 // 검색: 제목 · T-번호 · 연결된 R-번호 (대소문자 무시). 세부 태스크가 맞으면 상위째로 보임
+// 번호처럼 생긴 검색어는 그 번호와 정확히 같을 때만 (요구사항 · 이슈 검색과 같은 기준)
 const matchesTaskSearch = (
   task: TaskListItem,
   requirement: TaskRequirement | null,
   keyword: string,
-) =>
-  [task, ...task.children].some((item) =>
-    [item.title, item.label].some((text) =>
-      text.toLowerCase().includes(keyword),
-    ),
-  ) ||
-  (requirement?.label.toLowerCase().includes(keyword) ?? false);
+) => {
+  const label = SEARCH_LABEL.exec(keyword);
+  if (label) {
+    const no = Number(label[2]);
+    const subNo = label[3] === undefined ? undefined : Number(label[3]);
+    if (label[1] === 'r') {
+      return requirement !== null && isSameNumber(requirement.label, no, subNo);
+    }
+    return [task, ...task.children].some((item) =>
+      isSameNumber(item.label, no, subNo),
+    );
+  }
+  return (
+    [task, ...task.children].some((item) =>
+      [item.title, item.label].some((text) =>
+        text.toLowerCase().includes(keyword),
+      ),
+    ) ||
+    (requirement?.label.toLowerCase().includes(keyword) ?? false)
+  );
+};
 
 const heading = (
   <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
