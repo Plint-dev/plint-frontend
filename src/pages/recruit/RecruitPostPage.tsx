@@ -1,12 +1,10 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import LoadingText from '@/components/recruit/LoadingText';
 import ChoiceChips from '@/components/recruit/ChoiceChips';
-import FormCard, {
-  FIELD_LABEL_CLASS,
-  RequiredMark,
-} from '@/components/recruit/FormCard';
+import { FIELD_LABEL_CLASS, RequiredMark } from '@/components/recruit/FormCard';
 import PostingSummary from '@/components/recruit/PostingSummary';
 import TagInput from '@/components/recruit/TagInput';
 import {
@@ -57,6 +55,33 @@ const toOptions = <T extends string>(labels: Record<T, string>) =>
   }));
 
 type Step = 1 | 2;
+
+interface FormSectionProps {
+  title: string;
+  isRequired?: boolean;
+  children: ReactNode;
+}
+
+// 공고 작성 화면의 묶음: 회색 상자 없이 흰 바탕에 제목 + 칸, 묶음 사이는 얇은 선
+const FormSection = ({
+  title,
+  isRequired = false,
+  children,
+}: FormSectionProps) => {
+  const titleId = useId();
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="flex flex-col gap-4 border-t border-line pt-8"
+    >
+      <h2 id={titleId} className="text-base leading-normal font-semibold">
+        {title}
+        {isRequired && <RequiredMark />}
+      </h2>
+      {children}
+    </section>
+  );
+};
 
 // 공고 제목 최대 글자 수 (서버와 같음)
 const TITLE_MAX = 60;
@@ -236,7 +261,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
     <div className="flex flex-col gap-5">
       <PageTop gap={5}>
         <BackLink onClick={() => setIsLeaveOpen(true)}>팀원 모집</BackLink>
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-5">
           <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
             {isPublished ? '모집 공고 수정' : '모집 공고 작성'}
           </h1>
@@ -259,26 +284,26 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
           </ol>
         </div>
       </PageTop>
-      {/* 고정 영역은 화면 끝까지, 작성 칸은 640px */}
-      <div className="flex w-[640px] max-w-full flex-col gap-5">
+      {/* 고정 영역은 화면 끝까지, 작성 칸은 한 열 640px */}
+      <div className="flex w-[640px] max-w-full flex-col gap-8 pb-4">
         {step === 1 ? (
           <>
-            <FormCard title="공고 제목" isRequired>
-              <Input
-                variant="dialog"
-                aria-label="공고 제목 (필수)"
-                placeholder="예: 디자이너 모집"
-                maxLength={TITLE_MAX}
-                value={title}
-                error={errors.title}
-                onChange={(event) => {
-                  setTitle(event.target.value);
-                  setErrors({ ...errors, title: undefined });
-                }}
-              />
-            </FormCard>
+            {/* 공고 제목은 묶음 없이 폼 맨 위 */}
+            <Input
+              variant="dialog"
+              label="공고 제목"
+              isRequired
+              placeholder="예: 디자이너 모집"
+              maxLength={TITLE_MAX}
+              value={title}
+              error={errors.title}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                setErrors({ ...errors, title: undefined });
+              }}
+            />
 
-            <FormCard title="모집 역할과 인원" isRequired>
+            <FormSection title="모집 역할과 인원" isRequired>
               <ul className="flex flex-col gap-2">
                 {roles.map((role, index) => (
                   <li key={index} className="flex items-center gap-2">
@@ -354,9 +379,9 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   {errors.roles}
                 </p>
               )}
-            </FormCard>
+            </FormSection>
 
-            <FormCard title="프로젝트">
+            <FormSection title="프로젝트">
               <Textarea
                 variant="dialog"
                 label="프로젝트 소개"
@@ -456,9 +481,9 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   </p>
                 )}
               </div>
-            </FormCard>
+            </FormSection>
 
-            <div className="flex gap-2">
+            <div className="flex justify-end gap-2 border-t border-line pt-6">
               {!isPublished && (
                 <Button
                   variant="secondary"
@@ -481,9 +506,9 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
           </>
         ) : (
           <>
-            <FormCard title="지원 양식">
-              <div className="flex items-center justify-between border-b border-line pb-3">
-                <span aria-hidden="true" className="text-sm leading-normal">
+            <FormSection title="지원 양식">
+              <div className="flex items-center justify-between">
+                <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
                   면접
                   <RequiredMark />
                 </span>
@@ -539,9 +564,9 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   </button>
                 )}
               </div>
-            </FormCard>
+            </FormSection>
 
-            <FormCard title="마감과 공개">
+            <FormSection title="마감과 공개">
               <div className="w-[240px]">
                 <Input
                   variant="dialog"
@@ -557,7 +582,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                 />
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-sm leading-normal">공고 열기</span>
+                <span className={FIELD_LABEL_CLASS}>공고 열기</span>
                 <Switch
                   label="공고 열기"
                   checked={isOpen}
@@ -565,12 +590,13 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   onChange={setIsOpen}
                 />
               </div>
-            </FormCard>
+            </FormSection>
 
-            <div className="flex gap-2">
+            <div className="flex gap-2 border-t border-line pt-6">
               <Button variant="secondary" size="lg" onClick={() => setStep(1)}>
                 이전
               </Button>
+              <span className="flex-1" />
               <Button
                 variant="secondary"
                 size="lg"
