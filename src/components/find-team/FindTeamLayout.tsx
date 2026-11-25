@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router';
 
 import NotificationMenu from '@/components/layout/NotificationMenu';
 import Avatar from '@/components/ui/Avatar';
@@ -95,6 +95,17 @@ const FindTeamLayout = () => {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          {/* 팀이 있으면 지금 팀 화면으로 돌아가기 */}
+          {currentTeam && (
+            <Link
+              to="/"
+              className={`flex h-8 max-w-56 items-center gap-1 rounded-md px-2.5 text-[13px] leading-normal font-medium text-fg-sub hover:bg-secondary hover:text-fg ${FOCUS_CLASS}`}
+            >
+              <span aria-hidden="true">←</span>
+              <span className="truncate">{currentTeam.teamName}</span>
+              <span className="shrink-0">팀으로 돌아가기</span>
+            </Link>
+          )}
           <NotificationMenu
             notifications={notificationItems.map((item) => ({
               id: item.notificationId,
