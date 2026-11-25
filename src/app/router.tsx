@@ -37,6 +37,7 @@ import OnboardingPage from '@/pages/onboarding/OnboardingPage';
 import WelcomePage from '@/pages/onboarding/WelcomePage';
 import InterviewSlotPage from '@/pages/recruit/InterviewSlotPage';
 import RecruitPage from '@/pages/recruit/RecruitPage';
+import RecruitPostDetailPage from '@/pages/recruit/RecruitPostDetailPage';
 import RecruitPostPage from '@/pages/recruit/RecruitPostPage';
 import RequirementListPage from '@/pages/requirement/RequirementListPage';
 import SchedulePage from '@/pages/schedule/SchedulePage';
@@ -190,6 +191,10 @@ const router = createBrowserRouter([
                 children: [
                   { path: '/recruit', element: <RecruitPage /> },
                   { path: '/recruit/new', element: <RecruitPostPage /> },
+                  {
+                    path: '/recruit/posts/:postId',
+                    element: <RecruitPostDetailPage />,
+                  },
                   {
                     path: '/recruit/interview/:applicantId',
                     element: <InterviewSlotPage />,

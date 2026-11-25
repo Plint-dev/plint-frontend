@@ -72,9 +72,10 @@ const TeamPostPage = () => {
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-              {post.teamName}
+              {post.title?.trim() || post.teamName}
             </h1>
             <p className="text-[13px] leading-normal text-fg-sub">
+              {post.title?.trim() && `${post.teamName} · `}
               {post.deadline && `${formatDay(post.deadline)} 마감 · `}
               {STATUS_TEXT[post.status]}
             </p>

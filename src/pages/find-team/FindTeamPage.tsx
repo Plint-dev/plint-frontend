@@ -205,9 +205,15 @@ const FindTeamPage = () => {
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    {/* 제목이 있으면 제목 · 팀 이름, 없으면 팀 이름만 */}
                     <span className="text-sm leading-normal font-semibold">
-                      {post.teamName}
+                      {post.title?.trim() || post.teamName}
                     </span>
+                    {post.title?.trim() && (
+                      <span className="text-[13px] leading-normal text-fg-sub">
+                        {post.teamName}
+                      </span>
+                    )}
                     {post.roles.map((role) => (
                       <span
                         key={role.postRoleId}

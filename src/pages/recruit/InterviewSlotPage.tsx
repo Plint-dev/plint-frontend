@@ -108,6 +108,10 @@ const InterviewSlotPage = () => {
     );
   }
   const name = application?.profile.name ?? '';
+  // 이 지원서의 공고 상세(지원자 목록)로 돌아감
+  const postPath = application
+    ? `/recruit/posts/${application.postId}`
+    : '/recruit';
   const stage = application?.status ?? 'APPLIED';
 
   const minutes = Number(duration);
@@ -170,7 +174,7 @@ const InterviewSlotPage = () => {
                 .join(', ')}`,
             });
           }
-          navigate('/recruit', { replace: true });
+          navigate(postPath, { replace: true });
         },
         onError: showApiError,
       },
@@ -180,7 +184,7 @@ const InterviewSlotPage = () => {
   return (
     <div className="flex flex-col gap-5">
       <PageTop>
-        <BackLink to="/recruit">
+        <BackLink to={postPath}>
           팀원 모집 · {name} · {application ? JOB_LABEL[application.role] : ''}{' '}
           · {stage === 'DRAFT' ? '' : STAGE_LABEL[stage]}
         </BackLink>
@@ -320,7 +324,7 @@ const InterviewSlotPage = () => {
         <Button
           variant="secondary"
           size="lg"
-          onClick={() => navigate('/recruit')}
+          onClick={() => navigate(postPath)}
         >
           취소
         </Button>

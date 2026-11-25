@@ -1,9 +1,26 @@
+import { JOB_LABEL } from '@/types/code';
+
 import type {
   ApplicantStage,
   Period,
+  PostStatus,
   ProjectStage,
+  RoleCount,
   WorkType,
 } from '@/features/matching/types';
+
+// 팀원 모집 공고 상태
+export const POST_STATUS_LABEL: Record<PostStatus, string> = {
+  DRAFT: '임시 저장',
+  OPEN: '게시 중',
+  CLOSED: '마감',
+};
+
+// '디자인 1명 · 백엔드 2명'
+export const formatRoleCounts = (roles: RoleCount[]) =>
+  roles
+    .map((role) => `${JOB_LABEL[role.role]} ${role.headcount}명`)
+    .join(' · ');
 
 export const PHASE_LABEL: Record<ProjectStage, string> = {
   PLANNING: '기획 중',

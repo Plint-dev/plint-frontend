@@ -89,6 +89,12 @@ const actionNote = (application: MyApplication) => {
   return null;
 };
 
+// '팀 이름 · 공고 제목 · 역할' (제목이 없으면 '팀 이름 · 역할')
+const applicationLabel = (application: MyApplication) =>
+  [application.teamName, application.title?.trim(), JOB_LABEL[application.role]]
+    .filter(Boolean)
+    .join(' · ');
+
 // 18e 팀 찾기 · 내 지원 현황 (MAT-12 · 13)
 const MyApplicationsPage = () => {
   const navigate = useNavigate();
@@ -159,7 +165,7 @@ const MyApplicationsPage = () => {
                       application.status === 'REJECTED' && 'text-fg-sub',
                     )}
                   >
-                    {application.teamName} · {JOB_LABEL[application.role]}
+                    {applicationLabel(application)}
                   </span>
                   <StepTrail status={application.status} />
                   <p
@@ -231,10 +237,7 @@ const MyApplicationsPage = () => {
         type="danger"
         title="지원을 취소할까요?"
         description="팀이 보던 지원서가 사라져요. 마감 전이면 다시 지원할 수 있어요."
-        target={
-          cancelTarget &&
-          `${cancelTarget.teamName} · ${JOB_LABEL[cancelTarget.role]}`
-        }
+        target={cancelTarget && applicationLabel(cancelTarget)}
         confirmLabel="지원 취소"
         cancelLabel="닫기"
         isConfirmDisabled={cancel.isPending}

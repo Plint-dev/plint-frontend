@@ -58,7 +58,11 @@ const toOptions = <T extends string>(labels: Record<T, string>) =>
 
 type Step = 1 | 2;
 
+// 공고 제목 최대 글자 수 (서버와 같음)
+const TITLE_MAX = 60;
+
 interface Errors {
+  title?: string;
   roles?: string;
   intro?: string;
   period?: string;
@@ -85,6 +89,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
   const [postId, setPostId] = useState(base?.postId ?? null);
   const [status, setStatus] = useState<PostStatus>(base?.status ?? 'DRAFT');
   const [step, setStep] = useState<Step>(initialStep);
+  const [title, setTitle] = useState(base?.title ?? '');
   const [roles, setRoles] = useState<RoleCount[]>(
     base?.roles.map(({ role, headcount }) => ({ role, headcount })) ?? [
       { role: 'FRONTEND', headcount: 1 },
@@ -113,6 +118,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
 
   // 비워 둔 칸은 보내지 않음 (임시 저장은 빈 칸 허용, 올릴 때는 서버가 필수 칸 검사)
   const toRequest = (): JobPostRequest => ({
+    title: title.trim() || undefined,
     roles,
     intro: intro.trim() || undefined,
     stage: phase,
@@ -126,7 +132,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
     deadline: deadline || undefined,
   });
 
-  const save = (publish: boolean, onSaved: () => void) => {
+  const save = (publish: boolean, onSaved: (savedId: number) => void) => {
     const body = toRequest();
     if (postId === null) {
       createPost.mutate(
@@ -135,7 +141,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
           onSuccess: (result) => {
             setPostId(result.postId);
             setStatus(result.status);
-            onSaved();
+            onSaved(result.postId);
           },
           onError: showApiError,
         },
@@ -154,7 +160,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
       {
         onSuccess: (result) => {
           setStatus(result.status);
-          onSaved();
+          onSaved(result.postId);
         },
         onError: showApiError,
       },
@@ -168,6 +174,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
 
   const validateStep1 = () => {
     const next: Errors = {};
+    if (!title.trim()) next.title = '공고 제목을 입력해 주세요.';
     if (roles.length === 0) next.roles = '모집 역할을 1개 이상 넣어 주세요';
     else if (new Set(roles.map((role) => role.role)).size !== roles.length)
       next.roles = '같은 역할이 두 번 들어 있어요. 인원을 합쳐 주세요';
@@ -194,7 +201,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
       setErrors({ deadline: '모집 마감일을 정해 주세요.' });
       return;
     }
-    save(isOpen, () => {
+    save(isOpen, (savedId) => {
       showToast({
         message: !isOpen
           ? status === 'DRAFT'
@@ -204,7 +211,13 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
             ? '공고를 저장했어요'
             : '공고를 올렸어요. 팀 찾기에 바로 보여요',
       });
-      navigate('/recruit', { replace: true });
+      // 올렸거나 마감한 공고는 그 공고 상세로, 아직 임시 저장이면 목록의 임시 저장 탭으로
+      navigate(
+        !isOpen && status === 'DRAFT'
+          ? '/recruit?status=DRAFT'
+          : `/recruit/posts/${savedId}`,
+        { replace: true },
+      );
     });
   };
 
@@ -250,6 +263,21 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
       <div className="flex w-[640px] max-w-full flex-col gap-5">
         {step === 1 ? (
           <>
+            <FormCard title="공고 제목" isRequired>
+              <Input
+                variant="dialog"
+                aria-label="공고 제목 (필수)"
+                placeholder="예: 디자이너 모집"
+                maxLength={TITLE_MAX}
+                value={title}
+                error={errors.title}
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                  setErrors({ ...errors, title: undefined });
+                }}
+              />
+            </FormCard>
+
             <FormCard title="모집 역할과 인원" isRequired>
               <ul className="flex flex-col gap-2">
                 {roles.map((role, index) => (
