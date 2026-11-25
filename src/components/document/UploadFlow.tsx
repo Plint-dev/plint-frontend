@@ -62,8 +62,15 @@ interface UploadFlowProps {
   server: UploadServer;
   // AI 분석 요청을 마치면 원문 검토로 이동
   onAnalyzed: () => void;
-  // 처음 올리기(새 프로젝트) 전에 확인. false면 올리지 않음 (같은 이름 프로젝트 경고 등)
-  beforeCreate?: (name: string) => Promise<boolean>;
+  // 새 프로젝트 이름과 같은 프로젝트 (TC-18). 있으면 이름 칸에서 막음
+  findSameName?: (name: string) => SameNameProject | null;
+  onOpenProject?: (project: SameNameProject) => void;
+}
+
+export interface SameNameProject {
+  projectId: number;
+  name: string;
+  hidden: boolean;
 }
 
 // 올리기 (03a~03d · 06a) → 추출 결과 확인 (03e~03g) → AI 분석
@@ -71,7 +78,8 @@ const UploadFlow = ({
   newVersion,
   server,
   onAnalyzed,
-  beforeCreate,
+  findSameName,
+  onOpenProject,
 }: UploadFlowProps) => {
   const { showToast } = useToast();
   const [step, setStep] = useState<'upload' | 'review'>('upload');
@@ -180,11 +188,14 @@ const UploadFlow = ({
     }
   };
 
+  // 처음 올리기 전에만 (올린 뒤엔 방금 만든 프로젝트라 같은 이름이 당연함)
+  const sameNameProject =
+    versionId === null && !newVersion && projectName.trim()
+      ? (findSameName?.(projectName) ?? null)
+      : null;
+
   const handleSubmit = async () => {
-    if (versionId === null && beforeCreate) {
-      const isConfirmed = await beforeCreate(projectName.trim());
-      if (!isConfirmed) return;
-    }
+    if (sameNameProject) return;
     await upload(server);
   };
 
@@ -264,6 +275,8 @@ const UploadFlow = ({
       onPickFileHandled={handlePickFileHandled}
       onSubmit={() => void handleSubmit()}
       newVersion={newVersion}
+      sameNameProject={sameNameProject}
+      onOpenProject={onOpenProject}
     />
   );
 };
