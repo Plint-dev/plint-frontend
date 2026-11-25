@@ -3,7 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router';
 
 import LoadingText from '@/components/recruit/LoadingText';
 import ChoiceChips from '@/components/recruit/ChoiceChips';
-import FormCard, { FIELD_LABEL_CLASS } from '@/components/recruit/FormCard';
+import FormCard, {
+  FIELD_LABEL_CLASS,
+  RequiredMark,
+} from '@/components/recruit/FormCard';
 import PostingSummary from '@/components/recruit/PostingSummary';
 import TagInput from '@/components/recruit/TagInput';
 import {
@@ -247,7 +250,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
       <div className="flex w-[640px] max-w-full flex-col gap-5">
         {step === 1 ? (
           <>
-            <FormCard title="모집 역할과 인원">
+            <FormCard title="모집 역할과 인원" isRequired>
               <ul className="flex flex-col gap-2">
                 {roles.map((role, index) => (
                   <li key={index} className="flex items-center gap-2">
@@ -329,6 +332,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
               <Textarea
                 variant="dialog"
                 label="프로젝트 소개"
+                isRequired
                 rows={3}
                 value={intro}
                 error={errors.intro}
@@ -340,9 +344,10 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
               <div className="flex flex-col gap-2">
                 <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
                   진행 단계
+                  <RequiredMark />
                 </span>
                 <ChoiceChips
-                  label="진행 단계"
+                  label="진행 단계 (필수)"
                   options={toOptions(PHASE_LABEL)}
                   value={phase}
                   onChange={setPhase}
@@ -353,6 +358,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   variant="dialog"
                   type="date"
                   label="시작하는 날"
+                  isRequired
                   value={periodStart}
                   error={errors.period}
                   onChange={(event) => {
@@ -364,6 +370,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   variant="dialog"
                   type="date"
                   label="끝나는 날"
+                  isRequired
                   value={periodEnd}
                   min={periodStart || undefined}
                   onChange={(event) => {
@@ -377,6 +384,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   inputMode="numeric"
                   min={1}
                   label="주당 시간"
+                  isRequired
                   placeholder="10"
                   value={hoursPerWeek}
                   error={errors.hours}
@@ -389,9 +397,10 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
               <div className="flex flex-col gap-2">
                 <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
                   근무 형태
+                  <RequiredMark />
                 </span>
                 <ChoiceChips
-                  label="근무 형태"
+                  label="근무 형태 (필수)"
                   options={toOptions(WORK_TYPE_LABEL)}
                   value={workType}
                   onChange={setWorkType}
@@ -400,9 +409,10 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
               <div className="flex flex-col gap-2">
                 <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
                   필요한 기술
+                  <RequiredMark />
                 </span>
                 <TagInput
-                  label="필요한 기술"
+                  label="필요한 기술 (필수)"
                   tags={skills}
                   onChange={(next) => {
                     setSkills(next);
@@ -445,9 +455,12 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
           <>
             <FormCard title="지원 양식">
               <div className="flex items-center justify-between border-b border-line pb-3">
-                <span className="text-sm leading-normal">면접</span>
+                <span aria-hidden="true" className="text-sm leading-normal">
+                  면접
+                  <RequiredMark />
+                </span>
                 <SegmentedControl
-                  label="면접"
+                  label="면접 (필수)"
                   options={[
                     { value: 'YES', label: '있음' },
                     { value: 'NO', label: '없음' },
@@ -506,6 +519,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   variant="dialog"
                   type="date"
                   label="모집 마감일"
+                  isRequired
                   value={deadline}
                   error={errors.deadline}
                   onChange={(event) => {

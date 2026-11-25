@@ -16,6 +16,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Dropdown from '@/components/ui/Dropdown';
 import DropdownDivider from '@/components/ui/DropdownDivider';
 import DropdownItem from '@/components/ui/DropdownItem';
+import MultiFilterChip from '@/components/ui/MultiFilterChip';
 import Select from '@/components/ui/Select';
 import Tabs from '@/components/ui/Tabs';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
@@ -43,12 +44,19 @@ import type { Job } from '@/types/code';
 
 type PostingAction = 'CLOSE' | 'DELETE';
 
-const ALL_ROLES = 'ALL';
-
 const POST_STATUS_LABEL: Record<PostStatus, string> = {
   DRAFT: '임시 저장',
-  OPEN: '모집 중',
+  OPEN: '게시 중',
   CLOSED: '마감',
+};
+
+// 그 단계에만 지원자가 없을 때
+const EMPTY_STAGE_TEXT: Record<ApplicantStage, string> = {
+  APPLIED: '검토할 새 지원자가 없어요',
+  DOC_PASSED: '서류를 통과한 지원자가 없어요',
+  INTERVIEW: '면접 중인 지원자가 없어요',
+  ACCEPTED: '합격한 지원자가 없어요',
+  REJECTED: '불합격한 지원자가 없어요',
 };
 
 const MAIL_FAILED_MESSAGE =
@@ -74,7 +82,8 @@ const RecruitPage = () => {
     posts[0];
   const postQuery = useJobPost(summary?.postId);
   const post = postQuery.data;
-  const [roleJob, setRoleJob] = useState<Job | typeof ALL_ROLES>(ALL_ROLES);
+  // 역할 필터 (비면 전체)
+  const [roleJobs, setRoleJobs] = useState<Job[]>([]);
   const [stage, setStage] = useState<ApplicantStage>('APPLIED');
   const applicantsQuery = useApplicants(summary?.postId, stage);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -131,11 +140,18 @@ const RecruitPage = () => {
   const applicants = applicantsQuery.data;
   const counts = applicants?.counts ?? summary.applicationCounts;
   const visible = (applicants?.items ?? []).filter(
-    (applicant) => roleJob === ALL_ROLES || applicant.role === roleJob,
+    (applicant) => roleJobs.length === 0 || roleJobs.includes(applicant.role),
   );
   const selected = visible.find(
     (applicant) => applicant.applicationId === selectedId,
   );
+  const totalApplicants = STAGES.reduce(
+    (sum, value) => sum + (counts[value] ?? 0),
+    0,
+  );
+  // 이 단계에 지원자는 있는데 역할 필터로 모두 가려짐
+  const isHiddenByRole =
+    roleJobs.length > 0 && (applicants?.items.length ?? 0) > 0;
   const hasInterview = post?.hasInterview ?? true;
   const isOpen = summary.status === 'OPEN';
 
@@ -242,23 +258,20 @@ const RecruitPage = () => {
                 }))}
                 onChange={(event) => {
                   setPostId(Number(event.target.value));
-                  setRoleJob(ALL_ROLES);
+                  setRoleJobs([]);
                   setSelectedId(null);
                 }}
               />
             )}
-            <Select
-              aria-label="모집 역할"
-              value={roleJob}
-              options={[
-                { value: ALL_ROLES, label: '전체 역할' },
-                ...summary.roles.map((role) => ({
-                  value: role.role,
-                  label: `${JOB_LABEL[role.role]} · ${role.headcount}명`,
-                })),
-              ]}
-              onChange={(event) => {
-                setRoleJob(event.target.value as typeof roleJob);
+            <MultiFilterChip
+              label="역할"
+              options={summary.roles.map((role) => ({
+                value: role.role,
+                label: JOB_LABEL[role.role],
+              }))}
+              values={roleJobs}
+              onChange={(values) => {
+                setRoleJobs(values as Job[]);
                 setSelectedId(null);
               }}
             />
@@ -277,6 +290,17 @@ const RecruitPage = () => {
               />
               {POST_STATUS_LABEL[summary.status]}
               {summary.deadline && ` · ${formatDay(summary.deadline)} 마감`}
+              {summary.roles.length > 0 && (
+                <span className="font-normal text-fg-sub">
+                  {'· '}
+                  {summary.roles
+                    .map(
+                      (role) => `${JOB_LABEL[role.role]} ${role.headcount}명`,
+                    )
+                    .join(' · ')}{' '}
+                  모집
+                </span>
+              )}
             </span>
             <div className="ml-auto">
               <Dropdown
@@ -354,9 +378,27 @@ const RecruitPage = () => {
             지원자를 불러오는 중이에요…
           </p>
         ) : visible.length === 0 ? (
-          <p className="py-16 text-center text-sm leading-normal text-fg-sub">
-            {STAGE_LABEL[stage]} 단계에 지원자가 없어요
-          </p>
+          <div className="flex flex-col items-center gap-3 py-16 text-center">
+            <p className="text-sm leading-normal text-fg-sub">
+              {totalApplicants === 0
+                ? '아직 이 공고에 지원한 사람이 없어요'
+                : isHiddenByRole
+                  ? roleJobs.length === 1
+                    ? `${JOB_LABEL[roleJobs[0]]} 지원자가 없어요`
+                    : '고른 역할의 지원자가 없어요'
+                  : EMPTY_STAGE_TEXT[stage]}
+            </p>
+            {totalApplicants === 0 && isOpen && (
+              <Button variant="outline" onClick={() => void copyLink()}>
+                공고 링크 복사
+              </Button>
+            )}
+            {totalApplicants > 0 && isHiddenByRole && (
+              <Button variant="outline" onClick={() => setRoleJobs([])}>
+                필터 초기화
+              </Button>
+            )}
+          </div>
         ) : (
           <table className="w-full table-fixed text-[13px] leading-normal">
             <thead>
