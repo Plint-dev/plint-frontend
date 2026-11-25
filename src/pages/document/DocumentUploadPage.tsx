@@ -39,7 +39,7 @@ const DocumentUploadPage = () => {
   const projectIdRef = useRef<number | null>(null);
   const [duplicate, setDuplicate] = useState<DuplicateCheck | null>(null);
 
-  // 같은 팀에 같은 이름의 프로젝트가 있으면 새로 만들기 전에 물어봄 (뒤로가기 · 다시 들어와 같은 기획서를 또 올리는 경우)
+  // 같은 팀에 같은 이름의 프로젝트가 있으면 만들지 않고 안내 (TC-18). 숨긴 프로젝트는 목록에 없어 서버 409 문구로
   const beforeCreate = useCallback(
     (name: string) => {
       const existing = (projectsQuery.data ?? []).find((project) =>
@@ -108,22 +108,16 @@ const DocumentUploadPage = () => {
         onAnalyzed={handleAnalyzed}
         beforeCreate={beforeCreate}
       />
+      {/* 같은 팀에 같은 이름은 만들 수 없음 (TC-18, 서버도 409로 막음). 이름을 바꾸거나 기존 프로젝트에 새 버전으로 */}
       <ConfirmDialog
         isOpen={duplicate !== null}
         title={`'${duplicate?.name ?? ''}' 프로젝트가 이미 있어요`}
-        description="새로 만들면 같은 이름의 프로젝트가 하나 더 생겨요. 기획서를 고쳤다면 기존 프로젝트에서 새 버전으로 올려 주세요."
-        confirmLabel="새로 만들기"
-        onConfirm={() => closeDuplicate(true)}
+        description="같은 이름으로는 프로젝트를 만들 수 없어요. 이름을 바꾸거나, 기획서를 고쳤다면 기존 프로젝트에서 새 버전으로 올려 주세요."
+        confirmLabel="기존 프로젝트로 가기"
+        cancelLabel="이름 바꾸기"
+        onConfirm={goToExisting}
         onCancel={() => closeDuplicate(false)}
-      >
-        <button
-          type="button"
-          onClick={goToExisting}
-          className="cursor-pointer self-start text-sm leading-normal font-medium text-primary hover:underline"
-        >
-          기존 프로젝트로 가기
-        </button>
-      </ConfirmDialog>
+      />
     </>
   );
 };
