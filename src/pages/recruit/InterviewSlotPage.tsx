@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 
+import LoadingText from '@/components/recruit/LoadingText';
 import FormCard, { FIELD_LABEL_CLASS } from '@/components/recruit/FormCard';
 import {
   formatDayWithWeekday,
@@ -91,7 +92,9 @@ const InterviewSlotPage = () => {
   const isSending = openInterviewSlots.isPending;
 
   if (Number.isNaN(applicationId)) return <Navigate to="/recruit" replace />;
-  if (applicationQuery.isPending) return null;
+  if (applicationQuery.isPending) {
+    return <LoadingText>지원서를 불러오는 중이에요…</LoadingText>;
+  }
   if (applicationQuery.isError) {
     return (
       <div className="flex flex-col items-center gap-3 py-20 text-center">

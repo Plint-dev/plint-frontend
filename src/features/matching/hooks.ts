@@ -49,6 +49,13 @@ export const useTeamPosts = (teamId: number) =>
     queryFn: () => matchingApi.getTeamPosts(teamId),
   });
 
+// 모집 공고 신고
+export const useReportPost = () =>
+  useMutation({
+    mutationFn: (postId: number) =>
+      matchingApi.reportPost(postId, { reason: null }),
+  });
+
 // MAT-04 (postId가 없으면 받지 않음: 새 공고 작성)
 export const useJobPost = (postId: number | undefined) =>
   useQuery({

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import LoadingText from '@/components/recruit/LoadingText';
 import ApplicantPanel from '@/components/recruit/ApplicantPanel';
 import {
   formatDay,
@@ -88,7 +89,9 @@ const RecruitPage = () => {
     </h1>
   );
 
-  if (postsQuery.isPending) return null;
+  if (postsQuery.isPending) {
+    return <LoadingText>공고를 불러오는 중이에요…</LoadingText>;
+  }
   if (postsQuery.isError) {
     return (
       <div className="flex flex-col gap-6">
@@ -410,7 +413,8 @@ const RecruitPage = () => {
           key={selected.applicationId}
           applicationId={selected.applicationId}
           hasInterview={hasInterview}
-          isMoving={changeStage.isPending}
+          // 공고 상세(면접 여부)를 받기 전에는 다음 단계를 잘못 고를 수 있어 막음
+          isMoving={changeStage.isPending || !post}
           isAddingNote={addNote.isPending}
           onClose={() => setSelectedId(null)}
           onAddNote={(body, onDone) =>

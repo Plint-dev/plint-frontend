@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import LoadingText from '@/components/recruit/LoadingText';
 import { formatDayWithWeekday } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -113,7 +114,9 @@ const MyApplicationsPage = () => {
     );
   }
   const applications = applicationsQuery.data;
-  if (!applications) return null;
+  if (!applications) {
+    return <LoadingText>지원 현황을 불러오는 중이에요…</LoadingText>;
+  }
 
   // 합격하면 취소할 수 없고(MATCH_409_ALREADY_ACCEPTED), 불합격은 취소할 게 없음
   const canCancel = (application: MyApplication) =>

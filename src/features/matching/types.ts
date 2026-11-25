@@ -65,6 +65,15 @@ export interface JobPostStatusResponse {
   status: PostStatus;
 }
 
+// 모집 공고 신고
+export interface JobPostReportRequest {
+  reason: string | null;
+}
+
+export interface JobPostReportResponse {
+  reportId: number;
+}
+
 // MAT-02 우리 팀 공고 (임시 저장 포함, 최근 순)
 export interface TeamJobPost {
   postId: number;

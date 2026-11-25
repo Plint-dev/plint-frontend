@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
+import LoadingText from '@/components/recruit/LoadingText';
 import ChoiceChips from '@/components/recruit/ChoiceChips';
 import FormCard, { FIELD_LABEL_CLASS } from '@/components/recruit/FormCard';
 import PostingSummary from '@/components/recruit/PostingSummary';
@@ -611,7 +612,9 @@ const RecruitPostPage = () => {
   const postQuery = useJobPost(postId);
 
   if (postId === undefined) return <RecruitPostForm initialStep={1} />;
-  if (postQuery.isPending) return null;
+  if (postQuery.isPending) {
+    return <LoadingText>공고를 불러오는 중이에요…</LoadingText>;
+  }
   if (postQuery.isError) {
     return (
       <div className="flex flex-col items-center gap-3 py-20 text-center">

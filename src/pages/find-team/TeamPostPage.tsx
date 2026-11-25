@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 
+import LoadingText from '@/components/recruit/LoadingText';
 import PostingSummary from '@/components/recruit/PostingSummary';
 import { formatDay } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import PageTop from '@/components/layout/PageTop';
 import BackLink from '@/components/ui/BackLink';
-import { useJobPost } from '@/features/matching/hooks';
+import { useJobPost, useReportPost } from '@/features/matching/hooks';
 import { getErrorMessage } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
 
@@ -33,13 +35,17 @@ const TeamPostPage = () => {
   const { postId } = useParams();
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const showApiError = useApiErrorToast();
+  const reportPost = useReportPost();
   const [isReportOpen, setIsReportOpen] = useState(false);
   const id = Number(postId);
   const postQuery = useJobPost(Number.isNaN(id) ? undefined : id);
   const post = postQuery.data;
 
   if (Number.isNaN(id)) return <Navigate to="/find-team" replace />;
-  if (postQuery.isPending) return null;
+  if (postQuery.isPending) {
+    return <LoadingText>공고를 불러오는 중이에요…</LoadingText>;
+  }
   if (!post) {
     return (
       <div className="flex flex-col items-center gap-3 py-20 text-center">
@@ -147,13 +153,24 @@ const TeamPostPage = () => {
         type="danger"
         title="이 공고를 신고할까요?"
         description="허위 · 부적절한 공고로 운영팀에 알려요. 신고한 사실은 팀에 알리지 않아요."
-        confirmLabel="신고"
-        onConfirm={() => {
-          // TODO: 공고 신고 API 연결
-          setIsReportOpen(false);
-          showToast({ message: '신고를 접수했어요' });
+        confirmLabel={reportPost.isPending ? '신고하는 중…' : '신고'}
+        isConfirmDisabled={reportPost.isPending}
+        onConfirm={() =>
+          // 사유 입력칸이 없어 reason은 null. 이미 신고함(409) · 없는 공고(404) · 우리 팀 공고(403)는 서버 문구로
+          reportPost.mutate(post.postId, {
+            onSuccess: () => {
+              setIsReportOpen(false);
+              showToast({ message: '신고를 접수했어요' });
+            },
+            onError: (error) => {
+              setIsReportOpen(false);
+              showApiError(error);
+            },
+          })
+        }
+        onCancel={() => {
+          if (!reportPost.isPending) setIsReportOpen(false);
         }}
-        onCancel={() => setIsReportOpen(false)}
       />
     </div>
   );

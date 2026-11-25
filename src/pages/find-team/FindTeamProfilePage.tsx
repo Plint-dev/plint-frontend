@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
+import LoadingText from '@/components/recruit/LoadingText';
 import ChoiceChips from '@/components/recruit/ChoiceChips';
 import FormCard, { FIELD_LABEL_CLASS } from '@/components/recruit/FormCard';
 import TagInput from '@/components/recruit/TagInput';
@@ -371,7 +372,9 @@ const FindTeamProfilePage = () => {
       </div>
     );
   }
-  if (!profileQuery.data) return null;
+  if (!profileQuery.data) {
+    return <LoadingText>프로필을 불러오는 중이에요…</LoadingText>;
+  }
   if (editId === null) {
     return (
       <ProfileForm
@@ -380,7 +383,9 @@ const FindTeamProfilePage = () => {
       />
     );
   }
-  if (!applicantsQuery.data) return null;
+  if (!applicantsQuery.data) {
+    return <LoadingText>프로필을 불러오는 중이에요…</LoadingText>;
+  }
   const applicant = applicantsQuery.data.find(
     (item) => item.profileId === editId,
   );

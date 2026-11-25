@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 
+import LoadingText from '@/components/recruit/LoadingText';
 import FormCard from '@/components/recruit/FormCard';
 import { WORK_TYPE_LABEL } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
@@ -322,7 +323,7 @@ const ApplyPage = () => {
     myApplicationsQuery.isPending ||
     (draftId !== undefined && draftQuery.isPending)
   ) {
-    return null;
+    return <LoadingText>지원서를 불러오는 중이에요…</LoadingText>;
   }
   // 프로필이 지원서에 그대로 붙어서 먼저 만들어야 함 (MATCH_400_PROFILE_REQUIRED)
   if (!profile.exists) {
