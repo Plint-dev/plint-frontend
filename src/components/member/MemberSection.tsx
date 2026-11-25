@@ -6,15 +6,19 @@ import InviteTable from '@/components/member/InviteTable';
 import MemberFormModal from '@/components/member/MemberFormModal';
 import MemberTable from '@/components/member/MemberTable';
 import {
+  FIELD_OPTIONS,
   INVITE_EMAIL_ERROR,
+  JOB_OPTIONS,
   LAST_ADMIN_REASON,
+  ROLE_FILTER_OPTIONS,
 } from '@/components/member/memberLabels';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
-import PageTop from '@/components/layout/PageTop';
 import CreateButton from '@/components/ui/CreateButton';
+import MultiFilterChip from '@/components/ui/MultiFilterChip';
+import Pagination from '@/components/ui/Pagination';
 import { meQuery } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
 import { issueKeys } from '@/features/issue/hooks';
@@ -32,6 +36,7 @@ import {
 import { getErrorMessage, isApiError } from '@/lib/apiError';
 import { daysLeftUntil } from '@/lib/date';
 import { canManageMembers } from '@/lib/permission';
+import { scrollPageTop } from '@/lib/scrollPageTop';
 import { useTeamStore } from '@/store/teamStore';
 
 import type { InviteAction } from '@/components/member/InviteTable';
@@ -42,12 +47,16 @@ import type {
   TeamMember,
 } from '@/features/team/types';
 
+// 멤버 표 한 쪽 인원 (고르지 않고 고정)
+const MEMBER_PAGE_SIZE = 10;
+
 type ConfirmAction = Exclude<MemberAction, 'EDIT_JOBS'>;
 
 const CONFIRM_TEXT: Record<
   ConfirmAction,
   {
-    title: string;
+    // 이름이 제목에 들어가면 함수 (아래 이름 상자는 뺌)
+    title: string | ((name: string) => string);
     description?: string;
     confirmLabel: string;
     danger?: boolean;
@@ -60,13 +69,13 @@ const CONFIRM_TEXT: Record<
   },
   REVOKE_ADMIN: { title: '관리자 권한을 해제할까요?', confirmLabel: '해제' },
   TRANSFER_OWNER: {
-    title: '정말 대표 관리자 권한을 위임하시겠습니까?',
-    description: '본인은 관리자 권한으로 변경됩니다.',
+    title: (name) => `${name} 님에게 대표 관리자를 위임할까요?`,
+    description: '위임하면 내 권한은 관리자로 바뀌어요.',
     confirmLabel: '위임',
   },
   REMOVE: {
-    title: '팀에서 내보낼까요?',
-    description: '이 멤버는 더 이상 팀의 기획서 · 이슈를 볼 수 없어요.',
+    title: (name) => `${name} 님을 팀에서 내보낼까요?`,
+    description: '이 멤버는 더 이상 팀의 기획서를 볼 수 없어요.',
     confirmLabel: '내보내기',
     danger: true,
   },
@@ -131,8 +140,8 @@ const copyLater = async (text: Promise<string>) => {
   await navigator.clipboard.writeText(await text);
 };
 
-// 15a 멤버 · 역할 · 15b 멤버 초대 · 15d 멤버 메뉴 (대표 관리자) · 15e 보기 전용
-const MemberPage = () => {
+// 15a 멤버 · 역할 · 15b 멤버 초대 · 15d 멤버 메뉴 (대표 관리자) · 15e 보기 전용 (팀 설정의 탭)
+const MemberSection = () => {
   const { team } = useMember();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -169,6 +178,12 @@ const MemberPage = () => {
     action: ConfirmAction;
     member: TeamMember;
   } | null>(null);
+  // 표 위 검색 · 필터 (비면 거르지 않음. 여러 개 고르면 그중 하나라도 맞으면)
+  const [query, setQuery] = useState('');
+  const [roles, setRoles] = useState<string[]>([]);
+  const [jobs, setJobs] = useState<string[]>([]);
+  const [fields, setFields] = useState<string[]>([]);
+  const [page, setPage] = useState(1);
 
   if (membersQuery.isPending) return null;
   if (membersQuery.isError && !membersQuery.data) {
@@ -185,6 +200,41 @@ const MemberPage = () => {
   }
 
   const members = membersQuery.data;
+  const keyword = query.trim().toLowerCase();
+  const isFiltering =
+    keyword !== '' || roles.length + jobs.length + fields.length > 0;
+  const shownMembers = members.filter(
+    (member) =>
+      (keyword === '' || member.name.toLowerCase().includes(keyword)) &&
+      (roles.length === 0 || roles.includes(member.role)) &&
+      (jobs.length === 0 || member.jobs.some((job) => jobs.includes(job))) &&
+      (fields.length === 0 ||
+        member.fields.some((field) => fields.includes(field))),
+  );
+  const resetFilters = () => {
+    setQuery('');
+    setRoles([]);
+    setJobs([]);
+    setFields([]);
+    setPage(1);
+  };
+  // 거르는 조건이 바뀌면 첫 쪽부터
+  const changeFilter =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      set(value);
+      setPage(1);
+    };
+  const totalPages = Math.max(
+    1,
+    Math.ceil(shownMembers.length / MEMBER_PAGE_SIZE),
+  );
+  // 내보내기 등으로 줄어 마지막 쪽이 사라지면 남은 마지막 쪽
+  const shownPage = Math.min(page, totalPages);
+  const pageMembers = shownMembers.slice(
+    (shownPage - 1) * MEMBER_PAGE_SIZE,
+    shownPage * MEMBER_PAGE_SIZE,
+  );
   const invites = canManage
     ? (invitesQuery.data ?? []).filter((invite) =>
         INVITE_STATUSES.includes(invite.status),
@@ -378,27 +428,67 @@ const MemberPage = () => {
   const confirmText = confirm && CONFIRM_TEXT[confirm.action];
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageTop>
-        <div className="flex items-center justify-between">
-          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-            멤버 · 역할
-          </h1>
-          {canManage && (
-            // 초대는 '추가'가 아니라 문구는 동사 그대로 (초대 중 목록에 한 줄 더함)
-            <CreateButton onClick={() => setIsInviteOpen(true)}>
-              멤버 초대
-            </CreateButton>
-          )}
-        </div>
-      </PageTop>
+    <div className="flex flex-col gap-4">
+      {/* 필터는 왼쪽, 검색 · 멤버 초대는 오른쪽 */}
+      <div className="flex flex-wrap items-center gap-2">
+        <MultiFilterChip
+          label="권한"
+          options={ROLE_FILTER_OPTIONS}
+          values={roles}
+          onChange={changeFilter(setRoles)}
+        />
+        <MultiFilterChip
+          label="직무"
+          options={JOB_OPTIONS}
+          values={jobs}
+          onChange={changeFilter(setJobs)}
+        />
+        <MultiFilterChip
+          label="분야"
+          options={FIELD_OPTIONS}
+          values={fields}
+          onChange={changeFilter(setFields)}
+        />
+        <input
+          type="search"
+          aria-label="멤버 검색"
+          placeholder="이름 검색"
+          value={query}
+          onChange={(event) => changeFilter(setQuery)(event.target.value)}
+          className="ml-auto h-10 w-[220px] rounded-[10px] border border-input-border bg-surface px-3 text-[13px] leading-normal outline-none placeholder:text-fg-sub focus:border-primary"
+        />
+        {canManage && (
+          // 초대는 '추가'가 아니라 문구는 동사 그대로 (초대 중 목록에 한 줄 더함)
+          <CreateButton onClick={() => setIsInviteOpen(true)}>
+            멤버 초대
+          </CreateButton>
+        )}
+      </div>
 
       <MemberTable
-        members={members}
-        myMemberId={team.memberId}
+        members={pageMembers}
         canManage={canManage}
         onAction={handleMemberAction}
       />
+
+      <Pagination
+        page={shownPage}
+        totalPages={totalPages}
+        onChange={(nextPage) => {
+          setPage(nextPage);
+          scrollPageTop();
+        }}
+        className="justify-center"
+      />
+
+      {isFiltering && shownMembers.length === 0 && (
+        <div className="flex flex-col items-center gap-3 py-12 text-[13px] leading-normal">
+          <p className="text-fg-sub">조건에 맞는 멤버가 없어요.</p>
+          <Button variant="outline" size="sm" onClick={resetFilters}>
+            필터 초기화
+          </Button>
+        </div>
+      )}
 
       {canManage && invitesQuery.isError && !invitesQuery.data && (
         <div className="flex items-center gap-3 pt-6 text-[13px] leading-normal">
@@ -466,7 +556,7 @@ const MemberPage = () => {
       {editTarget && (
         <MemberFormModal
           mode="edit"
-          title={`${editTarget.name} · 직무 · 분야 수정`}
+          title={`${editTarget.name} 님의 직무 · 분야 수정`}
           initialValues={editTarget}
           onClose={() => setEditTarget(null)}
           onSubmit={handleEdit}
@@ -476,9 +566,17 @@ const MemberPage = () => {
       <ConfirmDialog
         isOpen={Boolean(confirm)}
         type={confirmText?.danger ? 'danger' : 'default'}
-        title={confirmText?.title ?? ''}
+        title={
+          typeof confirmText?.title === 'function'
+            ? confirmText.title(confirm?.member.name ?? '')
+            : (confirmText?.title ?? '')
+        }
         description={confirmText?.description}
-        target={confirm?.member.name}
+        target={
+          typeof confirmText?.title === 'function'
+            ? undefined
+            : confirm?.member.name
+        }
         confirmLabel={confirmText?.confirmLabel}
         isConfirmDisabled={manageMember.isPending}
         onConfirm={applyConfirm}
@@ -515,4 +613,4 @@ const MemberPage = () => {
   );
 };
 
-export default MemberPage;
+export default MemberSection;

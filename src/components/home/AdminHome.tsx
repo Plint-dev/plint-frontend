@@ -4,6 +4,7 @@ import DecisionList from '@/components/home/DecisionList';
 import HomeHeading from '@/components/home/HomeHeading';
 import HomeSection from '@/components/home/HomeSection';
 import SetupPanel from '@/components/home/SetupPanel';
+import { teamSettingPath } from '@/components/layout/menu';
 import Button from '@/components/ui/Button';
 
 import type { SetupStep } from '@/components/home/SetupPanel';
@@ -83,7 +84,7 @@ const AdminHome = ({
           description: '팀원을 초대했어요',
           isDone: true,
           actionLabel: '멤버 · 역할 보기',
-          onAction: () => navigate('/members'),
+          onAction: () => navigate(teamSettingPath('MEMBER')),
         }
       : {
           key: 'invite',
@@ -91,7 +92,7 @@ const AdminHome = ({
           description: '초대 링크를 보내면 바로 합류해요',
           isDone: false,
           actionLabel: '팀원 초대하기',
-          onAction: () => navigate('/members'),
+          onAction: () => navigate(teamSettingPath('MEMBER')),
         },
     (home ? isStepDone('TEAM_NAME') : isTeamNamed)
       ? {
@@ -100,7 +101,7 @@ const AdminHome = ({
           description: `${teamName} 팀이에요.`,
           isDone: true,
           actionLabel: '팀 규칙 보기',
-          onAction: () => navigate('/team-rules'),
+          onAction: () => navigate(teamSettingPath('RULE')),
         }
       : {
           key: 'teamName',

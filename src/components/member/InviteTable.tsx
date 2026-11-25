@@ -1,5 +1,4 @@
-import ChipToggleGroup from '@/components/member/ChipToggleGroup';
-import { FIELD_OPTIONS, jobsLabel } from '@/components/member/memberLabels';
+import { fieldsLabel, jobsLabel } from '@/components/member/memberLabels';
 import { cn } from '@/lib/cn';
 
 import type { TeamInvite } from '@/features/team/types';
@@ -37,19 +36,19 @@ const InviteTable = ({
   busyInviteIds,
   onAction,
 }: InviteTableProps) => (
-  <table className="w-full table-fixed text-[13px] leading-normal">
+  <table className="w-full table-fixed text-[13px] leading-normal [&_:is(th,td):not(:first-child,:last-child)]:px-3 [&_:is(th,td):not(:first-child,:last-child)]:text-center">
     <thead>
       <tr className="border-b border-line text-left text-xs text-fg-sub">
-        <th scope="col" className="w-[234px] px-4 py-3 font-normal">
+        <th scope="col" className="w-[234px] px-4 py-3 font-semibold">
           이메일
         </th>
-        <th scope="col" className="w-[182px] py-3 font-normal">
+        <th scope="col" className="py-3 font-semibold">
           직무
         </th>
-        <th scope="col" className="py-3 font-normal">
+        <th scope="col" className="py-3 font-semibold">
           분야
         </th>
-        <th scope="col" className="w-[200px] py-3 font-normal">
+        <th scope="col" className="w-[200px] py-3 font-semibold">
           상태
         </th>
         <th scope="col" className="w-[150px] py-3">
@@ -73,15 +72,21 @@ const InviteTable = ({
               {label}
             </td>
             <td className="truncate py-3">{jobsLabel(invite.jobs)}</td>
-            <td className="py-3">
-              <ChipToggleGroup
-                label={`${label} 분야`}
-                options={FIELD_OPTIONS}
-                values={invite.fields}
-              />
+            <td
+              className={cn(
+                'truncate py-3',
+                invite.fields.length === 0 && 'text-fg-muted',
+              )}
+            >
+              {fieldsLabel(invite.fields) || '-'}
             </td>
             <td className="py-3">
-              <span className={cn('flex items-center gap-1.5', style.text)}>
+              <span
+                className={cn(
+                  'flex items-center justify-center gap-1.5',
+                  style.text,
+                )}
+              >
                 <span
                   aria-hidden="true"
                   className={cn('size-1.5 rounded-full', style.dot)}

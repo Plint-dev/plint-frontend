@@ -1,3 +1,5 @@
+import { teamSettingPath } from '@/components/layout/menu';
+
 import type { NotificationLink } from '@/features/notification/types';
 
 export interface NotificationTarget {
@@ -28,7 +30,7 @@ export const toNotificationTarget = (
     case 'ISSUES':
       return { path: '/issues' };
     case 'TEAM_RULES':
-      return { path: '/team-rules' };
+      return { path: teamSettingPath('RULE') };
     case 'TASK_UPDATE':
       return { path: '/tasks/updates' };
     case 'TASK':
@@ -38,7 +40,7 @@ export const toNotificationTarget = (
     case 'FEEDBACK':
       return { path: '/feedback' };
     case 'TEAM_MEMBERS':
-      return { path: '/members' };
+      return { path: teamSettingPath('MEMBER') };
     case 'APPLICANT':
       return { path: '/recruit' };
     case 'MY_APPLICATION':

@@ -1,6 +1,7 @@
 import { canSeeMenu } from '@/lib/permission';
 import { JOB, MENU } from '@/types/code';
 
+import type { TeamSettingTab } from '@/lib/permission';
 import type { Job, Menu } from '@/types/code';
 
 export type MenuKey =
@@ -11,8 +12,6 @@ export type MenuKey =
   | 'task'
   | 'schedule'
   | 'feedback'
-  | 'teamRule'
-  | 'member'
   | 'project'
   | 'recruit'
   | 'setting'
@@ -22,10 +21,11 @@ export interface MenuItem {
   key: MenuKey;
   label: string;
   path: string;
-  // 서버 메뉴 키 (GET /me의 menus). 서버 메뉴가 없는 팀원 모집 · 팀 설정은 isOwnerOnly, 프로젝트 관리는 isAdminOnly로
+  // 서버 메뉴 키 (GET /me의 menus). 서버 메뉴가 없는 팀원 모집은 isOwnerOnly, 프로젝트 관리는 isAdminOnly, 팀 설정은 isTeamSetting(안의 탭 기준)으로
   menu?: Menu;
   isOwnerOnly?: boolean;
   isAdminOnly?: boolean;
+  isTeamSetting?: boolean;
   // 팀 메뉴 권한과 상관없이 모두에게 (마이페이지)
   isEveryone?: boolean;
   // plannerLabel: 기획 직무에게만 다르게 보이는 이름 (원문 검토 / 그 외 원문 확인)
@@ -113,18 +113,6 @@ export const MENU_GROUPS: MenuGroup[] = [
     label: '팀',
     items: [
       {
-        key: 'teamRule',
-        label: '팀 규칙',
-        path: '/team-rules',
-        menu: MENU.TEAM_RULE,
-      },
-      {
-        key: 'member',
-        label: '멤버 · 역할',
-        path: '/members',
-        menu: MENU.MEMBER,
-      },
-      {
         key: 'recruit',
         label: '팀원 모집',
         path: '/recruit',
@@ -134,7 +122,7 @@ export const MENU_GROUPS: MenuGroup[] = [
         key: 'setting',
         label: '팀 설정',
         path: '/settings',
-        isOwnerOnly: true,
+        isTeamSetting: true,
       },
     ],
   },
@@ -171,3 +159,13 @@ export const getSwitchPath = (pathname: string) => {
   if (!item) return '/';
   return item.children?.[0].path ?? item.path;
 };
+
+// 주소의 ?tab= 값 (알림 · 홈에서 탭을 골라 들어옴)
+export const TEAM_SETTING_TAB_PARAM: Record<TeamSettingTab, string> = {
+  RULE: 'rules',
+  MEMBER: 'members',
+  INFO: 'info',
+};
+
+export const teamSettingPath = (tab: TeamSettingTab) =>
+  `/settings?tab=${TEAM_SETTING_TAB_PARAM[tab]}`;

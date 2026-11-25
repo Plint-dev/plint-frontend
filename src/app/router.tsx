@@ -29,7 +29,6 @@ import TeamPostPage from '@/pages/find-team/TeamPostPage';
 import HomePage from '@/pages/home/HomePage';
 import IssueDetailPage from '@/pages/issue/IssueDetailPage';
 import IssueListPage from '@/pages/issue/IssueListPage';
-import MemberPage from '@/pages/member/MemberPage';
 import MyPage from '@/pages/mypage/MyPage';
 import ProjectManagePage from '@/pages/member/ProjectManagePage';
 import TeamSettingPage from '@/pages/member/TeamSettingPage';
@@ -44,12 +43,12 @@ import SchedulePage from '@/pages/schedule/SchedulePage';
 import TaskDetailPage from '@/pages/task/TaskDetailPage';
 import TaskListPage from '@/pages/task/TaskListPage';
 import TaskUpdatePage from '@/pages/task/TaskUpdatePage';
-import TeamRulePage from '@/pages/team-rule/TeamRulePage';
 import AdminNoticeEditPage from '@/pages/admin/AdminNoticeEditPage';
 import AdminNoticeListPage from '@/pages/admin/AdminNoticeListPage';
 import AdminNoticeNewPage from '@/pages/admin/AdminNoticeNewPage';
 import AdminServiceFeedbackListPage from '@/pages/admin/AdminServiceFeedbackListPage';
 import { canUploadDocument, isPlanner } from '@/lib/permission';
+import { teamSettingPath } from '@/components/layout/menu';
 import { MENU } from '@/types/code';
 
 // 화면 번호는 Figma '와이어프레임_세부 화면' 기준
@@ -162,17 +161,6 @@ const router = createBrowserRouter([
                   { path: '/feedback/upload', element: <FeedbackUploadPage /> },
                 ],
               },
-              {
-                element: <RequireMenu menu={MENU.TEAM_RULE} />,
-                children: [{ path: '/team-rules', element: <TeamRulePage /> }],
-              },
-
-              // 15 멤버 · 역할 · 팀 설정
-              {
-                element: <RequireMenu menu={MENU.MEMBER} />,
-                children: [{ path: '/members', element: <MemberPage /> }],
-              },
-
               // 15 프로젝트 관리 (관리자. 추가 · 숨김 · 삭제는 화면 안에서 관리자 + 기획만)
               {
                 element: <RequireMenu isAdminOnly />,
@@ -181,10 +169,19 @@ const router = createBrowserRouter([
                 ],
               },
 
-              // 15 팀 설정 (대표 관리자. 팀 정보 · 팀 해체)
+              // 14 팀 규칙 · 15 멤버 · 역할 · 팀 설정 (한 화면의 탭. 볼 수 있는 탭이 하나라도 있으면. 팀 정보 · 팀 해체는 대표 관리자)
               {
-                element: <RequireMenu isOwnerOnly />,
+                element: <RequireMenu isTeamSetting />,
                 children: [{ path: '/settings', element: <TeamSettingPage /> }],
+              },
+              // 예전 주소 · 북마크는 팀 설정의 해당 탭으로
+              {
+                path: '/team-rules',
+                element: <Navigate to={teamSettingPath('RULE')} replace />,
+              },
+              {
+                path: '/members',
+                element: <Navigate to={teamSettingPath('MEMBER')} replace />,
               },
 
               // 17 팀원 모집 (대표 관리자만)

@@ -10,6 +10,13 @@ export const ROLE_LABEL: Record<TeamRole, string> = {
   PROPOSER: '',
 };
 
+// 멤버 표 권한 필터 (일반 멤버는 '멤버'로 고름)
+export const ROLE_FILTER_OPTIONS: { value: TeamRole; label: string }[] = [
+  { value: 'OWNER', label: ROLE_LABEL.OWNER },
+  { value: 'ADMIN', label: ROLE_LABEL.ADMIN },
+  { value: 'PROPOSER', label: '멤버' },
+];
+
 // 초대 창 이메일 칸 오류 (화면 검사 · 서버 응답 같은 문구)
 export const INVITE_EMAIL_ERROR = {
   INVALID: '올바른 이메일 주소를 입력해 주세요.',
@@ -34,3 +41,9 @@ export const FIELD_OPTIONS = (Object.keys(FIELD_LABEL) as Field[]).map(
 
 export const jobsLabel = (jobs: Job[]) =>
   jobs.map((job) => JOB_LABEL[job]).join(', ');
+
+// 표의 분야 칸 (직무 칸과 같은 글자 모양, 정해진 순서로). 없으면 빈 글자
+export const fieldsLabel = (fields: Field[]) =>
+  FIELD_OPTIONS.filter((option) => fields.includes(option.value))
+    .map((option) => option.label)
+    .join(', ');

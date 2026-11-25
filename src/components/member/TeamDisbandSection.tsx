@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Input from '@/components/ui/Input';
 import useToast from '@/components/ui/useToast';
@@ -61,35 +60,25 @@ const TeamDisbandSection = ({ teamId, teamName }: TeamDisbandSectionProps) => {
 
   return (
     <>
-      {/* 팀 정보 맨 아래 빨간 바탕 박스 */}
-      <section
-        aria-label="팀 해체"
-        className="flex items-center justify-between gap-4 rounded-xl bg-danger-soft p-5"
-      >
-        <div className="flex flex-col gap-1 leading-normal">
-          <p className="text-[15px] font-semibold text-danger">팀 해체</p>
-          <p className="text-[13px] text-fg-sub">
-            멤버 전원에게 알리고, 보내 둔 초대와 팀원 모집 공고가 닫혀요.
-            해체하면 되돌릴 수 없어요.
-          </p>
-        </div>
-        <Button
-          variant="danger"
-          className="shrink-0"
+      {/* 화면 오른쪽 맨 아래에 고정한 작은 글자 버튼 (팀 정보 탭에서만 보임) (자주 쓰지 않아 눈에 띄지 않게). 확인 창에서 팀 이름을 입력해야 해체 */}
+      <div className="fixed right-8 bottom-6">
+        <button
+          type="button"
           onClick={() => {
             setTypedName('');
             setIsOpen(true);
           }}
+          className="cursor-pointer text-[13px] leading-normal text-fg-muted underline-offset-2 hover:text-danger hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          팀 해체
-        </Button>
-      </section>
+          팀 해체하기
+        </button>
+      </div>
 
       <ConfirmDialog
         isOpen={isOpen}
         type="danger"
-        title="팀을 해체할까요?"
-        description="해체하면 되돌릴 수 없어요. 멤버 모두 이 팀의 프로젝트 · 기획서 · 이슈 · 태스크를 더 볼 수 없어요."
+        title={`'${teamName}' 팀을 해체할까요?`}
+        description="모든 멤버가 이 팀의 자료를 더 볼 수 없고, 보낸 초대와 팀원 모집 공고도 닫혀요. 해체하면 되돌릴 수 없어요."
         confirmLabel="해체"
         isConfirmDisabled={disbandTeam.isPending || !isNameTyped}
         onConfirm={handleDisband}

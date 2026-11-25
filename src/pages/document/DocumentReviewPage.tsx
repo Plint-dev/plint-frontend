@@ -48,6 +48,7 @@ import { getErrorMessage, isApiError } from '@/lib/apiError';
 import { canAddRequirement, canUploadDocument } from '@/lib/permission';
 import { REVIEW_FIELD_LABEL } from '@/mocks/review';
 import { useTeamStore } from '@/store/teamStore';
+import { useRuleRecheckStore } from '@/store/ruleRecheckStore';
 import { JOB } from '@/types/code';
 
 import type { IssueStatusTab } from '@/components/review/IssueList';
@@ -281,6 +282,10 @@ const DocumentReviewPage = () => {
   const [panelWidth, setPanelWidth] = useState(PANEL_MIN_WIDTH + 40);
   const [isPanelCollapsed, setIsPanelCollapsed] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(() => !readGuideHidden());
+  // 팀 규칙 재검사로 화면이 잠긴 동안에는 안내 창을 띄우지 않음 (잠금 창 위로 올라오지 않게, 풀리면 띄움)
+  const isRuleRecheckLocked = useRuleRecheckStore(
+    (state) => state.lock !== null,
+  );
   // 원문이 바뀌어 다시 불러오는 중 (끝나면 쓰던 글 그대로 같은 문장에 다시 연결)
   const [isRelinking, setIsRelinking] = useState(false);
   const [overrides, setOverrides] = useState<Record<string, SentenceOverride>>(
@@ -993,7 +998,7 @@ const DocumentReviewPage = () => {
       </ReviewSidePanel>
 
       <ReviewGuideDialog
-        isOpen={isGuideOpen}
+        isOpen={isGuideOpen && !isRuleRecheckLocked}
         title={pageTitle}
         showsDimmedGuide={!isAdmin}
         onClose={closeGuide}
