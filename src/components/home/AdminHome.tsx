@@ -8,7 +8,6 @@ import { teamSettingPath } from '@/components/layout/menu';
 import Button from '@/components/ui/Button';
 
 import type { SetupStep } from '@/components/home/SetupPanel';
-import type { ReactNode } from 'react';
 import type {
   HomeHeadlineKind,
   HomeResponse,
@@ -26,8 +25,6 @@ interface AdminHomeProps {
   home: HomeResponse | null;
   // 프로젝트가 없을 때 팀 이름을 정했는지 (서버와 같은 기준: 기본 이름 "이름의 팀"에서 바꿈)
   isTeamNamed: boolean;
-  // 제목 바로 아래 안내 (보이는 프로젝트 없이 숨긴 프로젝트만 있을 때)
-  notice?: ReactNode;
 }
 
 const getHeadline = (
@@ -51,7 +48,6 @@ const AdminHome = ({
   project,
   home,
   isTeamNamed,
-  notice,
 }: AdminHomeProps) => {
   const navigate = useNavigate();
   const decisions = home?.issuesToDecide ?? [];
@@ -126,7 +122,6 @@ const AdminHome = ({
               : '기획서가 올라오면 결정할 이슈를 여기서 볼 수 있어요.'
           }
         />
-        {notice}
         {isOwner && <SetupPanel steps={steps} />}
       </div>
     );
