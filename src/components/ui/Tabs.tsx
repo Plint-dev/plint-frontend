@@ -1,11 +1,11 @@
 import { useRef } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 
 import { cn } from '@/lib/cn';
 
 interface TabItem {
   value: string;
-  label: string;
+  label: ReactNode;
 }
 
 interface TabsProps {

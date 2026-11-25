@@ -163,8 +163,6 @@ const ApplyForm = ({ post, profile, draft }: ApplyFormProps) => {
           <dd>{profile.roles.map((item) => JOB_LABEL[item]).join(', ')}</dd>
           <dt className="text-fg-sub">기술</dt>
           <dd>{profile.skills.join(', ') || '-'}</dd>
-          <dt className="text-fg-sub">가능한 시간</dt>
-          <dd>{profile.availableHours ?? '-'}</dd>
           <dt className="text-fg-sub">근무 형태</dt>
           <dd>{profile.workType ? WORK_TYPE_LABEL[profile.workType] : '-'}</dd>
           {profile.portfolioUrl && (
@@ -264,7 +262,7 @@ const ApplyForm = ({ post, profile, draft }: ApplyFormProps) => {
         <dl className="grid grid-cols-[72px_1fr] gap-y-2 text-[13px] leading-normal">
           <dt className="text-fg-sub">수집 항목</dt>
           <dd>
-            이름, 이메일, 프로필(역할 · 기술 · 가능한 시간 · 근무 형태), 링크,
+            이름, 이메일, 프로필(역할 · 기술 · 근무 형태), 링크,
             질문 답변
           </dd>
           <dt className="text-fg-sub">목적</dt>
@@ -334,7 +332,7 @@ const ApplyPage = () => {
     return (
       <div className="flex flex-col items-center gap-3 py-20 text-center">
         <p className="text-sm text-fg-sub">
-          팀 찾기 프로필을 먼저 저장해 주세요. 지원서에 프로필이 그대로 붙어요.
+          지원용 프로필을 먼저 저장해 주세요. 지원서에 프로필이 그대로 붙어요.
         </p>
         <Button onClick={() => navigate('/find-team/profile')}>
           프로필 만들기
