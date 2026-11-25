@@ -20,6 +20,24 @@ interface SidebarProps {
   isAdmin: boolean;
 }
 
+// 다른 화면으로 나가는 링크 표시 (오른쪽 위 화살표)
+const OutsideIcon = () => (
+  <svg
+    aria-hidden="true"
+    width="14"
+    height="14"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className="text-fg-muted"
+  >
+    <path d="M5.5 10.5 10.5 5.5M6 5.5h4.5V10" />
+  </svg>
+);
+
 const Sidebar = ({ userName, jobs, menus, isOwner, isAdmin }: SidebarProps) => {
   const { pathname } = useLocation();
   const groupIdPrefix = useId();
@@ -35,6 +53,21 @@ const Sidebar = ({ userName, jobs, menus, isOwner, isAdmin }: SidebarProps) => {
   })).filter((group) => group.items.length > 0);
 
   const renderItem = (item: MenuItem) => {
+    if (item.isOutside) {
+      // 팀 화면 밖(팀 찾기)으로 가는 링크라 현재 위치 표시 없이 ↗ 아이콘
+      return (
+        <li key={item.key}>
+          <Link
+            to={item.path}
+            className="flex h-10 items-center gap-1.5 rounded-lg pr-3 pl-3 text-sm leading-normal text-fg hover:bg-secondary focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            {item.label}
+            <OutsideIcon />
+          </Link>
+        </li>
+      );
+    }
+
     if (!item.children) {
       return (
         <li key={item.key}>

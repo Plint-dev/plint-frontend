@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router';
 
 import NotificationMenu from '@/components/layout/NotificationMenu';
 import Avatar from '@/components/ui/Avatar';
@@ -7,6 +7,7 @@ import Dropdown from '@/components/ui/Dropdown';
 import DropdownDivider from '@/components/ui/DropdownDivider';
 import DropdownItem from '@/components/ui/DropdownItem';
 import { useLogout, useMe } from '@/features/auth/hooks';
+import { pickCurrentTeam } from '@/features/auth/member';
 import {
   useNotifications,
   useReadNotifications,
@@ -29,6 +30,7 @@ const NAV = [
 const FindTeamLayout = () => {
   const user = useAuthStore((state) => state.user);
   const isLoggedIn = useAuthStore((state) => Boolean(state.accessToken));
+  const currentTeamId = useTeamStore((state) => state.currentTeamId);
   const setCurrentTeamId = useTeamStore((state) => state.setCurrentTeamId);
   const setCurrentProjectId = useTeamStore(
     (state) => state.setCurrentProjectId,
@@ -45,7 +47,14 @@ const FindTeamLayout = () => {
   const name = me?.name ?? user?.name ?? '';
   const notificationItems = notificationsQuery.data?.items ?? [];
   // 마이페이지는 팀 화면 안에 있어서 합류한 팀이 있을 때만
-  const hasTeam = Boolean(me?.teams.some((team) => team.status === 'ACTIVE'));
+  const activeTeams =
+    me?.teams.filter((team) => team.status === 'ACTIVE') ?? [];
+  const hasTeam = activeTeams.length > 0;
+  // 지금 팀의 관리자(대표 관리자 포함)는 모집 공고를 볼 수 없음 → 팀 홈으로 (사이드바 · 마이페이지 진입점도 숨김)
+  const currentTeam = pickCurrentTeam(activeTeams, currentTeamId);
+  if (currentTeam && (currentTeam.isAdmin || currentTeam.isOwner)) {
+    return <Navigate to="/" replace />;
+  }
 
   // 팀 화면 헤더와 같게: 읽음 처리하고, 팀 · 프로젝트 알림이면 그쪽으로 바꾼 뒤 그 화면으로
   const openNotification = (id: number) => {
@@ -86,6 +95,15 @@ const FindTeamLayout = () => {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          {/* 팀이 있으면 팀 화면으로 */}
+          {currentTeam && (
+            <Link
+              to="/"
+              className="mr-2 border-r border-line pr-4 text-[13px] leading-normal text-fg-sub hover:text-fg"
+            >
+              팀으로 돌아가기
+            </Link>
+          )}
           <NotificationMenu
             notifications={notificationItems.map((item) => ({
               id: item.notificationId,
