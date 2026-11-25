@@ -1,25 +1,20 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router';
 
 import UploadFlow from '@/components/document/UploadFlow';
-import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useMember } from '@/features/auth/member';
 import {
   useCreateProject,
   useReplaceFile,
   useStartAnalysis,
 } from '@/features/document/hooks';
-import { useProjects } from '@/features/team/hooks';
+import { useProjectsWithHidden } from '@/features/team/hooks';
 import { useTeamStore } from '@/store/teamStore';
 
-import type { UploadServer } from '@/components/document/UploadFlow';
-
-interface DuplicateCheck {
-  projectId: number;
-  name: string;
-  // 올리기를 이어 갈지 (새로 만들기 true · 취소 · 기존 프로젝트로 가기 false)
-  resolve: (isConfirmed: boolean) => void;
-}
+import type {
+  SameNameProject,
+  UploadServer,
+} from '@/components/document/UploadFlow';
 
 const sameName = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -31,41 +26,38 @@ const DocumentUploadPage = () => {
   const setCurrentProjectId = useTeamStore(
     (state) => state.setCurrentProjectId,
   );
-  const projectsQuery = useProjects(team.teamId);
+  // 숨긴 프로젝트도 같은 이름이면 막음 (서버 기준과 같게)
+  const projectsQuery = useProjectsWithHidden(team.teamId);
   const { mutateAsync: createProject } = useCreateProject();
   const { mutateAsync: replaceFile } = useReplaceFile();
   const { mutateAsync: startAnalysis } = useStartAnalysis();
   // 처음 올릴 때 만든 프로젝트 (다시 올리기 · 분석 시작에 씀)
   const projectIdRef = useRef<number | null>(null);
-  const [duplicate, setDuplicate] = useState<DuplicateCheck | null>(null);
 
-  // 같은 팀에 같은 이름의 프로젝트가 있으면 만들지 않고 안내 (TC-18). 숨긴 프로젝트는 목록에 없어 서버 409 문구로
-  const beforeCreate = useCallback(
-    (name: string) => {
+  // 같은 팀에 같은 이름의 프로젝트 (TC-18). 이름 칸에서 막음, 서버도 409로 막음
+  const findSameName = useCallback(
+    (name: string): SameNameProject | null => {
       const existing = (projectsQuery.data ?? []).find((project) =>
         sameName(project.name, name),
       );
-      if (!existing) return Promise.resolve(true);
-      return new Promise<boolean>((resolve) =>
-        setDuplicate({
-          projectId: existing.projectId,
-          name: existing.name,
-          resolve,
-        }),
-      );
+      return existing
+        ? {
+            projectId: existing.projectId,
+            name: existing.name,
+            hidden: Boolean(existing.hidden),
+          }
+        : null;
     },
     [projectsQuery.data],
   );
 
-  const closeDuplicate = (isConfirmed: boolean) => {
-    duplicate?.resolve(isConfirmed);
-    setDuplicate(null);
-  };
-
-  const goToExisting = () => {
-    if (!duplicate) return;
-    setCurrentProjectId(duplicate.projectId);
-    closeDuplicate(false);
+  // 숨긴 프로젝트는 프로젝트 관리에서 다시 보이게, 아니면 그 프로젝트 원문 검토로
+  const openProject = (project: SameNameProject) => {
+    if (project.hidden) {
+      navigate('/projects');
+      return;
+    }
+    setCurrentProjectId(project.projectId);
     navigate('/documents/review');
   };
 
@@ -102,23 +94,12 @@ const DocumentUploadPage = () => {
   );
 
   return (
-    <>
-      <UploadFlow
-        server={server}
-        onAnalyzed={handleAnalyzed}
-        beforeCreate={beforeCreate}
-      />
-      {/* 같은 팀에 같은 이름은 만들 수 없음 (TC-18, 서버도 409로 막음). 이름을 바꾸거나 기존 프로젝트에 새 버전으로 */}
-      <ConfirmDialog
-        isOpen={duplicate !== null}
-        title={`'${duplicate?.name ?? ''}' 프로젝트가 이미 있어요`}
-        description="같은 이름으로는 프로젝트를 만들 수 없어요. 이름을 바꾸거나, 기획서를 고쳤다면 기존 프로젝트에서 새 버전으로 올려 주세요."
-        confirmLabel="기존 프로젝트로 가기"
-        cancelLabel="이름 바꾸기"
-        onConfirm={goToExisting}
-        onCancel={() => closeDuplicate(false)}
-      />
-    </>
+    <UploadFlow
+      server={server}
+      onAnalyzed={handleAnalyzed}
+      findSameName={findSameName}
+      onOpenProject={openProject}
+    />
   );
 };
 
