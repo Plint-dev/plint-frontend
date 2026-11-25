@@ -79,8 +79,9 @@ const TeamPostPage = () => {
               {STATUS_TEXT[post.status]}
             </p>
           </div>
-          <div className="flex gap-2">
-            {!post.isMyTeamPost && (
+          {/* 우리 팀 공고는 신고 · 지원할 수 없어 버튼을 숨김 */}
+          {!post.isMyTeamPost && (
+            <div className="flex gap-2">
               <Button
                 variant="secondary"
                 size="lg"
@@ -88,15 +89,17 @@ const TeamPostPage = () => {
               >
                 신고
               </Button>
-            )}
-            <Button
-              size="lg"
-              disabled={!canApply}
-              onClick={() => navigate(`/find-team/posts/${post.postId}/apply`)}
-            >
-              {post.applied ? '지원함' : '지원하기'}
-            </Button>
-          </div>
+              <Button
+                size="lg"
+                disabled={!canApply}
+                onClick={() =>
+                  navigate(`/find-team/posts/${post.postId}/apply`)
+                }
+              >
+                {post.applied ? '지원함' : '지원하기'}
+              </Button>
+            </div>
+          )}
         </div>
       </PageTop>
 
