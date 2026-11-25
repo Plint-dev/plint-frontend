@@ -195,6 +195,11 @@ const router = createBrowserRouter([
                     path: '/recruit/posts/:postId',
                     element: <RecruitPostDetailPage />,
                   },
+                  // 17 › 모집 공고: 다른 팀 공고 상세 (팀 화면 안에서)
+                  {
+                    path: '/recruit/browse/:postId',
+                    element: <TeamPostPage isInTeam />,
+                  },
                   {
                     path: '/recruit/interview/:applicantId',
                     element: <InterviewSlotPage />,
