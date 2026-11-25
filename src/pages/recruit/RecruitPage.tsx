@@ -1,6 +1,5 @@
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
-import JobPostBoard from '@/components/find-team/JobPostBoard';
 import PageTop from '@/components/layout/PageTop';
 import LoadingText from '@/components/recruit/LoadingText';
 import PostTitle from '@/components/recruit/PostTitle';
@@ -15,7 +14,6 @@ import {
 } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
 import CreateButton from '@/components/ui/CreateButton';
-import SegmentedControl from '@/components/ui/SegmentedControl';
 import Tabs from '@/components/ui/Tabs';
 import { useMember } from '@/features/auth/member';
 import { useTeamPosts } from '@/features/matching/hooks';
@@ -36,14 +34,6 @@ const EMPTY_TAB_TEXT: Record<PostStatus, string> = {
   CLOSED: '마감한 공고가 없어요',
 };
 
-// 카테고리: 우리 팀 공고 관리(팀원 모집) · 다른 팀 공고 보기(모집 공고)
-type View = 'mine' | 'browse';
-
-const VIEW_TABS: { value: View; label: string }[] = [
-  { value: 'mine', label: '팀원 모집' },
-  { value: 'browse', label: '모집 공고' },
-];
-
 const isPostStatus = (value: string | null): value is PostStatus =>
   STATUS_TABS.includes(value as PostStatus);
 
@@ -59,9 +49,7 @@ const sumOpen = (posts: TeamJobPost[], stage: ApplicantStage) =>
     .filter((post) => post.status === 'OPEN')
     .reduce((sum, post) => sum + (post.applicationCounts[stage] ?? 0), 0);
 
-// 17 팀원 모집 (대표 관리자). 카테고리 탭 두 개
-// - 팀원 모집: 우리 팀 공고 목록. 공고를 누르면 공고 상세(지원자), 임시 저장은 이어서 쓰기
-// - 모집 공고: 다른 팀이 올린 공고 (팀 찾기 공고 목록과 같은 목록, 상세도 팀 화면 안에서)
+// 17 팀원 모집 · 공고 목록 (대표 관리자). 공고를 누르면 공고 상세(지원자), 임시 저장은 이어서 쓰기
 const RecruitPage = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -71,8 +59,6 @@ const RecruitPage = () => {
   const countOf = (status: PostStatus) =>
     posts.filter((post) => post.status === status).length;
   // 고른 탭은 주소에 남겨 상세에서 돌아와도 그대로. 없으면 게시 중, 비었으면 공고가 있는 탭
-  // 고른 카테고리 · 공고 상태는 주소에 남김 (?view=browse · ?status=)
-  const view: View = searchParams.get('view') === 'browse' ? 'browse' : 'mine';
   const tabParam = searchParams.get('status');
   const tab: PostStatus = isPostStatus(tabParam)
     ? tabParam
@@ -82,87 +68,36 @@ const RecruitPage = () => {
   const toReview = sumOpen(posts, 'APPLIED');
   const interviewing = sumOpen(posts, 'INTERVIEW');
 
-  const top = (
-    <PageTop endsWithTabs gap={5}>
-      <div className="flex items-center justify-between">
-        <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-          팀원 모집
-        </h1>
-        {view === 'mine' && posts.length > 0 && (
+  const title = (
+    <div className="flex items-center justify-between">
+      <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+        팀원 모집
+      </h1>
+      <div className="flex items-center gap-2">
+        {/* 대표 관리자도 다른 팀 공고를 볼 수 있게 (모집 공고 화면) */}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => navigate('/find-team')}
+        >
+          다른 팀 공고 보기
+        </Button>
+        {posts.length > 0 && (
           <CreateButton onClick={() => navigate('/recruit/new')}>
             공고 추가
           </CreateButton>
         )}
       </div>
-      {view === 'mine' && (toReview > 0 || interviewing > 0) && (
-        <p className="-mt-2 text-sm leading-normal text-fg-sub">
-          {toReview > 0 && (
-            <>
-              확인할 지원{' '}
-              <span
-                className={cn(
-                  'font-semibold',
-                  stageCountText('APPLIED', toReview),
-                )}
-              >
-                {toReview}명
-              </span>
-            </>
-          )}
-          {toReview > 0 && interviewing > 0 && ' · '}
-          {interviewing > 0 && (
-            <>
-              면접 예정{' '}
-              <span className="font-semibold text-fg">{interviewing}명</span>
-            </>
-          )}
-        </p>
-      )}
-      <Tabs
-        hasLine={false}
-        label="팀원 모집 메뉴"
-        items={VIEW_TABS}
-        value={view}
-        onChange={(value) =>
-          setSearchParams(value === 'browse' ? { view: 'browse' } : {})
-        }
-      />
-    </PageTop>
+    </div>
   );
 
-  if (view === 'browse') {
-    return (
-      <div className="flex flex-col gap-5">
-        {top}
-        <JobPostBoard
-          postPath={(postId) => `/recruit/browse/${postId}`}
-          renderHeader={(filters, total) => (
-            <div className="flex flex-col gap-3">
-              <p className="text-[13px] leading-normal text-fg-sub">
-                다른 팀이 올린 공고예요. 내 프로필과 조건이 맞는 순으로 보여
-                드려요
-                {total !== undefined && ` · 공고 ${total}개`}
-              </p>
-              {filters}
-            </div>
-          )}
-        />
-      </div>
-    );
-  }
-
   if (postsQuery.isPending) {
-    return (
-      <div className="flex flex-col gap-5">
-        {top}
-        <LoadingText>공고를 불러오는 중이에요…</LoadingText>
-      </div>
-    );
+    return <LoadingText>공고를 불러오는 중이에요…</LoadingText>;
   }
   if (postsQuery.isError) {
     return (
-      <div className="flex flex-col gap-5">
-        {top}
+      <div className="flex flex-col gap-6">
+        <PageTop>{title}</PageTop>
         <div className="flex flex-col items-center gap-3 py-20 text-center">
           <p className="text-sm text-fg-sub">
             {getErrorMessage(postsQuery.error)}
@@ -177,8 +112,8 @@ const RecruitPage = () => {
 
   if (posts.length === 0) {
     return (
-      <div className="flex flex-col gap-5">
-        {top}
+      <div className="flex flex-col gap-6">
+        <PageTop>{title}</PageTop>
         <div className="flex flex-col items-center gap-4 rounded-2xl border border-line bg-surface py-20">
           <p className="text-[15px] leading-normal font-semibold">
             아직 모집 공고가 없어요
@@ -193,16 +128,43 @@ const RecruitPage = () => {
 
   return (
     <div className="flex flex-col gap-5">
-      {top}
-      <SegmentedControl
-        label="공고 상태"
-        options={STATUS_TABS.map((status) => ({
-          value: status,
-          label: `${POST_STATUS_LABEL[status]} ${countOf(status)}`,
-        }))}
-        value={tab}
-        onChange={(value) => setSearchParams({ status: value })}
-      />
+      <PageTop endsWithTabs gap={5}>
+        {title}
+        {(toReview > 0 || interviewing > 0) && (
+          <p className="-mt-2 text-sm leading-normal text-fg-sub">
+            {toReview > 0 && (
+              <>
+                확인할 지원{' '}
+                <span
+                  className={cn(
+                    'font-semibold',
+                    stageCountText('APPLIED', toReview),
+                  )}
+                >
+                  {toReview}명
+                </span>
+              </>
+            )}
+            {toReview > 0 && interviewing > 0 && ' · '}
+            {interviewing > 0 && (
+              <>
+                면접 예정{' '}
+                <span className="font-semibold text-fg">{interviewing}명</span>
+              </>
+            )}
+          </p>
+        )}
+        <Tabs
+          hasLine={false}
+          label="공고 상태"
+          items={STATUS_TABS.map((status) => ({
+            value: status,
+            label: `${POST_STATUS_LABEL[status]} ${countOf(status)}`,
+          }))}
+          value={tab}
+          onChange={(value) => setSearchParams({ status: value })}
+        />
+      </PageTop>
 
       {visible.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-surface py-16 text-center">

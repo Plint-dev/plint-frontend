@@ -29,13 +29,8 @@ const STATUS_TEXT: Record<JobPostDetail['status'], string> = {
   CLOSED: '모집 마감',
 };
 
-interface TeamPostPageProps {
-  // 팀 화면(17 팀원 모집 › 모집 공고) 안에서 열면 true: 목록은 팀원 모집으로, 윗부분은 사이드바 옆 너비로
-  isInTeam?: boolean;
-}
-
 // 18c 팀 찾기 · 공고 상세 (MAT-04)
-const TeamPostPage = ({ isInTeam = false }: TeamPostPageProps) => {
+const TeamPostPage = () => {
   const { postId } = useParams();
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -45,9 +40,8 @@ const TeamPostPage = ({ isInTeam = false }: TeamPostPageProps) => {
   const id = Number(postId);
   const postQuery = useJobPost(Number.isNaN(id) ? undefined : id);
   const post = postQuery.data;
-  const listPath = isInTeam ? '/recruit?view=browse' : '/find-team';
 
-  if (Number.isNaN(id)) return <Navigate to={listPath} replace />;
+  if (Number.isNaN(id)) return <Navigate to="/find-team" replace />;
   if (postQuery.isPending) {
     return <LoadingText>공고를 불러오는 중이에요…</LoadingText>;
   }
@@ -57,7 +51,7 @@ const TeamPostPage = ({ isInTeam = false }: TeamPostPageProps) => {
         <p className="text-sm text-fg-sub">
           {getErrorMessage(postQuery.error)}
         </p>
-        <Button variant="outline" onClick={() => navigate(listPath)}>
+        <Button variant="outline" onClick={() => navigate('/find-team')}>
           공고 목록으로
         </Button>
       </div>
@@ -72,8 +66,8 @@ const TeamPostPage = ({ isInTeam = false }: TeamPostPageProps) => {
 
   return (
     <div className="flex flex-col gap-5">
-      <PageTop gap={5} bleed={!isInTeam}>
-        <BackLink to={listPath}>공고 목록</BackLink>
+      <PageTop gap={5} bleed>
+        <BackLink to="/find-team">공고 목록</BackLink>
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
