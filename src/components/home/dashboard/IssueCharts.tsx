@@ -12,8 +12,19 @@ import type {
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
 // 눈금이 2칸 단위로 떨어지게 위쪽을 올림
-const chartMax = (values: number[]) =>
-  Math.max(2, Math.ceil(Math.max(...values) / 2) * 2);
+// 세로 눈금: 1 · 2 · 5 · 10 · 20 · 50 … 중 4칸 이하가 되는 간격, 맨 위는 그 배수로 올림
+// 이슈가 많은 날(55건)도 눈금이 겹치지 않게 (0 · 20 · 40 · 60)
+const MAX_TICK_GAPS = 4;
+const chartScale = (values: number[], minMax: number) => {
+  const max = Math.max(minMax, ...values);
+  for (let magnitude = 1; ; magnitude *= 10) {
+    for (const base of [1, 2, 5]) {
+      const step = base * magnitude;
+      const gaps = Math.ceil(max / step);
+      if (gaps <= MAX_TICK_GAPS) return { yMax: gaps * step, yStep: step };
+    }
+  }
+};
 
 interface WeeklyIssueCardProps {
   points: WeeklyIssuePoint[];
@@ -52,8 +63,8 @@ export const WeeklyIssueCard = ({
       />
       <LineChart
         days={points}
-        yMax={Math.max(8, chartMax(counts))}
-        yStep={2}
+        // 이슈 많은 날 기준선이 늘 보이게 기준보다 조금 위까지
+        {...chartScale(counts, Math.max(8, busyThreshold + 2))}
         threshold={busyThreshold}
         hasArea
         series={[
@@ -106,8 +117,7 @@ export const ProjectIssueCard = ({
       />
       <LineChart
         days={points}
-        yMax={Math.max(6, chartMax([...created, ...resolved]))}
-        yStep={2}
+        {...chartScale([...created, ...resolved], 6)}
         series={[
           {
             key: 'created',
