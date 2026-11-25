@@ -73,11 +73,21 @@ const RecruitPage = () => {
       <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
         팀원 모집
       </h1>
-      {posts.length > 0 && (
-        <CreateButton onClick={() => navigate('/recruit/new')}>
-          공고 추가
-        </CreateButton>
-      )}
+      <div className="flex items-center gap-2">
+        {/* 대표 관리자도 다른 팀 공고를 볼 수 있게 (모집 공고 화면) */}
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => navigate('/find-team')}
+        >
+          다른 팀 공고 보기
+        </Button>
+        {posts.length > 0 && (
+          <CreateButton onClick={() => navigate('/recruit/new')}>
+            공고 추가
+          </CreateButton>
+        )}
+      </div>
     </div>
   );
 
