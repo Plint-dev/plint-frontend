@@ -3,6 +3,7 @@ import { useCallback, useId, useState } from 'react';
 import { memberJobLabel } from '@/components/issue/issueLabels';
 import Avatar from '@/components/ui/Avatar';
 import Button from '@/components/ui/Button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Modal from '@/components/ui/Modal';
 import Popover from '@/components/ui/Popover';
 import Select from '@/components/ui/Select';
@@ -81,6 +82,7 @@ const OpinionRequestModal = ({
     content?: string;
   }>({});
   const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [query, setQuery] = useState('');
   const closePicker = useCallback(() => setIsPickerOpen(false), []);
 
@@ -110,6 +112,15 @@ const OpinionRequestModal = ({
   };
   const recommendedResults = recommended.filter(matches);
   const otherResults = others.filter(matches);
+
+  // 요청사항을 쓰고 있으면 한 번 더 묻고 닫음 (바깥 클릭 · ESC · 취소)
+  const requestClose = () => {
+    if (content.trim()) {
+      setIsConfirmOpen(true);
+      return;
+    }
+    onClose();
+  };
 
   const handleSubmit = () => {
     const nextErrors = {
@@ -175,154 +186,167 @@ const OpinionRequestModal = ({
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      labelledBy={titleId}
-      allowOverflow
-      className="flex w-[560px] flex-col gap-5"
-    >
-      <div className="flex flex-col gap-1 leading-normal">
-        <h2 id={titleId} className="text-lg font-semibold">
-          의견 요청
-        </h2>
-        <p className="text-[13px] text-fg-sub">{issueTitle}</p>
-      </div>
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={requestClose}
+        labelledBy={titleId}
+        allowOverflow
+        className="flex w-[560px] flex-col gap-5"
+      >
+        <div className="flex flex-col gap-1 leading-normal">
+          <h2 id={titleId} className="text-lg font-semibold">
+            의견 요청
+          </h2>
+          <p className="text-[13px] text-fg-sub">{issueTitle}</p>
+        </div>
 
-      <div className="flex flex-col gap-1.5">
-        <p
-          id={recipientLabelId}
-          className="text-[13px] leading-normal font-medium"
-        >
-          받는 사람
-        </p>
-        <div
-          role="group"
-          aria-labelledby={recipientLabelId}
-          className="flex flex-wrap items-center gap-2"
-        >
-          {chips.map((member) => {
-            const isSelected = selected.includes(member.userId);
-            return (
-              <button
-                key={member.userId}
-                type="button"
-                aria-pressed={isSelected}
-                disabled={isAnswered(member)}
-                onClick={() => toggle(member)}
-                className={cn(
-                  'flex h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[13px] leading-normal disabled:cursor-not-allowed disabled:opacity-40',
-                  isSelected
-                    ? 'border-dark bg-dark text-white'
-                    : 'border-input-border bg-surface text-fg',
-                )}
-              >
-                {isSelected && <span aria-hidden="true">✓</span>}
-                <span className="font-semibold">{member.name}</span>
-                <span
+        <div className="flex flex-col gap-1.5">
+          <p
+            id={recipientLabelId}
+            className="text-[13px] leading-normal font-medium"
+          >
+            받는 사람
+          </p>
+          <div
+            role="group"
+            aria-labelledby={recipientLabelId}
+            className="flex flex-wrap items-center gap-2"
+          >
+            {chips.map((member) => {
+              const isSelected = selected.includes(member.userId);
+              return (
+                <button
+                  key={member.userId}
+                  type="button"
+                  aria-pressed={isSelected}
+                  disabled={isAnswered(member)}
+                  onClick={() => toggle(member)}
                   className={cn(
-                    'text-xs',
-                    isSelected ? 'text-white/70' : 'text-fg-muted',
+                    'flex h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-[13px] leading-normal disabled:cursor-not-allowed disabled:opacity-40',
+                    isSelected
+                      ? 'border-dark bg-dark text-white'
+                      : 'border-input-border bg-surface text-fg',
                   )}
                 >
-                  {memberJobLabel(member)}
-                </span>
-                {isSelected && isRecommended(member) && (
-                  <span className="rounded bg-white/20 px-1 text-[11px]">
-                    추천
+                  {isSelected && <span aria-hidden="true">✓</span>}
+                  <span className="font-semibold">{member.name}</span>
+                  <span
+                    className={cn(
+                      'text-xs',
+                      isSelected ? 'text-white/70' : 'text-fg-muted',
+                    )}
+                  >
+                    {memberJobLabel(member)}
                   </span>
-                )}
-              </button>
-            );
-          })}
-          <Popover
-            isOpen={isPickerOpen}
-            onClose={closePicker}
-            panelClassName="left-0 w-[300px] gap-1 p-2"
-            trigger={
-              <button
-                type="button"
-                aria-expanded={isPickerOpen}
-                onClick={() => setIsPickerOpen(!isPickerOpen)}
-                className="cursor-pointer px-1 text-[13px] leading-normal font-medium text-primary"
-              >
-                + 사람 추가
-              </button>
-            }
-          >
-            <input
-              type="search"
-              aria-label="팀원 찾기"
-              placeholder="이름이나 역할로 찾기"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className="h-9 w-full rounded-lg bg-subtle px-3 text-[13px] leading-normal outline-none placeholder:text-fg-muted focus:ring-[1.5px] focus:ring-primary"
-            />
-            {recommendedResults.length + otherResults.length === 0 ? (
-              <p className="px-2 py-4 text-[13px] leading-normal text-fg-sub">
-                검색 결과가 없거나 고를 수 없는 팀원이에요.
-              </p>
-            ) : (
-              // 짧은 화면에서도 아래 팀원까지 닿게 목록 안에서 스크롤
-              <div className="flex max-h-[min(320px,50vh)] flex-col overflow-y-auto">
-                {recommendedResults.length > 0 && (
-                  <>
-                    <p className="px-2 pt-2 pb-1 text-xs leading-normal text-fg-sub">
+                  {isSelected && isRecommended(member) && (
+                    <span className="rounded bg-white/20 px-1 text-[11px]">
                       추천
-                    </p>
-                    <ul>{recommendedResults.map(renderMemberOption)}</ul>
-                  </>
-                )}
-                {otherResults.length > 0 && (
-                  <>
-                    <p className="px-2 pt-2 pb-1 text-xs leading-normal text-fg-sub">
-                      팀원
-                    </p>
-                    <ul>{otherResults.map(renderMemberOption)}</ul>
-                  </>
-                )}
-              </div>
-            )}
-          </Popover>
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            <Popover
+              isOpen={isPickerOpen}
+              onClose={closePicker}
+              panelClassName="left-0 w-[300px] gap-1 p-2"
+              trigger={
+                <button
+                  type="button"
+                  aria-expanded={isPickerOpen}
+                  onClick={() => setIsPickerOpen(!isPickerOpen)}
+                  className="cursor-pointer px-1 text-[13px] leading-normal font-medium text-primary"
+                >
+                  + 사람 추가
+                </button>
+              }
+            >
+              <input
+                type="search"
+                aria-label="팀원 찾기"
+                placeholder="이름이나 역할로 찾기"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                className="h-9 w-full rounded-lg bg-subtle px-3 text-[13px] leading-normal outline-none placeholder:text-fg-muted focus:ring-[1.5px] focus:ring-primary"
+              />
+              {recommendedResults.length + otherResults.length === 0 ? (
+                <p className="px-2 py-4 text-[13px] leading-normal text-fg-sub">
+                  검색 결과가 없거나 고를 수 없는 팀원이에요.
+                </p>
+              ) : (
+                // 짧은 화면에서도 아래 팀원까지 닿게 목록 안에서 스크롤
+                <div className="flex max-h-[min(320px,50vh)] flex-col overflow-y-auto">
+                  {recommendedResults.length > 0 && (
+                    <>
+                      <p className="px-2 pt-2 pb-1 text-xs leading-normal text-fg-sub">
+                        추천
+                      </p>
+                      <ul>{recommendedResults.map(renderMemberOption)}</ul>
+                    </>
+                  )}
+                  {otherResults.length > 0 && (
+                    <>
+                      <p className="px-2 pt-2 pb-1 text-xs leading-normal text-fg-sub">
+                        팀원
+                      </p>
+                      <ul>{otherResults.map(renderMemberOption)}</ul>
+                    </>
+                  )}
+                </div>
+              )}
+            </Popover>
+          </div>
+          {errors.members && (
+            <p className="text-[13px] leading-normal text-danger">
+              {errors.members}
+            </p>
+          )}
         </div>
-        {errors.members && (
-          <p className="text-[13px] leading-normal text-danger">
-            {errors.members}
-          </p>
-        )}
-      </div>
 
-      <Textarea
-        variant="dialog"
-        label="요청사항"
-        placeholder="결제할 때만 2단계 인증을 받으면 결제 화면이 몇 단계 늘어나요? 이탈이 걱정되는 부분도 알려 주세요."
-        value={content}
-        error={errors.content}
-        onChange={(event) => {
-          setContent(event.target.value);
-          setErrors((prev) => ({ ...prev, content: undefined }));
-        }}
-      />
-
-      <div className="w-fit">
-        <Select
+        <Textarea
           variant="dialog"
-          label="기한"
-          value={deadline}
-          options={deadlineOptions}
-          onChange={(event) => setDeadline(event.target.value)}
+          label="요청사항"
+          placeholder="결제할 때만 2단계 인증을 받으면 결제 화면이 몇 단계 늘어나요? 이탈이 걱정되는 부분도 알려 주세요."
+          value={content}
+          error={errors.content}
+          onChange={(event) => {
+            setContent(event.target.value);
+            setErrors((prev) => ({ ...prev, content: undefined }));
+          }}
         />
-      </div>
 
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" size="lg" onClick={onClose}>
-          취소
-        </Button>
-        <Button size="lg" isLoading={isSubmitting} onClick={handleSubmit}>
-          요청 보내기
-        </Button>
-      </div>
-    </Modal>
+        <div className="w-fit">
+          <Select
+            variant="dialog"
+            label="기한"
+            value={deadline}
+            options={deadlineOptions}
+            onChange={(event) => setDeadline(event.target.value)}
+          />
+        </div>
+
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" size="lg" onClick={requestClose}>
+            취소
+          </Button>
+          <Button size="lg" isLoading={isSubmitting} onClick={handleSubmit}>
+            요청 보내기
+          </Button>
+        </div>
+      </Modal>
+      <ConfirmDialog
+        isOpen={isConfirmOpen}
+        title="작성 중인 내용이 파기됩니다. 취소하시겠습니까?"
+        confirmLabel="닫기"
+        cancelLabel="계속 쓰기"
+        onConfirm={() => {
+          setIsConfirmOpen(false);
+          onClose();
+        }}
+        onCancel={() => setIsConfirmOpen(false)}
+      />
+    </>
   );
 };
 
