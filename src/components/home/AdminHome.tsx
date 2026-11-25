@@ -23,8 +23,9 @@ interface AdminHomeProps {
   // 프로젝트가 없으면 null (홈 API도 부르지 않음)
   project: ProjectSummary | null;
   home: HomeResponse | null;
-  // 프로젝트가 없을 때 팀 이름을 정했는지 (서버와 같은 기준: 기본 이름 "이름의 팀"에서 바꿈)
+  // 프로젝트가 없을 때 시작하기 단계 (내 정보 AUTH-09). 팀 이름은 한 번 정하면 되돌려도 끝난 것
   isTeamNamed: boolean;
+  hasInvited: boolean;
 }
 
 const getHeadline = (
@@ -48,6 +49,7 @@ const AdminHome = ({
   project,
   home,
   isTeamNamed,
+  hasInvited,
 }: AdminHomeProps) => {
   const navigate = useNavigate();
   const decisions = home?.issuesToDecide ?? [];
@@ -73,7 +75,7 @@ const AdminHome = ({
           actionLabel: '기획서 올리기',
           onAction: () => navigate('/documents/upload'),
         },
-    isStepDone('INVITE')
+    (home ? isStepDone('INVITE') : hasInvited)
       ? {
           key: 'invite',
           title: '팀원 초대하기',
