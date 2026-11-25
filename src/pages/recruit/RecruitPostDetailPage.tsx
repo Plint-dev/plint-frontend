@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router';
+import {
+  Navigate,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router';
 
 import LoadingText from '@/components/recruit/LoadingText';
 import ApplicantPanel from '@/components/recruit/ApplicantPanel';
@@ -10,8 +15,10 @@ import {
   formatSlot,
   nextStage,
   POST_STATUS_LABEL,
+  POST_STATUS_TONE,
   STAGES,
   STAGE_LABEL,
+  stageCountText,
 } from '@/components/recruit/recruitLabels';
 import Avatar from '@/components/ui/Avatar';
 import Button from '@/components/ui/Button';
@@ -74,7 +81,12 @@ const RecruitPostDetailPage = () => {
   const post = postQuery.data;
   // 역할 필터 (비면 전체)
   const [roleJobs, setRoleJobs] = useState<Job[]>([]);
-  const [stage, setStage] = useState<ApplicantStage>('APPLIED');
+  // 보는 단계는 주소(?stage=)에 남김 → 목록 카드의 단계 숫자로 바로 열고, 뒤로 가기로 이전 단계
+  const [searchParams, setSearchParams] = useSearchParams();
+  const stageParam = searchParams.get('stage');
+  const stage: ApplicantStage = STAGES.includes(stageParam as ApplicantStage)
+    ? (stageParam as ApplicantStage)
+    : 'APPLIED';
   const applicantsQuery = useApplicants(activePostId, stage);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [postingAction, setPostingAction] = useState<PostingAction | null>(
@@ -279,14 +291,14 @@ const RecruitPostDetailPage = () => {
             <span
               className={cn(
                 'flex items-center gap-1.5 text-xs leading-normal font-medium',
-                isOpen ? 'text-success' : 'text-fg-sub',
+                POST_STATUS_TONE[summary.status].text,
               )}
             >
               <span
                 aria-hidden="true"
                 className={cn(
                   'size-1.5 rounded-full',
-                  isOpen ? 'bg-success' : 'bg-dot-gray',
+                  POST_STATUS_TONE[summary.status].dot,
                 )}
               />
               {POST_STATUS_LABEL[summary.status]}
@@ -304,11 +316,23 @@ const RecruitPostDetailPage = () => {
             hasLine={false}
             items={STAGES.map((value) => ({
               value,
-              label: `${STAGE_LABEL[value]} ${counts[value] ?? 0}`,
+              label: (
+                <>
+                  {STAGE_LABEL[value]}{' '}
+                  <span
+                    className={cn(
+                      'tabular-nums',
+                      stageCountText(value, counts[value] ?? 0),
+                    )}
+                  >
+                    {counts[value] ?? 0}
+                  </span>
+                </>
+              ),
             }))}
             value={stage}
             onChange={(value) => {
-              setStage(value as ApplicantStage);
+              setSearchParams({ stage: value });
               setSelectedId(null);
             }}
           />
@@ -442,7 +466,7 @@ const RecruitPostDetailPage = () => {
         description={
           postingAction === 'DELETE'
             ? '지원서 · 메모 · 면접 시간도 함께 사라지고 되돌릴 수 없어요.'
-            : '팀 찾기에서 더 이상 지원할 수 없어요. 지원자 목록은 그대로 남아요.'
+            : '이 공고에 더 이상 지원할 수 없어요. 지원자 목록은 그대로 남아요.'
         }
         confirmLabel={postingAction === 'DELETE' ? '삭제' : '마감'}
         isConfirmDisabled={updatePost.isPending || deletePost.isPending}

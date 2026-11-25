@@ -1,21 +1,24 @@
-import { useId, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import LoadingText from '@/components/recruit/LoadingText';
 import ChoiceChips from '@/components/recruit/ChoiceChips';
-import { FIELD_LABEL_CLASS, RequiredMark } from '@/components/recruit/FormCard';
-import PostingSummary from '@/components/recruit/PostingSummary';
-import TagInput from '@/components/recruit/TagInput';
 import {
-  PHASE_LABEL,
+  FieldGroup,
+  FIELD_LABEL_CLASS,
+  FormSection,
+} from '@/components/recruit/FormCard';
+import MonthPicker from '@/components/recruit/MonthPicker';
+import PostingSummary from '@/components/recruit/PostingSummary';
+import SkillPicker from '@/components/recruit/SkillPicker';
+import {
+  thisMonthString,
   WORK_TYPE_LABEL,
 } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
-import SegmentedControl from '@/components/ui/SegmentedControl';
 import Select from '@/components/ui/Select';
 import Switch from '@/components/ui/Switch';
 import Textarea from '@/components/ui/Textarea';
@@ -34,7 +37,6 @@ import type {
   JobPostDetail,
   JobPostRequest,
   PostStatus,
-  ProjectStage,
   RoleCount,
   WorkType,
 } from '@/features/matching/types';
@@ -56,42 +58,26 @@ const toOptions = <T extends string>(labels: Record<T, string>) =>
 
 type Step = 1 | 2;
 
-interface FormSectionProps {
-  title: string;
-  isRequired?: boolean;
-  children: ReactNode;
-}
-
-// 공고 작성 화면의 묶음: 회색 상자 없이 흰 바탕에 제목 + 칸, 묶음 사이는 얇은 선
-const FormSection = ({
-  title,
-  isRequired = false,
-  children,
-}: FormSectionProps) => {
-  const titleId = useId();
-  return (
-    <section
-      aria-labelledby={titleId}
-      className="flex flex-col gap-4 border-t border-line pt-8"
-    >
-      <h2 id={titleId} className="text-base leading-normal font-semibold">
-        {title}
-        {isRequired && <RequiredMark />}
-      </h2>
-      {children}
-    </section>
-  );
-};
+// 줄 추가 · 삭제 글자 버튼 (면접 시간 화면과 같은 모양): 추가는 파랑, 삭제는 회색
+const ADD_BUTTON_CLASS =
+  'cursor-pointer self-start text-[13px] leading-normal font-medium text-primary';
+const REMOVE_BUTTON_CLASS =
+  'w-12 shrink-0 cursor-pointer text-[13px] leading-normal text-fg-sub hover:text-fg';
 
 // 공고 제목 최대 글자 수 (서버와 같음)
 const TITLE_MAX = 60;
+// 프로젝트 소개 최대 글자 수 (서버와 같음)
+const INTRO_MAX = 2000;
+
+// 예전에 'YYYY-MM-DD'로 저장된 공고도 'YYYY-MM'으로
+const toMonth = (value: string | null | undefined) =>
+  value ? value.slice(0, 7) : null;
 
 interface Errors {
   title?: string;
   roles?: string;
   intro?: string;
   period?: string;
-  hours?: string;
   skills?: string;
   deadline?: string;
 }
@@ -121,12 +107,19 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
     ],
   );
   const [intro, setIntro] = useState(base?.intro ?? '');
-  const [phase, setPhase] = useState<ProjectStage>(base?.stage ?? 'PLANNING');
-  const [periodStart, setPeriodStart] = useState(base?.period?.start ?? '');
-  const [periodEnd, setPeriodEnd] = useState(base?.period?.end ?? '');
-  const [hoursPerWeek, setHoursPerWeek] = useState(
-    base?.hoursPerWeek != null ? String(base.hoursPerWeek) : '',
+  // 새 공고는 시작 = 이번 달, 끝 = 미정. 고치는 공고는 저장된 값 그대로 (미정이면 미정)
+  const [periodStart, setPeriodStart] = useState<string | null>(
+    base ? toMonth(base.period?.start) : thisMonthString(),
   );
+  const [periodEnd, setPeriodEnd] = useState<string | null>(
+    toMonth(base?.period?.end),
+  );
+  // 기간은 이번 달부터, 끝은 시작부터. 이미 저장된 과거 달만 그대로 보여 줌
+  const thisMonth = thisMonthString();
+  const savedStart = toMonth(base?.period?.start);
+  const savedEnd = toMonth(base?.period?.end);
+  const endMin =
+    periodStart && periodStart > thisMonth ? periodStart : thisMonth;
   const [workType, setWorkType] = useState<WorkType>(
     base?.workType ?? 'ONLINE',
   );
@@ -142,14 +135,13 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
   const isPublished = status !== 'DRAFT';
 
   // 비워 둔 칸은 보내지 않음 (임시 저장은 빈 칸 허용, 올릴 때는 서버가 필수 칸 검사)
+  // 기간은 미정(null)으로 바꾼 것도 저장되게 늘 둘 다 보냄
   const toRequest = (): JobPostRequest => ({
     title: title.trim() || undefined,
     roles,
     intro: intro.trim() || undefined,
-    stage: phase,
-    periodStart: periodStart || undefined,
-    periodEnd: periodEnd || undefined,
-    hoursPerWeek: hoursPerWeek ? Number(hoursPerWeek) : undefined,
+    periodStart,
+    periodEnd,
     workType,
     skills,
     questions: questions.map((item) => item.trim()).filter(Boolean),
@@ -204,11 +196,8 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
     else if (new Set(roles.map((role) => role.role)).size !== roles.length)
       next.roles = '같은 역할이 두 번 들어 있어요. 인원을 합쳐 주세요';
     if (!intro.trim()) next.intro = '프로젝트 소개를 입력해 주세요.';
-    if (!periodStart || !periodEnd) next.period = '기간을 정해 주세요.';
-    else if (periodStart > periodEnd)
-      next.period = '끝나는 날이 시작하는 날보다 앞이에요.';
-    if (!hoursPerWeek || Number(hoursPerWeek) <= 0)
-      next.hours = '주당 시간을 숫자로 넣어 주세요.';
+    if (periodStart && periodEnd && periodStart > periodEnd)
+      next.period = '종료 기간이 시작 기간보다 앞이에요.';
     if (skills.length === 0)
       next.skills = '필요한 기술 스택을 최소 1개 이상 추가해 주세요.';
     setErrors(next);
@@ -230,11 +219,11 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
       showToast({
         message: !isOpen
           ? status === 'DRAFT'
-            ? '공고를 저장했어요. 공고 열기를 켜면 팀 찾기에 보여요'
+            ? '공고를 저장했어요. 공고 열기를 켜면 모집 공고에 보여요'
             : '공고를 저장하고 모집을 마감했어요'
           : isPublished
             ? '공고를 저장했어요'
-            : '공고를 올렸어요. 팀 찾기에 바로 보여요',
+            : '공고를 올렸어요. 모집 공고에 바로 보여요',
       });
       // 올렸거나 마감한 공고는 그 공고 상세로, 아직 임시 저장이면 목록의 임시 저장 탭으로
       navigate(
@@ -288,97 +277,101 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
       <div className="flex w-[640px] max-w-full flex-col gap-8 pb-4">
         {step === 1 ? (
           <>
-            {/* 공고 제목은 묶음 없이 폼 맨 위 */}
-            <Input
-              variant="dialog"
-              label="공고 제목"
-              isRequired
-              placeholder="예: 디자이너 모집"
-              maxLength={TITLE_MAX}
-              value={title}
-              error={errors.title}
-              onChange={(event) => {
-                setTitle(event.target.value);
-                setErrors({ ...errors, title: undefined });
-              }}
-            />
-
-            <FormSection title="모집 역할과 인원" isRequired>
-              <ul className="flex flex-col gap-2">
-                {roles.map((role, index) => (
-                  <li key={index} className="flex items-center gap-2">
-                    <div className="flex-1">
-                      <Select
-                        variant="dialog"
-                        aria-label={`모집 역할 ${index + 1}`}
-                        value={role.role}
-                        options={JOB_OPTIONS}
-                        onChange={(event) => {
-                          setRoles(
-                            roles.map((item, i) =>
-                              i === index
-                                ? { ...item, role: event.target.value as Job }
-                                : item,
-                            ),
-                          );
-                          setErrors({ ...errors, roles: undefined });
-                        }}
-                      />
-                    </div>
-                    <div className="w-[92px]">
-                      <Select
-                        variant="dialog"
-                        aria-label={`모집 인원 ${index + 1}`}
-                        value={String(role.headcount)}
-                        options={COUNT_OPTIONS}
-                        onChange={(event) =>
-                          setRoles(
-                            roles.map((item, i) =>
-                              i === index
-                                ? {
-                                    ...item,
-                                    headcount: Number(event.target.value),
-                                  }
-                                : item,
-                            ),
-                          )
-                        }
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setRoles(roles.filter((_, i) => i !== index))
-                      }
-                      className="w-12 cursor-pointer text-[13px] text-fg-sub hover:text-fg"
-                    >
-                      삭제
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                onClick={() => {
-                  const unused = JOB_OPTIONS.find(
-                    (option) =>
-                      !roles.some((role) => role.role === option.value),
-                  );
-                  setRoles([
-                    ...roles,
-                    { role: unused?.value ?? 'FRONTEND', headcount: 1 },
-                  ]);
-                  setErrors({ ...errors, roles: undefined });
+            <FormSection title="기본 정보">
+              <Input
+                variant="dialog"
+                label="공고 제목"
+                isRequired
+                placeholder="예: 디자이너 모집"
+                maxLength={TITLE_MAX}
+                value={title}
+                error={errors.title}
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                  setErrors({ ...errors, title: undefined });
                 }}
-                className="cursor-pointer self-start text-[13px] leading-normal font-medium text-primary"
-              >
-                + 역할 추가
-              </button>
-              {errors.roles && (
-                <p role="alert" className="text-xs leading-normal text-danger">
-                  {errors.roles}
-                </p>
-              )}
+              />
+            </FormSection>
+
+            <FormSection title="모집 역할과 인원">
+              <FieldGroup label="모집 역할" isRequired error={errors.roles}>
+                <ul className="flex flex-col gap-2">
+                  {roles.map((role, index) => (
+                    <li key={index} className="flex items-center gap-2">
+                      <div className="flex-1">
+                        <Select
+                          variant="dialog"
+                          aria-label={`모집 역할 ${index + 1}`}
+                          value={role.role}
+                          options={JOB_OPTIONS}
+                          onChange={(event) => {
+                            setRoles(
+                              roles.map((item, i) =>
+                                i === index
+                                  ? { ...item, role: event.target.value as Job }
+                                  : item,
+                              ),
+                            );
+                            setErrors({ ...errors, roles: undefined });
+                          }}
+                        />
+                      </div>
+                      <div className="w-[92px]">
+                        <Select
+                          variant="dialog"
+                          aria-label={`모집 인원 ${index + 1}`}
+                          value={String(role.headcount)}
+                          options={COUNT_OPTIONS}
+                          onChange={(event) =>
+                            setRoles(
+                              roles.map((item, i) =>
+                                i === index
+                                  ? {
+                                      ...item,
+                                      headcount: Number(event.target.value),
+                                    }
+                                  : item,
+                              ),
+                            )
+                          }
+                        />
+                      </div>
+                      {/* 첫 줄은 지울 수 없음. 열이 어긋나지 않게 같은 너비 자리만 남김 */}
+                      {index === 0 ? (
+                        <span aria-hidden="true" className="w-12 shrink-0" />
+                      ) : (
+                        <button
+                          type="button"
+                          aria-label={`모집 역할 ${index + 1} 삭제`}
+                          onClick={() =>
+                            setRoles(roles.filter((_, i) => i !== index))
+                          }
+                          className={REMOVE_BUTTON_CLASS}
+                        >
+                          삭제
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const unused = JOB_OPTIONS.find(
+                      (option) =>
+                        !roles.some((role) => role.role === option.value),
+                    );
+                    setRoles([
+                      ...roles,
+                      { role: unused?.value ?? 'FRONTEND', headcount: 1 },
+                    ]);
+                    setErrors({ ...errors, roles: undefined });
+                  }}
+                  className={ADD_BUTTON_CLASS}
+                >
+                  + 역할 추가
+                </button>
+              </FieldGroup>
             </FormSection>
 
             <FormSection title="프로젝트">
@@ -386,7 +379,10 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                 variant="dialog"
                 label="프로젝트 소개"
                 isRequired
-                rows={3}
+                size="lg"
+                rows={10}
+                maxLength={INTRO_MAX}
+                showCount
                 value={intro}
                 error={errors.intro}
                 onChange={(event) => {
@@ -394,93 +390,62 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   setErrors({ ...errors, intro: undefined });
                 }}
               />
-              <div className="flex flex-col gap-2">
-                <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
-                  진행 단계
-                  <RequiredMark />
-                </span>
-                <ChoiceChips
-                  label="진행 단계 (필수)"
-                  options={toOptions(PHASE_LABEL)}
-                  value={phase}
-                  onChange={setPhase}
-                />
+              <div className="flex flex-col gap-1.5">
+                <div className="grid grid-cols-2 items-start gap-2.5">
+                  <MonthPicker
+                    label="시작 기간"
+                    value={periodStart}
+                    min={thisMonth}
+                    saved={savedStart}
+                    invalid={Boolean(errors.period)}
+                    onChange={(next) => {
+                      setPeriodStart(next);
+                      // 시작을 늦춰 끝이 앞서게 되면 끝을 시작과 같은 달로
+                      if (next && periodEnd && periodEnd < next)
+                        setPeriodEnd(next);
+                      setErrors({ ...errors, period: undefined });
+                    }}
+                  />
+                  <MonthPicker
+                    label="종료 기간"
+                    value={periodEnd}
+                    min={endMin}
+                    saved={savedEnd}
+                    invalid={Boolean(errors.period)}
+                    onChange={(next) => {
+                      setPeriodEnd(next);
+                      setErrors({ ...errors, period: undefined });
+                    }}
+                  />
+                </div>
+                {errors.period && (
+                  <p
+                    role="alert"
+                    className="text-[13px] leading-normal text-danger"
+                  >
+                    {errors.period}
+                  </p>
+                )}
               </div>
-              <div className="grid grid-cols-[1fr_1fr_120px] items-start gap-2.5">
-                <Input
-                  variant="dialog"
-                  type="date"
-                  label="시작하는 날"
-                  isRequired
-                  value={periodStart}
-                  error={errors.period}
-                  onChange={(event) => {
-                    setPeriodStart(event.target.value);
-                    setErrors({ ...errors, period: undefined });
-                  }}
-                />
-                <Input
-                  variant="dialog"
-                  type="date"
-                  label="끝나는 날"
-                  isRequired
-                  value={periodEnd}
-                  min={periodStart || undefined}
-                  onChange={(event) => {
-                    setPeriodEnd(event.target.value);
-                    setErrors({ ...errors, period: undefined });
-                  }}
-                />
-                <Input
-                  variant="dialog"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  label="주당 시간"
-                  isRequired
-                  placeholder="10"
-                  value={hoursPerWeek}
-                  error={errors.hours}
-                  onChange={(event) => {
-                    setHoursPerWeek(event.target.value);
-                    setErrors({ ...errors, hours: undefined });
-                  }}
-                />
-              </div>
-              <div className="flex flex-col gap-2">
-                <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
-                  근무 형태
-                  <RequiredMark />
-                </span>
+              <FieldGroup label="근무 형태" isRequired>
                 <ChoiceChips
                   label="근무 형태 (필수)"
                   options={toOptions(WORK_TYPE_LABEL)}
                   value={workType}
                   onChange={setWorkType}
                 />
-              </div>
-              <div className="flex flex-col gap-2">
-                <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
-                  필요한 기술
-                  <RequiredMark />
-                </span>
-                <TagInput
+              </FieldGroup>
+              <FieldGroup label="필요한 기술" isRequired error={errors.skills}>
+                <SkillPicker
                   label="필요한 기술 (필수)"
-                  tags={skills}
+                  value={skills}
+                  invalid={Boolean(errors.skills)}
                   onChange={(next) => {
                     setSkills(next);
                     setErrors({ ...errors, skills: undefined });
                   }}
                 />
-                {errors.skills && (
-                  <p
-                    role="alert"
-                    className="text-xs leading-normal text-danger"
-                  >
-                    {errors.skills}
-                  </p>
-                )}
-              </div>
+              </FieldGroup>
             </FormSection>
 
             <div className="flex justify-end gap-2 border-t border-line pt-6">
@@ -507,12 +472,8 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
         ) : (
           <>
             <FormSection title="지원 양식">
-              <div className="flex items-center justify-between">
-                <span aria-hidden="true" className={FIELD_LABEL_CLASS}>
-                  면접
-                  <RequiredMark />
-                </span>
-                <SegmentedControl
+              <FieldGroup label="면접" isRequired>
+                <ChoiceChips
                   label="면접 (필수)"
                   options={[
                     { value: 'YES', label: '있음' },
@@ -520,13 +481,11 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   ]}
                   value={hasInterview ? 'YES' : 'NO'}
                   onChange={(value) => setHasInterview(value === 'YES')}
-                  size="sm"
                 />
-              </div>
-              <div className="flex flex-col gap-2">
-                <span className={FIELD_LABEL_CLASS}>
-                  팀이 직접 넣는 질문 (최대 {MAX_QUESTIONS}개)
-                </span>
+              </FieldGroup>
+              <FieldGroup
+                label={`팀이 직접 넣는 질문 (최대 ${MAX_QUESTIONS}개)`}
+              >
                 {questions.map((question, index) => (
                   <div key={index} className="flex items-center gap-2">
                     <div className="flex-1">
@@ -545,10 +504,11 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                     </div>
                     <button
                       type="button"
+                      aria-label={`질문 ${index + 1} 삭제`}
                       onClick={() =>
                         setQuestions(questions.filter((_, i) => i !== index))
                       }
-                      className="w-12 cursor-pointer text-[13px] text-fg-sub hover:text-fg"
+                      className={REMOVE_BUTTON_CLASS}
                     >
                       삭제
                     </button>
@@ -558,12 +518,12 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                   <button
                     type="button"
                     onClick={() => setQuestions([...questions, ''])}
-                    className="cursor-pointer self-start text-[13px] leading-normal font-medium text-primary"
+                    className={ADD_BUTTON_CLASS}
                   >
                     + 질문 추가
                   </button>
                 )}
-              </div>
+              </FieldGroup>
             </FormSection>
 
             <FormSection title="마감과 공개">
@@ -625,7 +585,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
               {team.teamName}
             </h2>
             <p className="text-xs leading-normal text-fg-sub">
-              팀 찾기에서 지원자가 보는 내용이에요
+              모집 공고에서 지원자가 보는 내용이에요
               {deadline && ` · ${deadline.slice(5).replace('-', '/')} 마감`}
             </p>
           </div>
@@ -633,13 +593,8 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
             posting={{
               intro,
               roles,
-              stage: phase,
-              period:
-                periodStart && periodEnd
-                  ? { start: periodStart, end: periodEnd }
-                  : null,
+              period: { start: periodStart, end: periodEnd },
               workType,
-              hoursPerWeek: hoursPerWeek ? Number(hoursPerWeek) : null,
               skills,
             }}
           />

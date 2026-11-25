@@ -2,8 +2,6 @@ import type { Job } from '@/types/code';
 
 // 백엔드 matching DTO와 같은 필드 이름. 날짜는 'YYYY-MM-DD', 시각은 오프셋 포함
 
-export type ProjectStage = 'PLANNING' | 'DEVELOPING' | 'PRE_LAUNCH';
-
 export type WorkType = 'ONLINE' | 'OFFLINE' | 'BOTH';
 
 export type PostStatus = 'DRAFT' | 'OPEN' | 'CLOSED';
@@ -29,9 +27,10 @@ export interface PostRole extends RoleCount {
   postRoleId: number;
 }
 
+// 프로젝트 기간 'YYYY-MM'. null = 미정 (시작 · 끝 따로, 둘 다 미정도 됨)
 export interface Period {
-  start: string;
-  end: string;
+  start: string | null;
+  end: string | null;
 }
 
 // MAT-01 · 05 공고 작성 · 수정. 임시 저장은 빈 칸 허용
@@ -40,10 +39,9 @@ export interface JobPostRequest {
   title?: string;
   roles?: RoleCount[];
   intro?: string;
-  stage?: ProjectStage;
-  periodStart?: string;
-  periodEnd?: string;
-  hoursPerWeek?: number;
+  // 'YYYY-MM', null = 미정. 수정에서 미정으로 바꿀 수 있게 늘 둘 다 보냄
+  periodStart?: string | null;
+  periodEnd?: string | null;
   workType?: WorkType;
   skills?: string[];
   // 최대 3개
@@ -95,7 +93,6 @@ export interface JobPostListParams {
   roles?: Job[];
   skills?: string[];
   workType?: WorkType;
-  stage?: ProjectStage;
   sort?: JobPostSort;
   page: number;
   size: number;
@@ -106,15 +103,15 @@ export interface JobPostListItem {
   title: string | null;
   teamName: string;
   roles: PostRole[];
-  stage: ProjectStage | null;
   workType: WorkType | null;
-  hoursPerWeek: number | null;
   period: Period | null;
   skills: string[];
-  // 역할 · 기술 · 가능 시간 · 진행 방식 중 내 프로필과 맞는 수
+  // 역할 · 기술 · 진행 방식 중 내 프로필과 맞는 수
   match: { matched: number; total: number };
   deadline: string | null;
   applied: boolean;
+  // 올린 시각 (ISO). 서버가 넣기 전이면 없음
+  createdAt?: string;
 }
 
 export interface JobPostListResponse {
@@ -132,9 +129,7 @@ export interface JobPostDetail {
   teamName: string;
   intro: string | null;
   roles: PostRole[];
-  stage: ProjectStage | null;
   workType: WorkType | null;
-  hoursPerWeek: number | null;
   period: Period | null;
   skills: string[];
   questions: string[];
@@ -145,7 +140,6 @@ export interface JobPostDetail {
   matchDetail: {
     role: boolean;
     skills: boolean;
-    hours: boolean;
     workType: boolean;
   };
   applied: boolean;
@@ -161,8 +155,6 @@ export interface Profile {
   email: string;
   roles: Job[];
   skills: string[];
-  // 예: "주 12시간 · 평일 저녁". "주 N시간"을 공고 주당 시간과 비교
-  availableHours: string | null;
   workType: WorkType | null;
   portfolioUrl: string | null;
   githubUrl: string | null;
@@ -174,7 +166,6 @@ export interface Profile {
 export interface ProfileRequest {
   roles: Job[];
   skills: string[];
-  availableHours?: string;
   workType?: WorkType;
   portfolioUrl?: string;
   // GitHub을 연결했으면 무시
@@ -189,7 +180,6 @@ export interface ApplicantProfile {
   isDefault: boolean;
   roles: Job[];
   skills: string[];
-  availableHours: string | null;
   workType: WorkType | null;
   portfolioUrl: string | null;
   // GitHub을 연결했으면 연결한 계정 주소
@@ -274,7 +264,6 @@ export interface ApplicationDetail {
     email: string | null;
     roles: Job[];
     skills: string[];
-    availableHours: string | null;
     workType: WorkType | null;
     portfolioUrl: string | null;
     githubUrl: string | null;
