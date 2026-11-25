@@ -26,4 +26,16 @@ export interface TeamRuleRequest {
 export interface TeamRuleSaveResponse {
   ruleId: number;
   recheckJobs: { projectId: number; jobId: number }[];
+  // 고치거나 끄거나 지워서 닫은 이 규칙의 위반 이슈 수
+  closedIssues: number;
+}
+
+// RULE-05 재검사 작업 상태. issueCount는 그 작업이 새로 만든 위반 이슈 수
+export interface RuleRecheckStatus {
+  jobId: number;
+  projectId: number;
+  ruleId: number;
+  status: 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
+  errorMessage: string | null;
+  issueCount: number;
 }

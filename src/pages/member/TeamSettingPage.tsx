@@ -40,12 +40,14 @@ const TeamSettingContent = () => {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageTop gap={6}>
+      {/* 마이페이지처럼 탭이 윗부분 아래 선 위에 붙음 (탭 줄 자체 선은 없음) */}
+      <PageTop endsWithTabs gap={6}>
         <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
           팀 설정
         </h1>
 
         <Tabs
+          hasLine={false}
           label="팀 설정"
           items={tabs.map((value) => ({ value, label: TAB_LABEL[value] }))}
           value={tab}
@@ -53,9 +55,13 @@ const TeamSettingContent = () => {
         />
       </PageTop>
 
-      {/* 팀 규칙 · 멤버는 고르는 동안만 불러옴 */}
-      {tab === 'RULE' && (
-        <div role="tabpanel" aria-label={TAB_LABEL.RULE}>
+      {/* 팀 규칙은 저장 전 바꾼 내용이 남게 숨기기만 함. 멤버는 고르는 동안만 불러옴 */}
+      {tabs.includes('RULE') && (
+        <div
+          role="tabpanel"
+          aria-label={TAB_LABEL.RULE}
+          hidden={tab !== 'RULE'}
+        >
           <TeamRuleSection />
         </div>
       )}

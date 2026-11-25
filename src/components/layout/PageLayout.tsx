@@ -6,6 +6,7 @@ import { getSwitchPath } from '@/components/layout/menu';
 import NotificationBanners from '@/components/layout/NotificationBanners';
 import Sidebar from '@/components/layout/Sidebar';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import RuleRecheckLock from '@/components/team-rule/RuleRecheckLock';
 import { useLogout } from '@/features/auth/hooks';
 import { useMember } from '@/features/auth/member';
 import {
@@ -188,6 +189,8 @@ const PageLayout = () => {
         >
           <Outlet />
         </main>
+        {/* 팀 규칙 저장 뒤 재검사가 끝날 때까지 화면 전체를 막음 */}
+        <RuleRecheckLock />
         <ConfirmDialog
           isOpen={isSwitchConfirmOpen}
           title={switchTitle}

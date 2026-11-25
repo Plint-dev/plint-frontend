@@ -51,7 +51,8 @@ const Modal = ({
       }}
       onClick={handleClick}
       className={cn(
-        'm-auto max-h-none max-w-none bg-transparent p-4 backdrop:bg-dim',
+        // 열릴 때 창 자체에 가는 포커스는 선을 그리지 않음 (안의 버튼 · 입력 칸 포커스는 그대로)
+        'm-auto max-h-none max-w-none bg-transparent p-4 outline-none backdrop:bg-dim',
         allowOverflow && 'overflow-visible',
       )}
     >

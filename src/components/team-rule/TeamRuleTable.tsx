@@ -4,16 +4,32 @@ import { cn } from '@/lib/cn';
 
 import type { TeamRule } from '@/features/team-rule/types';
 
+// 저장 전 바뀐 상태 (null이면 저장된 그대로)
+export type TeamRuleChange = 'NEW' | 'EDITED' | 'DELETED' | null;
+
+export interface TeamRuleRow {
+  // 저장된 규칙은 ruleId, 새 규칙은 임시 키
+  key: string;
+  rule: TeamRule;
+  change: TeamRuleChange;
+}
+
 interface TeamRuleTableProps {
-  rules: TeamRule[];
+  rows: TeamRuleRow[];
   canManage: boolean;
   isEditing: boolean;
-  // 켜고 끄는 중인 규칙들 (스위치를 막음)
-  busyRuleIds: number[];
-  onToggle: (rule: TeamRule) => void;
-  onEdit: (rule: TeamRule) => void;
-  onDelete: (rule: TeamRule) => void;
+  onToggle: (row: TeamRuleRow) => void;
+  onEdit: (row: TeamRuleRow) => void;
+  onDelete: (row: TeamRuleRow) => void;
+  // 삭제 예정을 되돌림
+  onRestore: (row: TeamRuleRow) => void;
 }
+
+const CHANGE_LABEL: Record<Exclude<TeamRuleChange, null>, string> = {
+  NEW: '새 규칙',
+  EDITED: '바뀜',
+  DELETED: '삭제 예정',
+};
 
 const ICON_BUTTON_CLASS =
   'flex size-7 cursor-pointer items-center justify-center rounded-md text-fg-sub hover:bg-subtle hover:text-fg';
@@ -54,14 +70,15 @@ const MinusCircleIcon = () => (
 );
 
 // 14a 팀 규칙 표 · 14b 관리 열림 (수정 · 삭제) · 14f 보기 전용
+// 바꾼 줄은 저장 전까지 표시만 하고, 아래 저장 바에서 한 번에 저장
 const TeamRuleTable = ({
-  rules,
+  rows,
   canManage,
   isEditing,
-  busyRuleIds,
   onToggle,
   onEdit,
   onDelete,
+  onRestore,
 }: TeamRuleTableProps) => (
   <table className="w-full table-fixed text-[13px] leading-normal">
     <thead>
@@ -86,75 +103,107 @@ const TeamRuleTable = ({
       </tr>
     </thead>
     <tbody>
-      {rules.map((rule) => (
-        <tr
-          key={rule.ruleId}
-          className={cn(
-            'border-b border-line',
-            !rule.active && 'text-fg-faint',
-          )}
-        >
-          <td className="px-4 py-3.5">
-            <span className="block truncate" title={rule.content}>
-              {rule.content}
-            </span>
-          </td>
-          <td className="py-3.5 text-center">
-            {TEAM_RULE_CATEGORY_LABEL[rule.category]}
-          </td>
-          <td className="py-3.5 text-center">
-            {rule.violationCount > 0 ? (
-              // 위반 이슈는 팀의 모든 프로젝트에 걸쳐 있어서, 헤더의 프로젝트 기준인 이슈 화면으로 연결하지 않음
-              <span className="font-semibold text-danger">
-                {rule.violationCount}건
-              </span>
-            ) : (
-              <>
-                <span aria-hidden="true">–</span>
-                <span className="sr-only">없음</span>
-              </>
+      {rows.map((row) => {
+        const { rule, change } = row;
+        const isDeleted = change === 'DELETED';
+        return (
+          <tr
+            key={row.key}
+            className={cn(
+              'border-b border-line',
+              (!rule.active || isDeleted) && 'text-fg-faint',
+              change && change !== 'DELETED' && 'bg-primary-soft/40',
             )}
-          </td>
-          <td className="py-3.5">
-            <span className="flex justify-center">
-              {canManage ? (
-                <Switch
-                  label={`${rule.content} 사용`}
-                  checked={rule.active}
-                  disabled={busyRuleIds.includes(rule.ruleId)}
-                  onChange={() => onToggle(rule)}
-                />
-              ) : (
-                <span className={rule.active ? 'text-fg' : undefined}>
-                  {rule.active ? '사용 중' : '꺼짐'}
+          >
+            <td className="px-4 py-3.5">
+              <span className="flex min-w-0 items-center gap-2">
+                <span
+                  className={cn('truncate', isDeleted && 'line-through')}
+                  title={rule.content}
+                >
+                  {rule.content}
                 </span>
-              )}
-            </span>
-          </td>
-          {isEditing && (
-            <td className="py-3.5">
-              <span className="flex justify-center gap-1">
-                <button
-                  type="button"
-                  aria-label={`${rule.content} 수정`}
-                  onClick={() => onEdit(rule)}
-                  className={ICON_BUTTON_CLASS}
-                >
-                  <PencilIcon />
-                </button>
-                <button
-                  type="button"
-                  aria-label={`${rule.content} 삭제`}
-                  onClick={() => onDelete(rule)}
-                  className={ICON_BUTTON_CLASS}
-                >
-                  <MinusCircleIcon />
-                </button>
+                {change && (
+                  <span
+                    className={cn(
+                      'shrink-0 text-xs font-medium',
+                      isDeleted ? 'text-danger' : 'text-primary',
+                    )}
+                  >
+                    {CHANGE_LABEL[change]}
+                  </span>
+                )}
               </span>
             </td>
-          )}
-        </tr>
-      ))}
+            <td className="py-3.5 text-center">
+              {TEAM_RULE_CATEGORY_LABEL[rule.category]}
+            </td>
+            <td className="py-3.5 text-center">
+              {rule.violationCount > 0 ? (
+                // 위반 이슈는 팀의 모든 프로젝트에 걸쳐 있어서, 헤더의 프로젝트 기준인 이슈 화면으로 연결하지 않음
+                <span className="font-semibold text-danger">
+                  {rule.violationCount}건
+                </span>
+              ) : (
+                <>
+                  <span aria-hidden="true">–</span>
+                  <span className="sr-only">없음</span>
+                </>
+              )}
+            </td>
+            <td className="py-3.5">
+              <span className="flex justify-center">
+                {canManage ? (
+                  <Switch
+                    label={`${rule.content} 사용`}
+                    checked={rule.active}
+                    disabled={isDeleted}
+                    onChange={() => onToggle(row)}
+                  />
+                ) : (
+                  <span className={rule.active ? 'text-fg' : undefined}>
+                    {rule.active ? '사용 중' : '꺼짐'}
+                  </span>
+                )}
+              </span>
+            </td>
+            {isEditing && (
+              <td className="py-3.5">
+                {isDeleted ? (
+                  <span className="flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => onRestore(row)}
+                      className="cursor-pointer text-xs font-medium text-primary hover:underline"
+                    >
+                      되돌리기
+                    </button>
+                  </span>
+                ) : (
+                  <span className="flex justify-center gap-1">
+                    <button
+                      type="button"
+                      aria-label={`${rule.content} 수정`}
+                      onClick={() => onEdit(row)}
+                      className={ICON_BUTTON_CLASS}
+                    >
+                      <PencilIcon />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`${rule.content} 삭제`}
+                      onClick={() => onDelete(row)}
+                      className={ICON_BUTTON_CLASS}
+                    >
+                      <MinusCircleIcon />
+                    </button>
+                  </span>
+                )}
+              </td>
+            )}
+          </tr>
+        );
+      })}
     </tbody>
   </table>
 );
