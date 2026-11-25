@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -8,6 +8,7 @@ import {
   normalizeDomain,
   validateTeamDomain,
 } from '@/features/team/emailDomain';
+import { useLogout } from '@/features/auth/hooks';
 import { useCreateTeam } from '@/features/team/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
@@ -68,6 +69,7 @@ const OPTIONS: StartOption[] = [
 // 16a 가입 후 선택 (3갈래). 초대 링크로 가입한 사람은 이 화면 없이 19a로
 const OnboardingPage = () => {
   const navigate = useNavigate();
+  const logout = useLogout();
   const [selected, setSelected] = useState<StartPath>('REVIEW');
   // 팀을 만드는 ①·②만. 비워도 됨 (나중에 팀 설정에서)
   const [domain, setDomain] = useState('');
@@ -125,9 +127,24 @@ const OnboardingPage = () => {
     <main className="flex min-h-screen items-center justify-center bg-subtle px-4 py-10">
       <div className="flex w-full max-w-[960px] flex-col gap-6 rounded-2xl bg-surface p-8">
         <div className="flex flex-col gap-4">
-          <p className="text-[15px] leading-normal font-semibold text-fg-sub">
-            Plint
-          </p>
+          {/* 팀이 없을 때도 계정 관리 · 로그아웃은 할 수 있게 (TC-23) */}
+          <div className="flex items-center justify-between">
+            <p className="text-[15px] leading-normal font-semibold text-fg-sub">
+              Plint
+            </p>
+            <div className="flex items-center gap-4 text-[13px] leading-normal text-fg-sub">
+              <Link to="/account" className="hover:text-fg">
+                계정 관리
+              </Link>
+              <button
+                type="button"
+                onClick={() => logout.mutate()}
+                className="cursor-pointer hover:text-fg"
+              >
+                로그아웃
+              </button>
+            </div>
+          </div>
           <h1
             id="onboarding-title"
             className="text-[22px] leading-normal font-semibold tracking-[-0.02em]"

@@ -50,11 +50,8 @@ const FindTeamLayout = () => {
   const activeTeams =
     me?.teams.filter((team) => team.status === 'ACTIVE') ?? [];
   const hasTeam = activeTeams.length > 0;
-  // 지금 팀의 관리자(대표 관리자 포함)는 모집 공고를 볼 수 없음 → 팀 홈으로 (사이드바 · 마이페이지 진입점도 숨김)
+  // 팀이 있으면 '팀으로 돌아가기'. 관리자도 다른 팀 공고를 보고 지원할 수 있음
   const currentTeam = pickCurrentTeam(activeTeams, currentTeamId);
-  if (currentTeam && (currentTeam.isAdmin || currentTeam.isOwner)) {
-    return <Navigate to="/" replace />;
-  }
 
   // 팀 화면 헤더와 같게: 읽음 처리하고, 팀 · 프로젝트 알림이면 그쪽으로 바꾼 뒤 그 화면으로
   const openNotification = (id: number) => {
@@ -130,11 +127,12 @@ const FindTeamLayout = () => {
               {me?.email && <p className="text-xs text-fg-sub">{me.email}</p>}
             </div>
             <DropdownDivider />
-            {hasTeam && (
-              <DropdownItem onClick={() => navigate('/mypage')}>
-                마이페이지
-              </DropdownItem>
-            )}
+            {/* 팀이 있으면 마이페이지, 없으면 팀 없이 쓰는 계정 관리 (TC-23) */}
+            <DropdownItem
+              onClick={() => navigate(hasTeam ? '/mypage' : '/account')}
+            >
+              {hasTeam ? '마이페이지' : '계정 관리'}
+            </DropdownItem>
             <DropdownItem onClick={() => logout.mutate()}>
               로그아웃
             </DropdownItem>
