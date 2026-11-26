@@ -10,6 +10,7 @@ import {
   RowButton,
 } from '@/components/mypage/MySection';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import Input from '@/components/ui/Input';
 import Dropdown from '@/components/ui/Dropdown';
 import DropdownItem from '@/components/ui/DropdownItem';
 import Modal from '@/components/ui/Modal';
@@ -66,12 +67,59 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
   const [deleting, setDeleting] = useState<ApplicantProfile | null>(null);
   const deleteTitleId = useId();
 
-  // TEAM-09 팀 나가기. 대표 관리자는 대표를 넘긴 뒤에 나갈 수 있어 버튼 대신 '-'
+  // TEAM-09 팀 나가기. 대표 관리자는 대표를 넘긴 뒤에 나갈 수 있어 나가기 대신 해체
   const queryClient = useQueryClient();
   const [leaving, setLeaving] = useState<MeTeam | null>(null);
   const leaveTeam = useMutation({
     mutationFn: (teamId: number) => teamApi.leaveTeam(teamId),
   });
+  // 팀 해체 (대표 관리자만). 팀 설정과 같이 팀 이름을 그대로 입력해야 해체
+  const [disbanding, setDisbanding] = useState<MeTeam | null>(null);
+  const [typedTeamName, setTypedTeamName] = useState('');
+  const disbandTeam = useMutation({
+    mutationFn: ({ teamId, name }: { teamId: number; name: string }) =>
+      teamApi.disbandTeam(teamId, name),
+  });
+  const isTeamNameTyped =
+    disbanding !== null && typedTeamName.trim() === disbanding.teamName.trim();
+  const handleDisband = () => {
+    if (!disbanding || !isTeamNameTyped) return;
+    const { teamId } = disbanding;
+    disbandTeam.mutate(
+      { teamId, name: typedTeamName.trim() },
+      {
+        onSuccess: () => {
+          setDisbanding(null);
+          showToast({ message: '팀을 해체했어요' });
+          // 지금 보는 팀을 해체하면 첫 화면으로 옮긴 뒤 고른 팀을 비움 (나가기와 같은 순서)
+          if (teamId === currentTeamId) {
+            void navigate('/', { replace: true });
+            useTeamStore.getState().clearCurrentTeam();
+          }
+          for (const queryKey of [
+            teamKeys.members(teamId),
+            teamKeys.invites(teamId),
+            teamKeys.detail(teamId),
+            teamKeys.projects(teamId),
+          ]) {
+            queryClient.removeQueries({ queryKey });
+          }
+          void queryClient.resetQueries({ queryKey: meQuery.queryKey });
+        },
+        onError: (error) => {
+          // 이름이 틀리면 창을 열어 둔 채 다시 입력
+          if (!isApiError(error, 'TEAM_400_NAME_MISMATCH')) setDisbanding(null);
+          showToast({
+            type: 'error',
+            message: isApiError(error, 'TEAM_400_NAME_MISMATCH')
+              ? '팀 이름이 일치하지 않아요.'
+              : getErrorMessage(error),
+          });
+        },
+      },
+    );
+  };
+
   const handleLeave = () => {
     if (!leaving) return;
     const { teamId } = leaving;
@@ -262,13 +310,17 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
                   </>
                 )}
                 <span className="flex min-w-16 shrink-0 justify-end whitespace-nowrap">
+                  {/* 대표 관리자는 나갈 수 없고(대표를 넘긴 뒤) 대신 팀을 해체할 수 있음 */}
                   {team.isOwner ? (
-                    <span
-                      title="대표를 넘긴 뒤 나갈 수 있어요"
-                      className="text-[13px] text-fg-muted"
+                    <RowButton
+                      tone="danger"
+                      onClick={() => {
+                        setTypedTeamName('');
+                        setDisbanding(team);
+                      }}
                     >
-                      -
-                    </span>
+                      해체
+                    </RowButton>
                   ) : (
                     <RowButton tone="danger" onClick={() => setLeaving(team)}>
                       나가기
@@ -407,6 +459,28 @@ const MyInfoTab = ({ name, email, teams, currentTeamId }: MyInfoTabProps) => {
           if (!leaveTeam.isPending) setLeaving(null);
         }}
       />
+
+      <ConfirmDialog
+        isOpen={disbanding !== null}
+        type="danger"
+        title={`'${disbanding?.teamName ?? ''}' 팀을 해체할까요?`}
+        description="모든 멤버가 이 팀의 자료를 더 볼 수 없고, 보낸 초대와 팀원 모집 공고도 닫혀요. 해체하면 되돌릴 수 없어요."
+        confirmLabel="해체"
+        isConfirmDisabled={disbandTeam.isPending || !isTeamNameTyped}
+        onConfirm={handleDisband}
+        onCancel={() => {
+          if (!disbandTeam.isPending) setDisbanding(null);
+        }}
+      >
+        <Input
+          variant="dialog"
+          label="확인을 위해 팀 이름을 똑같이 입력해 주세요"
+          placeholder={disbanding?.teamName}
+          value={typedTeamName}
+          autoComplete="off"
+          onChange={(event) => setTypedTeamName(event.target.value)}
+        />
+      </ConfirmDialog>
 
       <Modal
         isOpen={deleting !== null}
