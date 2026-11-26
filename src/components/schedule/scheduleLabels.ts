@@ -32,18 +32,19 @@ export const SCHEDULE_KIND: Record<ScheduleKind, ScheduleKindStyle> = {
     className: 'bg-primary text-white font-semibold',
     swatchClassName: 'bg-primary',
   },
-  // 개인 일정: 연회색 바탕 (점선 없이)
+  // 개인 일정: 노란 형광펜 바탕
   PERSONAL: {
     label: '개인 일정',
     group: 'TEAM',
-    className: 'bg-secondary text-fg',
-    swatchClassName: 'bg-secondary',
+    className: 'bg-highlight text-fg',
+    swatchClassName: 'bg-highlight',
   },
+  // 면접: 연회색 바탕 (태스크의 파란 테두리와 헷갈리지 않게)
   INTERVIEW: {
     label: '면접',
     group: 'TEAM',
-    className: 'border border-primary bg-surface text-primary',
-    swatchClassName: 'border border-primary bg-surface',
+    className: 'bg-secondary text-fg',
+    swatchClassName: 'bg-secondary',
   },
 };
 

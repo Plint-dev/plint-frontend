@@ -19,7 +19,11 @@ import {
   SCHEDULE_KIND,
   SCHEDULE_KINDS,
 } from '@/components/schedule/scheduleLabels';
+import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Button from '@/components/ui/Button';
+import Dropdown from '@/components/ui/Dropdown';
+import DropdownItem from '@/components/ui/DropdownItem';
+import { filterChipClass } from '@/components/ui/filterChip';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import PageTop from '@/components/layout/PageTop';
@@ -36,7 +40,7 @@ import type { CalendarItem } from '@/components/schedule/ScheduleCalendar';
 import type { ScheduleDraft } from '@/components/schedule/ScheduleCreateModal';
 import type { CalendarEvent, ScheduleKind } from '@/features/schedule/types';
 
-// 내 태스크만 켜고 끈 상태를 다음 방문에도 유지
+// 태스크 필터(전체 · 내 태스크)를 다음 방문에도 유지
 const MY_TASKS_KEY = 'plint:schedule-my-tasks';
 
 const readMyTasksOnly = () => {
@@ -54,6 +58,9 @@ const saveMyTasksOnly = (value: boolean) => {
     // 저장이 막힌 브라우저면 이번 방문만 유지
   }
 };
+
+// 태스크 막대 필터 (태스크 목록의 담당 필터와 같은 모양)
+const TASK_SCOPE_LABEL = { ALL: '전체', MINE: '내 태스크' } as const;
 
 // 조회는 최대 6개월. 앞뒤 주까지 받으면 넘칠 때는 고른 기간만 받음
 const MAX_QUERY_DAYS = 180;
@@ -84,6 +91,7 @@ const SchedulePage = () => {
   const [period, setPeriod] = useState<SchedulePeriod | null>(null);
   const [kinds, setKinds] = useState<ScheduleKind[]>(SCHEDULE_KINDS);
   const [isMyTasksOnly, setIsMyTasksOnly] = useState(readMyTasksOnly);
+  const taskScope = isMyTasksOnly ? 'MINE' : 'ALL';
   const [openTarget, setOpenTarget] = useState<
     'period' | 'kind' | 'legend' | null
   >(null);
@@ -343,22 +351,33 @@ const SchedulePage = () => {
             onClose={close}
             onChange={setKinds}
           />
-          {/* 필터 줄 오른쪽 끝: 내 태스크만 · 표시 방식 */}
-          <span className="flex-1" />
           {hasTasks && (
-            <label className="mr-2 flex cursor-pointer items-center gap-2 text-[13px] leading-normal">
-              <input
-                type="checkbox"
-                checked={isMyTasksOnly}
-                onChange={(event) => {
-                  setIsMyTasksOnly(event.target.checked);
-                  saveMyTasksOnly(event.target.checked);
-                }}
-                className="size-4 cursor-pointer accent-primary"
-              />
-              내 태스크만
-            </label>
+            <Dropdown
+              triggerLabel={`태스크, 현재 ${TASK_SCOPE_LABEL[taskScope]}`}
+              triggerClassName={filterChipClass(taskScope !== 'ALL')}
+              trigger={
+                <>
+                  태스크: {TASK_SCOPE_LABEL[taskScope]}
+                  <ArrowDownIcon size={12} />
+                </>
+              }
+            >
+              {(['ALL', 'MINE'] as const).map((value) => (
+                <DropdownItem
+                  key={value}
+                  isSelected={taskScope === value}
+                  onClick={() => {
+                    setIsMyTasksOnly(value === 'MINE');
+                    saveMyTasksOnly(value === 'MINE');
+                  }}
+                >
+                  {TASK_SCOPE_LABEL[value]}
+                </DropdownItem>
+              ))}
+            </Dropdown>
           )}
+          {/* 필터 줄 오른쪽 끝: 표시 방식 */}
+          <span className="flex-1" />
           <LegendPopover
             isOpen={openTarget === 'legend'}
             hasTasks={hasTasks}
