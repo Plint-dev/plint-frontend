@@ -126,7 +126,7 @@ const CheckBox = ({
           {label} · {isConfirmed ? '확인함' : pendingNote}
         </p>
         <textarea
-          aria-label={`${label} 옮긴 내용`}
+          aria-label={`${label} 인식한 내용`}
           value={value}
           // 줄마다 60자 넘으면 한 줄 더 (표는 행마다 한 줄)
           rows={value
@@ -445,6 +445,26 @@ const ExtractReview = (props: ExtractReviewProps) => {
 
   const confirm = (id: number) =>
     setConfirmedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  // 확인 완료를 누르면 다음으로 처리 안 한 항목으로 (뒤에 없으면 앞쪽에서, 다 했으면 그대로)
+  const confirmAndNext = (id: number) => {
+    confirm(id);
+    const isOpen = (check: (typeof checks)[number]) =>
+      check.id !== id &&
+      !confirmedIds.includes(check.id) &&
+      !isExcluded(check.id);
+    const next =
+      checks.slice(currentIndex + 1).find(isOpen) ??
+      checks.slice(0, currentIndex).find(isOpen);
+    if (!next) return;
+    // PDF는 원본 · 옮긴 내용이 위에서부터 다시 보이게 맨 위로 (넘기기 · 안내가 보이게)
+    if (props.mode === 'pdf') {
+      const order = orderById.get(next.id);
+      if (order !== undefined) setCurrentIndex(order);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    goToCheck(next.id);
+  };
   const reopen = (id: number) =>
     setConfirmedIds((prev) => prev.filter((confirmedId) => confirmedId !== id));
   const edit = (id: number, value: string) =>
@@ -482,7 +502,7 @@ const ExtractReview = (props: ExtractReviewProps) => {
         isConfirmed={confirmedIds.includes(id)}
         onChange={(value) => edit(id, value)}
         onEditingChange={setIsEditing}
-        onConfirm={() => confirm(id)}
+        onConfirm={() => confirmAndNext(id)}
         onReopen={() => reopen(id)}
         onRestore={
           props.mode === 'text' && original && original !== getText(id)
@@ -550,7 +570,7 @@ const ExtractReview = (props: ExtractReviewProps) => {
 
   const kindText =
     mode === 'pdf'
-      ? 'PDF에서 글자를 옮길 때 표와 2단으로 나뉜 부분은 순서가 바뀔 수 있어요.'
+      ? 'PDF에서 글자를 인식할 때 표와 2단으로 나뉜 부분은 순서가 바뀔 수 있어요.'
       : '붙여넣은 글에서 표로 보이는 구간을 키: 값으로 합쳤어요.';
   const guide =
     doneCount === 0
@@ -565,12 +585,12 @@ const ExtractReview = (props: ExtractReviewProps) => {
         <div className="flex flex-col gap-0.5 leading-normal">
           <h1 className="text-[26px] font-semibold tracking-[-0.02em]">
             {mode === 'pdf'
-              ? 'PDF에서 옮긴 내용을 확인해 주세요'
+              ? 'PDF에서 인식한 내용을 확인해 주세요'
               : '붙여넣은 내용을 확인해 주세요'}
           </h1>
           <p className="text-[13px] text-fg-sub">
             {mode === 'pdf'
-              ? '아직 AI 분석 전이에요. 원본과 같게 옮겨졌는지만 보면 돼요.'
+              ? '아직 AI 분석 전이에요. 원본과 같게 인식됐는지만 보면 돼요.'
               : '아직 AI 분석 전이에요. 표로 보이는 곳을 확인하고, 다른 문단도 눌러서 고칠 수 있어요.'}
           </p>
         </div>
@@ -594,28 +614,39 @@ const ExtractReview = (props: ExtractReviewProps) => {
                 원본 PDF
               </p>
               <p className="min-w-0 flex-1 truncate">{props.fileName}</p>
-              {currentCheck.page !== null && (
-                <p className="leading-normal">{currentCheck.page}쪽</p>
-              )}
-            </div>
-            {/* TODO: 백엔드 파일 링크가 iframe을 막아서(X-Frame-Options: DENY) 지금은 새 창으로 엶. 풀리면 이 자리에 해당 쪽을 띄움 */}
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl bg-subtle p-5 text-center">
-              <p className="text-[13px] leading-normal text-fg-sub">
-                원본 PDF{' '}
-                {currentCheck.page !== null && `${currentCheck.page}쪽의 `}
-                {KIND_LABEL[currentCheck.kind]} 부분과 옮긴 내용을 비교해 주세요
-              </p>
+              {/* 쪽 번호는 PDF 뷰어에 보여서 그 자리에 새 창 링크 */}
               {props.originalFileUrl && (
                 <a
                   href={`${props.originalFileUrl}#page=${currentCheck.page ?? 1}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-lg border border-line bg-surface px-3.5 py-2 text-[13px] font-medium hover:border-border-strong"
+                  className="shrink-0 text-[13px] leading-normal font-medium text-fg-sub hover:text-fg"
                 >
-                  원본 PDF 열기
+                  새 창에서 열기 ↗
                 </a>
               )}
             </div>
+            {/* 원본 PDF의 해당 쪽을 바로 띄움 (TC-6). 서버가 이 화면에서만 파일 링크를 띄울 수 있게 허용 */}
+            {props.originalFileUrl ? (
+              <div className="flex flex-1 flex-col gap-2">
+                <iframe
+                  // 쪽이 바뀌면 그 쪽으로 다시 엶
+                  key={currentCheck.page ?? 1}
+                  title={`원본 PDF ${currentCheck.page ?? 1}쪽`}
+                  src={`${props.originalFileUrl}#page=${currentCheck.page ?? 1}&navpanes=0&view=FitH`}
+                  className="min-h-[480px] w-full flex-1 rounded-xl border border-line bg-subtle"
+                />
+              </div>
+            ) : (
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-xl bg-subtle p-5 text-center">
+                <p className="text-[13px] leading-normal text-fg-sub">
+                  원본 PDF{' '}
+                  {currentCheck.page !== null && `${currentCheck.page}쪽의 `}
+                  {KIND_LABEL[currentCheck.kind]} 부분과 인식한 내용을 비교해
+                  주세요
+                </p>
+              </div>
+            )}
           </section>
 
           <div
@@ -626,13 +657,13 @@ const ExtractReview = (props: ExtractReviewProps) => {
           </div>
 
           <section
-            aria-label="옮긴 내용"
+            aria-label="인식한 내용"
             className="flex min-w-0 flex-1 flex-col gap-2"
           >
             <div className="flex items-center leading-normal">
-              <p className="flex-1 text-[13px] font-medium">옮긴 내용</p>
+              <p className="flex-1 text-[13px] font-medium">인식한 내용</p>
               <p className="text-xs text-fg-sub">
-                틀린 곳은 직접 고칠 수 있어요
+                틀린 곳이 있으면 고쳐 주세요
               </p>
             </div>
             <div className="flex flex-1 flex-col gap-3 rounded-xl bg-subtle p-7 text-sm leading-normal">

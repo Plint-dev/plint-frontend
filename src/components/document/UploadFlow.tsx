@@ -227,7 +227,11 @@ const UploadFlow = ({
     if (versionQuery.isPending) {
       return (
         <p role="status" className="py-20 text-center text-sm text-fg-sub">
-          옮긴 내용을 불러오는 중이에요…
+          {resumeVersionId !== undefined
+            ? '내용을 불러오는 중이에요…'
+            : mode === 'pdf'
+              ? '인식한 내용을 불러오는 중이에요…'
+              : '붙여넣은 내용을 불러오는 중이에요…'}
         </p>
       );
     }
