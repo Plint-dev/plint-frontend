@@ -140,7 +140,7 @@ const DecisionForm = ({
       <Textarea
         label="결정 사유"
         isRequired
-        placeholder="왜 이렇게 정했는지 써 주세요"
+        placeholder="결정한 이유를 적어 주세요"
         value={reason}
         onChange={(event) => setReason(event.target.value)}
       />
