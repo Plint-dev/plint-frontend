@@ -222,9 +222,7 @@ const Select = ({
           )}
         >
           {/* 글이 길면 칸 너비에서 줄임표로 */}
-          <span className="truncate">
-            {selected?.label ?? placeholder}
-          </span>
+          <span className="truncate">{selected?.label ?? placeholder}</span>
         </button>
         <ArrowDownIcon
           size={isChip ? 12 : 14}
