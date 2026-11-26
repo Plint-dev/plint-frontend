@@ -4,12 +4,9 @@ import { Link, useNavigate } from 'react-router';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import useToast from '@/components/ui/useToast';
-import {
-  normalizeDomain,
-  validateTeamDomain,
-} from '@/features/team/emailDomain';
-import { useLogout } from '@/features/auth/hooks';
+import { useLogout, useMe } from '@/features/auth/hooks';
 import { useCreateTeam } from '@/features/team/hooks';
+import { TEAM_NAME_MAX_LENGTH } from '@/features/team/types';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
 
@@ -70,14 +67,17 @@ const OPTIONS: StartOption[] = [
 const OnboardingPage = () => {
   const navigate = useNavigate();
   const logout = useLogout();
+  const { data: me } = useMe();
   const [selected, setSelected] = useState<StartPath>('REVIEW');
-  // 팀을 만드는 ①·②만. 비워도 됨 (나중에 팀 설정에서)
-  const [domain, setDomain] = useState('');
-  const [domainError, setDomainError] = useState<string>();
+  // 팀을 만드는 ①·②만. 비우면 서버가 "[이름]의 팀"으로 만듦 (팀 설정에서 바꿀 수 있음)
+  // 회사 메일 도메인은 팀 설정에서 정함 (가입 첫 화면에서는 뺌)
+  const [teamName, setTeamName] = useState('');
+  const [teamNameError, setTeamNameError] = useState<string>();
+  const defaultTeamName = me ? `${me.name}의 팀` : '내 이름의 팀';
   const { showToast } = useToast();
   const createTeam = useCreateTeam();
 
-  // ①·②는 "[이름]의 팀"을 만들고 이동 (프로젝트는 기획서를 올릴 때 생김)
+  // ①·②는 팀을 만들고 이동 (프로젝트는 기획서를 올릴 때 생김)
   const handleContinue = () => {
     if (createTeam.isPending) return;
     const option = OPTIONS.find((item) => item.value === selected);
@@ -86,16 +86,13 @@ const OnboardingPage = () => {
       navigate(option.path, { replace: true });
       return;
     }
-    const error = validateTeamDomain(domain);
-    if (error) {
-      setDomainError(error);
+    const name = teamName.trim();
+    if (name.length > TEAM_NAME_MAX_LENGTH) {
+      setTeamNameError(`팀 이름은 ${TEAM_NAME_MAX_LENGTH}자까지 쓸 수 있어요.`);
       return;
     }
     createTeam.mutate(
-      {
-        next: option.teamNext,
-        emailDomain: normalizeDomain(domain) || undefined,
-      },
+      { next: option.teamNext, name: name || undefined },
       {
         onSuccess: () => {
           showToast({
@@ -104,14 +101,9 @@ const OnboardingPage = () => {
           navigate(option.path, { replace: true });
         },
         onError: (error) => {
-          // 도메인 검사 실패는 칸 아래에
-          if (
-            isApiError(error, 'TEAM_400_PUBLIC_EMAIL_DOMAIN') ||
-            isApiError(error, 'COMMON_400_VALIDATION')
-          ) {
-            setDomainError(
-              validateTeamDomain(domain) ?? getErrorMessage(error),
-            );
+          // 이름 검사 실패는 칸 아래에
+          if (isApiError(error, 'COMMON_400_VALIDATION')) {
+            setTeamNameError(getErrorMessage(error));
             return;
           }
           showToast({
@@ -161,72 +153,86 @@ const OnboardingPage = () => {
           {OPTIONS.map((option) => {
             const isSelected = option.value === selected;
             return (
-              <label
+              <div
                 key={option.value}
+                onClick={() => setSelected(option.value)}
                 className={cn(
-                  'flex cursor-pointer flex-col gap-2.5 rounded-xl border px-5 pt-5 pb-5 leading-normal',
+                  'flex cursor-pointer flex-col gap-4 rounded-xl border px-5 pt-5 pb-5 leading-normal',
                   isSelected
                     ? 'border-primary bg-primary-soft'
                     : 'border-line bg-surface hover:border-border-strong',
                 )}
               >
-                <span className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="start-path"
-                    value={option.value}
-                    checked={isSelected}
-                    onChange={() => setSelected(option.value)}
-                    className="size-[18px] cursor-pointer accent-primary"
-                  />
-                  <span
-                    className={cn(
-                      'text-xs',
-                      isSelected ? 'font-medium text-primary' : 'text-fg-sub',
-                    )}
-                  >
-                    {option.eyebrow}
+                <label className="flex cursor-pointer flex-col gap-2.5">
+                  <span className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="start-path"
+                      value={option.value}
+                      checked={isSelected}
+                      onChange={() => setSelected(option.value)}
+                      className="size-[18px] cursor-pointer accent-primary"
+                    />
+                    <span
+                      className={cn(
+                        'text-xs',
+                        isSelected ? 'font-medium text-primary' : 'text-fg-sub',
+                      )}
+                    >
+                      {option.eyebrow}
+                    </span>
                   </span>
-                </span>
-                <span className="text-base font-semibold">{option.title}</span>
-                <ul className="flex list-disc flex-col gap-1 pl-5 text-[13px] text-fg-strong">
-                  {option.points.map((point) => (
-                    <li key={point}>{point}</li>
-                  ))}
-                </ul>
-              </label>
+                  <span className="text-base font-semibold">
+                    {option.title}
+                  </span>
+                  <ul className="flex list-disc flex-col gap-1 pl-5 text-[13px] text-fg-strong">
+                    {option.points.map((point) => (
+                      <li key={point}>{point}</li>
+                    ))}
+                  </ul>
+                </label>
+              </div>
             );
           })}
         </div>
 
-        {OPTIONS.find((option) => option.value === selected)?.teamNext && (
-          <div className="w-[420px] max-w-full">
-            <Input
-              label="회사 메일 도메인 (선택)"
-              placeholder="groserylab.kr"
-              value={domain}
-              error={domainError}
-              hint={
-                normalizeDomain(domain)
-                  ? `@${normalizeDomain(domain)} 메일로 초대를 수락한 사람은 바로 팀에 들어와요`
-                  : '비워 두면 초대할 사람의 메일을 지정해서 초대해요. 팀 설정에서 나중에 정할 수 있어요'
-              }
-              onChange={(event) => {
-                setDomain(event.target.value);
-                setDomainError(undefined);
-              }}
-            />
-          </div>
-        )}
-
-        <Button
-          size="lg"
-          className="self-start"
-          isLoading={createTeam.isPending}
-          onClick={handleContinue}
-        >
-          계속하기
-        </Button>
+        {/* 카드 아래 한 줄: 왼쪽 팀 이름(팀을 만드는 카드만) · 오른쪽 끝 계속하기 */}
+        <div className="flex items-start gap-3">
+          {OPTIONS.find((option) => option.value === selected)?.teamNext && (
+            <div className="w-[360px] max-w-full">
+              <Input
+                // 계속하기 버튼과 줄을 맞추려고 칸 위 이름 대신 칸 안 안내 · 화면 읽기용 이름
+                aria-label="팀 이름"
+                placeholder={`팀 이름 (예: ${defaultTeamName})`}
+                value={teamName}
+                maxLength={TEAM_NAME_MAX_LENGTH}
+                error={teamNameError}
+                hint={
+                  teamName.trim()
+                    ? `${teamName.length}/${TEAM_NAME_MAX_LENGTH}`
+                    : `비워 두면 '${defaultTeamName}'으로 만들어요`
+                }
+                onChange={(event) => {
+                  setTeamName(event.target.value);
+                  setTeamNameError(undefined);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                    handleContinue();
+                  }
+                }}
+              />
+            </div>
+          )}
+          <Button
+            size="lg"
+            className="ml-auto"
+            isLoading={createTeam.isPending}
+            onClick={handleContinue}
+          >
+            계속하기
+          </Button>
+        </div>
       </div>
     </main>
   );
