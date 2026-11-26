@@ -93,6 +93,14 @@ interface CheckBoxProps {
   isBusy?: boolean;
 }
 
+// 확인할 곳 앞뒤 문단 (참고용). 이어지는 내용이 잘린 것처럼 보이지 않게 표시를 붙이고 흐리게
+const ContextParagraph = ({ label, text }: { label: string; text: string }) => (
+  <div className="flex flex-col gap-0.5 text-fg-sub">
+    <p className="text-xs text-fg-muted">{label}</p>
+    <p className="whitespace-pre-line">{text}</p>
+  </div>
+);
+
 // 옮긴 내용 안의 확인할 곳. 확인 전엔 노란 상자, 확인하면 '확인함'
 const CheckBox = ({
   label,
@@ -603,11 +611,12 @@ const ExtractReview = (props: ExtractReviewProps) => {
         {guide}
       </p>
 
+      {/* 원본 · 인식한 내용은 화면 높이에 맞춘 같은 높이 (TC-7). 인식한 내용이 길면 칸 안에서 스크롤 */}
       {props.mode === 'pdf' && currentCheck && 'kind' in currentCheck ? (
-        <div className="flex min-h-[360px] items-stretch">
+        <div className="flex h-[min(720px,calc(100vh-360px))] min-h-[420px] items-stretch">
           <section
             aria-label="원본 PDF"
-            className="flex min-w-0 flex-1 flex-col gap-2"
+            className="flex min-h-0 min-w-0 flex-1 flex-col gap-2"
           >
             <div className="flex items-center gap-2 text-xs text-fg-sub">
               <p className="text-[13px] leading-normal font-medium text-fg">
@@ -628,13 +637,13 @@ const ExtractReview = (props: ExtractReviewProps) => {
             </div>
             {/* 원본 PDF의 해당 쪽을 바로 띄움 (TC-6). 서버가 이 화면에서만 파일 링크를 띄울 수 있게 허용 */}
             {props.originalFileUrl ? (
-              <div className="flex flex-1 flex-col gap-2">
+              <div className="flex min-h-0 flex-1 flex-col gap-2">
                 <iframe
                   // 쪽이 바뀌면 그 쪽으로 다시 엶
                   key={currentCheck.page ?? 1}
                   title={`원본 PDF ${currentCheck.page ?? 1}쪽`}
                   src={`${props.originalFileUrl}#page=${currentCheck.page ?? 1}&navpanes=0&view=FitH`}
-                  className="min-h-[480px] w-full flex-1 rounded-xl border border-line bg-subtle"
+                  className="min-h-0 w-full flex-1 rounded-xl border border-line bg-subtle"
                 />
               </div>
             ) : (
@@ -658,7 +667,7 @@ const ExtractReview = (props: ExtractReviewProps) => {
 
           <section
             aria-label="인식한 내용"
-            className="flex min-w-0 flex-1 flex-col gap-2"
+            className="flex min-h-0 min-w-0 flex-1 flex-col gap-2"
           >
             <div className="flex items-center leading-normal">
               <p className="flex-1 text-[13px] font-medium">인식한 내용</p>
@@ -666,8 +675,11 @@ const ExtractReview = (props: ExtractReviewProps) => {
                 틀린 곳이 있으면 고쳐 주세요
               </p>
             </div>
-            <div className="flex flex-1 flex-col gap-3 rounded-xl bg-subtle p-7 text-sm leading-normal">
-              {currentCheck.before && <p>{currentCheck.before}</p>}
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain rounded-xl bg-subtle p-7 text-sm leading-normal">
+              {/* 앞뒤 문단은 확인할 곳의 위치를 알려 주는 참고용 (흐리게, 표시를 붙임) */}
+              {currentCheck.before && (
+                <ContextParagraph label="앞 문단" text={currentCheck.before} />
+              )}
               <div
                 ref={(element) => {
                   checkRefs.current[currentCheck.id] = element;
@@ -680,7 +692,9 @@ const ExtractReview = (props: ExtractReviewProps) => {
                   '순서 확인 필요',
                 )}
               </div>
-              {currentCheck.after && <p>{currentCheck.after}</p>}
+              {currentCheck.after && (
+                <ContextParagraph label="뒤 문단" text={currentCheck.after} />
+              )}
             </div>
           </section>
         </div>
