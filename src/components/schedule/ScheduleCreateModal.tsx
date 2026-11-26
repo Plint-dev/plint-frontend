@@ -80,12 +80,14 @@ const TIME_OPTIONS = Array.from({ length: 24 * 12 }, (_, index) => {
 interface DateFieldProps {
   label: string;
   value: string;
+  // 이 날보다 앞선 날은 고를 수 없음 (끝 날짜는 시작일부터)
+  min?: string;
   error?: boolean;
   onChange: (value: string) => void;
 }
 
 // 날짜 고르기: 누르면 작은 달력이 펼쳐짐
-const DateField = ({ label, value, error, onChange }: DateFieldProps) => {
+const DateField = ({ label, value, min, error, onChange }: DateFieldProps) => {
   const id = useId();
   const [isOpen, setIsOpen] = useState(false);
   const [month, setMonth] = useState(startOfMonth(value));
@@ -122,6 +124,7 @@ const DateField = ({ label, value, error, onChange }: DateFieldProps) => {
           month={month}
           onMonthChange={setMonth}
           start={value}
+          min={min}
           onSelect={(day) => {
             onChange(day);
             setIsOpen(false);
@@ -168,7 +171,9 @@ const ScheduleForm = ({
   const [title, setTitle] = useState(initial.title);
   const [visibility, setVisibility] = useState(initial.visibility);
   const [startDate, setStartDate] = useState(initial.startDate);
-  const [endDate, setEndDate] = useState(initial.endDate);
+  const [pickedEndDate, setEndDate] = useState(initial.endDate);
+  // 끝이 시작보다 앞서면 시작 날짜로 맞춤 (오류 대신)
+  const endDate = pickedEndDate < startDate ? startDate : pickedEndDate;
   const [hasTime, setHasTime] = useState(initial.hasTime);
   const [startTime, setStartTime] = useState(initial.startTime);
   const [endTime, setEndTime] = useState(initial.endTime);
@@ -199,10 +204,7 @@ const ScheduleForm = ({
       setTitleError('제목을 입력해 주세요.');
       isValid = false;
     }
-    if (endDate < startDate) {
-      setPeriodError('종료일은 시작일 이후여야 합니다.');
-      isValid = false;
-    } else if (hasTime && endDate === startDate && endTime <= startTime) {
+    if (hasTime && endDate === startDate && endTime <= startTime) {
       setPeriodError('종료 시각은 시작 시각 이후여야 합니다.');
       isValid = false;
     }
@@ -284,11 +286,16 @@ const ScheduleForm = ({
             label="시작"
             value={startDate}
             error={Boolean(periodError)}
-            onChange={changePeriod(setStartDate)}
+            onChange={changePeriod((day: string) => {
+              // 시작을 끝보다 뒤로 옮기면 끝도 같은 날로
+              setStartDate(day);
+              if (day > endDate) setEndDate(day);
+            })}
           />
           <DateField
             label="끝"
             value={endDate}
+            min={startDate}
             error={Boolean(periodError)}
             onChange={changePeriod(setEndDate)}
           />
