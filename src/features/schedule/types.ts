@@ -9,7 +9,10 @@ export type ScheduleKind =
   | 'TEAM'
   // 공개 범위가 개인인 일정. 나에게만 보임
   | 'PERSONAL'
-  | 'INTERVIEW';
+  | 'INTERVIEW'
+  // 태스크 막대 (개발 직무만). 잠긴 태스크는 연결 요구사항에 결정 대기 이슈가 있어 시작할 수 없음
+  | 'TASK'
+  | 'BLOCKED_TASK';
 
 export interface CalendarEvent {
   eventId: number;
@@ -56,6 +59,8 @@ export interface CalendarTask {
   startDate: string;
   endDate: string;
   mine: boolean;
+  // 연결 요구사항에 결정 대기 이슈가 있어 시작할 수 없음
+  blocked: boolean;
 }
 
 // CAL-01. tasks는 개발 직무에게만 (아니면 빈 배열)

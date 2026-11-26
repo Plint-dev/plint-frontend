@@ -185,20 +185,25 @@ const SchedulePage = () => {
       })
     : [];
 
-  const taskItems: CalendarItem[] = hasTasks
+  const allTaskItems: (CalendarItem & { kind: ScheduleKind })[] = hasTasks
     ? (calendar?.tasks ?? []).map((task) => {
+        const kind = task.blocked ? 'BLOCKED_TASK' : 'TASK';
         const label = `${task.label} ${task.title}`;
         return {
+          kind,
           key: `task-${task.taskId}`,
           start: task.startDate,
           end: task.endDate,
           label,
-          title: label,
-          className: 'border border-primary bg-surface font-normal text-fg',
+          title: task.blocked
+            ? `잠김 · ${label} · 결정 대기 이슈가 결정되기 전까지 시작할 수 없음`
+            : label,
+          className: SCHEDULE_KIND[kind].className,
           link: `/tasks/${task.taskId}`,
         };
       })
     : [];
+  const taskItems = allTaskItems.filter((item) => kinds.includes(item.kind));
 
   // 태스크 막대가 위 줄을 먼저 차지 (12f)
   const items = [
@@ -210,7 +215,7 @@ const SchedulePage = () => {
   const visibleCount = items.filter(
     (item) => item.start <= rangeEnd && item.end >= rangeStart,
   ).length;
-  const hasMyTasksInView = taskItems.some(
+  const hasMyTasksInView = allTaskItems.some(
     (item) => item.start <= viewEnd && item.end >= viewStart,
   );
 
@@ -346,6 +351,7 @@ const SchedulePage = () => {
           />
           <KindFilterPopover
             kinds={kinds}
+            hasTasks={hasTasks}
             isOpen={openTarget === 'kind'}
             onToggle={() => toggle('kind')}
             onClose={close}
@@ -353,11 +359,11 @@ const SchedulePage = () => {
           />
           {hasTasks && (
             <Dropdown
-              triggerLabel={`태스크, 현재 ${TASK_SCOPE_LABEL[taskScope]}`}
+              triggerLabel={`담당, 현재 ${TASK_SCOPE_LABEL[taskScope]}`}
               triggerClassName={filterChipClass(taskScope !== 'ALL')}
               trigger={
                 <>
-                  태스크: {TASK_SCOPE_LABEL[taskScope]}
+                  담당: {TASK_SCOPE_LABEL[taskScope]}
                   <ArrowDownIcon size={12} />
                 </>
               }
