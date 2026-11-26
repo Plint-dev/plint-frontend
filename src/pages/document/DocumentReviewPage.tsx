@@ -243,6 +243,28 @@ const DocumentReviewPage = () => {
   const serverVersionId = version ? Number(version.id) : null;
   const detailQuery = useVersion(serverVersionId);
   const isAnalyzed = detailQuery.data?.status === 'READY';
+  // 분석 결과가 없을 때 오른쪽 패널 안내 (분석 전 · 실패 · 새 버전 확인 · 분석 중)
+  const versionStatus = detailQuery.data?.status;
+  const pendingPanelText =
+    versionStatus === 'EXTRACTED' || versionStatus === 'CHECKING'
+      ? {
+          title: '아직 AI 분석을 시작하지 않았어요',
+          description: '분석을 시작하면 확인할 문제를 보여 드려요.',
+        }
+      : versionStatus === 'FAILED'
+        ? {
+            title: 'AI 분석을 마치지 못했어요',
+            description: '다시 분석하면 확인할 문제를 보여 드려요.',
+          }
+        : versionStatus === 'MATCHING'
+          ? {
+              title: '새 버전을 확인하는 중이에요',
+              description: '확인이 끝나면 확인할 문제를 보여 드려요.',
+            }
+          : {
+              title: 'AI 분석이 끝나면 확인할 문제를 보여 드려요',
+              description: '분석 중에도 원문은 읽을 수 있어요.',
+            };
   // 06b~06e 새 버전 확인 중 (분석 뒤 AI가 확실하지 않은 짝이 남음)
   const isCheckingNewVersion =
     canCheckVersion && detailQuery.data?.status === 'MATCHING';
@@ -974,7 +996,8 @@ const DocumentReviewPage = () => {
             </div>
             <div className="flex items-center leading-normal">
               <h2 className="flex-1 text-[15px] font-semibold">
-                확인할 문제 {progress.open}개
+                {/* 분석 전엔 0개로 보이지 않게 개수를 뺌 */}
+                {isAnalyzed ? `확인할 문제 ${progress.open}개` : '확인할 문제'}
               </h2>
               <button
                 type="button"
@@ -997,12 +1020,11 @@ const DocumentReviewPage = () => {
                 onShowAll={() => setFieldFilter('ALL')}
               />
             ) : (
+              // 버전 상태에 맞춘 안내 (위 분석 안내 띠와 같은 기준)
               <div className="flex flex-col items-center gap-1.5 rounded-xl bg-subtle px-5 py-8 text-center leading-normal">
-                <p className="text-sm font-medium">
-                  AI 분석이 끝나면 확인할 문제를 보여 드려요
-                </p>
+                <p className="text-sm font-medium">{pendingPanelText.title}</p>
                 <p className="text-xs text-fg-sub">
-                  분석 중에도 원문은 읽을 수 있어요.
+                  {pendingPanelText.description}
                 </p>
               </div>
             )}
