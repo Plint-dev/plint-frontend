@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 
 import AnalysisBanner from '@/components/document/AnalysisBanner';
 import AnalysisStatusChip from '@/components/document/AnalysisStatusChip';
+import IssueDetail from '@/components/review/IssueDetail';
 import IssueList from '@/components/review/IssueList';
 import NewVersionBanner from '@/components/review/NewVersionBanner';
 import NewVersionMatchForm from '@/components/review/NewVersionMatchForm';
@@ -12,6 +13,8 @@ import ReviewDocument from '@/components/review/ReviewDocument';
 import ReviewGuideDialog from '@/components/review/ReviewGuideDialog';
 import ReviewSidePanel, {
   PANEL_MIN_WIDTH,
+  PANEL_TOP_LINK_CLASS,
+  PANEL_TOP_ROW_CLASS,
 } from '@/components/review/ReviewSidePanel';
 import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Button from '@/components/ui/Button';
@@ -75,6 +78,8 @@ type FieldFilter = 'ALL' | ReviewField;
 // 문제를 고르면 이슈 화면으로 이동하므로 패널은 목록 · 요구사항 추가만
 type PanelView =
   | { kind: 'list' }
+  // 04c 문제 상세 (이슈 화면으로 가기 전 패널에서 간단히)
+  | { kind: 'detail'; issueNo: number }
   | { kind: 'form'; sentence: ReviewSentence; draft?: RequirementDraft };
 
 // 제안 이슈 타입: 고른 분야의 첫 번째로 (정책 · 화면 · 기술)
@@ -456,9 +461,15 @@ const DocumentReviewPage = () => {
   };
 
   // 문제(밑줄 번호 · 목록)를 고르면 이슈 화면으로
+  // 문제(밑줄 번호 · 목록)를 고르면 오른쪽 패널에 상세 (04c). 원문은 그 문제의 첫 문장으로
   const selectIssue = (issueNo: number) => {
-    const issue = issues.find((item) => item.no === issueNo);
-    if (issue) navigate(`/issues/${issue.issueId}`);
+    setFocusLabel(null);
+    setPanelView({ kind: 'detail', issueNo });
+    setIsPanelCollapsed(false);
+    const sentence = serverBlocks
+      .flatMap((block) => (block.type === 'paragraph' ? block.sentences : []))
+      .find((item) => item.issueNos?.includes(issueNo));
+    if (sentence) scrollToSentence(sentence.id);
   };
 
   const closeForm = () => {
@@ -719,7 +730,12 @@ const DocumentReviewPage = () => {
     );
   }
 
-  const activeIssueNo = hoveredIssueNo;
+  const activeIssueNo =
+    panelView.kind === 'detail' ? panelView.issueNo : hoveredIssueNo;
+  const detailIssue =
+    panelView.kind === 'detail'
+      ? issues.find((issue) => issue.no === panelView.issueNo)
+      : undefined;
   const fieldOptions: { value: FieldFilter; label: string }[] = isAdmin
     ? [
         { value: 'ALL', label: '전체' },
@@ -977,6 +993,26 @@ const DocumentReviewPage = () => {
             ? `새 버전 확인 ${pendingChecks.length}개`
             : `확인할 문제 ${progress.open}개`
         }
+        collapsedStats={
+          isCheckingNewVersion
+            ? [{ label: '확인', value: pendingChecks.length, tone: 'primary' }]
+            : isAnalyzed
+              ? [
+                  { label: '문제', value: progress.open, tone: 'primary' },
+                  // 심각도 높음은 미해결 탭 목록에서만 셀 수 있음
+                  ...(statusTab === 'OPEN'
+                    ? [
+                        {
+                          label: '높음',
+                          value: issues.filter((issue) => issue.isSevere)
+                            .length,
+                          tone: 'danger' as const,
+                        },
+                      ]
+                    : []),
+                ]
+              : []
+        }
         onWidthChange={setPanelWidth}
         onCollapsedChange={setIsPanelCollapsed}
       >
@@ -997,16 +1033,17 @@ const DocumentReviewPage = () => {
           />
         ) : isCheckingNewVersion ? (
           <div className="flex flex-col gap-3.5 leading-normal">
-            <div className="flex items-center">
-              <h2 className="flex-1 text-[15px] font-semibold">확인할 문제</h2>
+            <div className={PANEL_TOP_ROW_CLASS}>
+              <span className="flex-1" />
               <button
                 type="button"
                 onClick={() => setIsPanelCollapsed(true)}
-                className="flex h-11 cursor-pointer items-center px-2 text-[13px] font-medium text-fg-sub"
+                className={PANEL_TOP_LINK_CLASS}
               >
-                접기 <span className="ml-0.5 text-lg">›</span>
+                접기 →
               </button>
             </div>
+            <h2 className="text-[15px] font-semibold">확인할 문제</h2>
             <div className="flex flex-col items-center gap-1.5 rounded-xl bg-subtle px-5 py-8 text-center">
               <p className="text-sm font-medium">
                 새 버전 확인을 마치면 보여요
@@ -1018,6 +1055,24 @@ const DocumentReviewPage = () => {
               </p>
             </div>
           </div>
+        ) : detailIssue ? (
+          <IssueDetail
+            key={detailIssue.issueId}
+            issue={detailIssue}
+            position={{
+              index:
+                visibleIssues.findIndex(
+                  (issue) => issue.no === detailIssue.no,
+                ) + 1,
+              total: visibleIssues.length,
+            }}
+            isReadOnly={isReadOnly}
+            onBack={() => setPanelView({ kind: 'list' })}
+            onRequirementSelect={(label) => {
+              const sentenceId = findSentenceId(serverBlocks, label, null);
+              if (sentenceId) scrollToSentence(sentenceId);
+            }}
+          />
         ) : panelView.kind === 'form' ? (
           <RequirementForm
             key={panelView.sentence.id}
@@ -1040,8 +1095,8 @@ const DocumentReviewPage = () => {
           />
         ) : (
           <div className="flex flex-col gap-3.5">
-            <div className="flex items-center leading-snug">
-              <p className="flex-1 text-xs text-fg-muted">
+            <div className={PANEL_TOP_ROW_CLASS}>
+              <p className="flex-1 text-xs leading-snug text-fg-muted">
                 {isAdmin ? '분야' : '담당'} ·{' '}
                 <span className="font-medium text-fg">{fieldLabel}</span>
               </p>
@@ -1053,20 +1108,18 @@ const DocumentReviewPage = () => {
               >
                 i
               </button>
-            </div>
-            <div className="flex items-center leading-normal">
-              <h2 className="flex-1 text-[15px] font-semibold">
-                {/* 분석 전엔 0개로 보이지 않게 개수를 뺌 */}
-                {isAnalyzed ? `확인할 문제 ${progress.open}개` : '확인할 문제'}
-              </h2>
               <button
                 type="button"
                 onClick={() => setIsPanelCollapsed(true)}
-                className="flex h-11 cursor-pointer items-center px-2 text-[13px] font-medium text-fg-sub"
+                className={PANEL_TOP_LINK_CLASS}
               >
-                접기 <span className="ml-0.5 text-lg">›</span>
+                접기 →
               </button>
             </div>
+            <h2 className="text-[15px] leading-normal font-semibold">
+              {/* 분석 전엔 0개로 보이지 않게 개수를 뺌 */}
+              {isAnalyzed ? `확인할 문제 ${progress.open}개` : '확인할 문제'}
+            </h2>
             {isAnalyzed ? (
               <IssueList
                 progress={progress}

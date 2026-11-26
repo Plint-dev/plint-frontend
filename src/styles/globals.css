@@ -43,6 +43,8 @@
   --color-outline: #d9d9d5;
   --color-warning-line: #d9c799;
   --color-fill: #f3f3f0;
+  /* 원문에서 이슈 문장 형광펜 강조 (목록 카드에 마우스를 올렸을 때) */
+  --color-highlight: #fff0a8;
   --color-disabled-bg: #e2e2de;
   --color-disabled-fg: #9ea1a6;
   --color-dot-gray: #b0b3b8;

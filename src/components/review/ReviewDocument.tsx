@@ -219,7 +219,7 @@ const ReviewDocument = ({
                 !isCheckTarget &&
                 proposalCount > 0 &&
                 'underline decoration-proposal-line decoration-dotted decoration-[1.5px]',
-              isActive && 'bg-fill',
+              isActive && 'bg-highlight',
               selectedSentenceId === sentence.id && 'bg-primary-soft',
               override && 'text-fg-muted',
               isCheckTarget &&

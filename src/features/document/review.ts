@@ -294,4 +294,5 @@ export const toIssueListItems = (
     section: issue.location ?? '',
     isSevere: issue.severity === 'HIGH',
     isResolved: isResolvedTab,
+    fields: issue.fields ?? [],
   }));
