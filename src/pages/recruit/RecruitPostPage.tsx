@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useBlocker, useNavigate, useSearchParams } from 'react-router';
 
 import LoadingText from '@/components/recruit/LoadingText';
 import ChoiceChips from '@/components/recruit/ChoiceChips';
@@ -31,6 +31,7 @@ import { useJobPost, usePostMutations } from '@/features/matching/hooks';
 import { MAX_QUESTIONS } from '@/features/matching/types';
 import { getErrorMessage } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
+import { useLeaveGuardStore } from '@/store/leaveGuardStore';
 import { JOB_LABEL } from '@/types/code';
 
 import type {
@@ -129,10 +130,48 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
   const [deadline, setDeadline] = useState(base?.deadline ?? '');
   const [isOpen, setIsOpen] = useState(status !== 'CLOSED');
   const [errors, setErrors] = useState<Errors>({});
-  const [isLeaveOpen, setIsLeaveOpen] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const isSubmitting = createPost.isPending || updatePost.isPending;
   const isPublished = status !== 'DRAFT';
+
+  // 마지막으로 저장한 내용과 다르면 나가기 전에 확인 (TC-28)
+  const snapshot = JSON.stringify([
+    title,
+    roles,
+    intro,
+    periodStart,
+    periodEnd,
+    workType,
+    skills,
+    hasInterview,
+    questions,
+    deadline,
+    isOpen,
+  ]);
+  const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
+  const hasChanges = snapshot !== savedSnapshot;
+  // 저장을 마치고 공고 상세 · 목록으로 옮길 때는 확인을 건너뜀
+  const isLeavingAfterSave = useRef(false);
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      hasChanges &&
+      !isLeavingAfterSave.current &&
+      currentLocation.pathname !== nextLocation.pathname,
+  );
+  useEffect(() => {
+    if (!hasChanges) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasChanges]);
+  // 상단 바 팀 바꾸기도 같은 확인을 받게 잠금
+  const setLocked = useLeaveGuardStore((state) => state.setLocked);
+  const pendingAction = useLeaveGuardStore((state) => state.pendingAction);
+  const clearPending = useLeaveGuardStore((state) => state.clearPending);
+  useEffect(() => {
+    setLocked(hasChanges);
+    return () => setLocked(false);
+  }, [hasChanges, setLocked]);
 
   // 비워 둔 칸은 보내지 않음 (임시 저장은 빈 칸 허용, 올릴 때는 서버가 필수 칸 검사)
   // 기간은 미정(null)으로 바꾼 것도 저장되게 늘 둘 다 보냄
@@ -151,6 +190,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
 
   const save = (publish: boolean, onSaved: (savedId: number) => void) => {
     const body = toRequest();
+    const sentSnapshot = snapshot;
     if (postId === null) {
       createPost.mutate(
         { ...body, publish },
@@ -158,6 +198,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
           onSuccess: (result) => {
             setPostId(result.postId);
             setStatus(result.status);
+            setSavedSnapshot(sentSnapshot);
             onSaved(result.postId);
           },
           onError: showApiError,
@@ -177,6 +218,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
       {
         onSuccess: (result) => {
           setStatus(result.status);
+          setSavedSnapshot(sentSnapshot);
           onSaved(result.postId);
         },
         onError: showApiError,
@@ -226,6 +268,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
             : '공고를 올렸어요. 모집 공고에 바로 보여요',
       });
       // 올렸거나 마감한 공고는 그 공고 상세로, 아직 임시 저장이면 목록의 임시 저장 탭으로
+      isLeavingAfterSave.current = true;
       navigate(
         !isOpen && status === 'DRAFT'
           ? '/recruit?status=DRAFT'
@@ -249,7 +292,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
   return (
     <div className="flex flex-col gap-5">
       <PageTop gap={5}>
-        <BackLink onClick={() => setIsLeaveOpen(true)}>팀원 모집</BackLink>
+        <BackLink onClick={() => navigate('/recruit')}>팀원 모집</BackLink>
         <div className="flex flex-col gap-5">
           <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
             {isPublished ? '모집 공고 수정' : '모집 공고 작성'}
@@ -575,7 +618,8 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
           isOpen={isPreviewOpen}
           onClose={() => setIsPreviewOpen(false)}
           labelledBy="posting-preview-title"
-          className="flex w-[560px] flex-col gap-4"
+          // 소개가 길어도 창은 화면 안에, 내용만 스크롤 (TC-28)
+          className="flex max-h-[calc(100vh-32px)] w-[560px] flex-col gap-4"
         >
           <div className="flex flex-col gap-0.5">
             <h2
@@ -589,15 +633,17 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
               {deadline && ` · ${deadline.slice(5).replace('-', '/')} 마감`}
             </p>
           </div>
-          <PostingSummary
-            posting={{
-              intro,
-              roles,
-              period: { start: periodStart, end: periodEnd },
-              workType,
-              skills,
-            }}
-          />
+          <div className="-mx-7 min-h-0 overflow-y-auto px-7">
+            <PostingSummary
+              posting={{
+                intro,
+                roles,
+                period: { start: periodStart, end: periodEnd },
+                workType,
+                skills,
+              }}
+            />
+          </div>
           <Button
             variant="secondary"
             size="md"
@@ -609,7 +655,7 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
         </Modal>
 
         <ConfirmDialog
-          isOpen={isLeaveOpen}
+          isOpen={blocker.state === 'blocked' || pendingAction !== null}
           title="작성 중인 공고를 두고 나갈까요?"
           description={
             isPublished
@@ -618,8 +664,20 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
           }
           confirmLabel="나가기"
           cancelLabel="계속 쓰기"
-          onConfirm={() => navigate('/recruit')}
-          onCancel={() => setIsLeaveOpen(false)}
+          onConfirm={() => {
+            if (pendingAction) {
+              // 팀을 바꾸고 이동하므로 그 이동은 다시 막지 않음
+              isLeavingAfterSave.current = true;
+              clearPending();
+              pendingAction();
+              return;
+            }
+            blocker.proceed?.();
+          }}
+          onCancel={() => {
+            clearPending();
+            blocker.reset?.();
+          }}
         />
       </div>
     </div>
