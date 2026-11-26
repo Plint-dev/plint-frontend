@@ -95,15 +95,72 @@ const JOB_FIELD: Record<Job, ReviewField> = {
 
 // 요구사항(08) · 버전 비교(05)에서 R-번호로 넘어온 경우
 // versionId: 버전 ID 또는 버전 이름(v1.1)
+// source: 요구사항 문장의 원문 위치 · 문장 (이슈가 없어 밑줄이 없을 때 이 위치로 찾음)
 interface ReviewLocationState {
   requirement?: string;
+  source?: RequirementSource;
   versionId?: string;
 }
 
-const findSentenceId = (blocks: ReviewBlock[], label: string) =>
-  blocks
-    .flatMap((block) => (block.type === 'paragraph' ? block.sentences : []))
-    .find((sentence) => sentence.requirementLabel === label)?.id ?? null;
+interface RequirementSource {
+  start: number;
+  end: number | null;
+  text: string;
+}
+
+// 두 글의 글자 짝(2글자) 겹침 정도 0~1. 요구사항 문장은 AI가 다듬어 원문과 조금 다를 수 있음
+const similarity = (a: string, b: string) => {
+  const pairs = (text: string) => {
+    const compact = text.replace(/\s+/g, '');
+    return Array.from({ length: Math.max(compact.length - 1, 0) }, (_, i) =>
+      compact.slice(i, i + 2),
+    );
+  };
+  const left = pairs(a);
+  const right = pairs(b);
+  if (left.length === 0 || right.length === 0) return 0;
+  const rest = [...right];
+  const shared = left.filter((pair) => {
+    const index = rest.indexOf(pair);
+    if (index < 0) return false;
+    rest.splice(index, 1);
+    return true;
+  }).length;
+  return (2 * shared) / (left.length + right.length);
+};
+
+// 밑줄(R-번호)이 있으면 그 문장. 없으면 원문 위치 범위에 든 문장 중 요구사항 문장과 가장 비슷한 것
+const findSentenceId = (
+  blocks: ReviewBlock[],
+  label: string,
+  source: RequirementSource | null,
+) => {
+  const sentences = blocks.flatMap((block) =>
+    block.type === 'paragraph' ? block.sentences : [],
+  );
+  const labeled = sentences.find(
+    (sentence) => sentence.requirementLabel === label,
+  );
+  if (labeled) return labeled.id;
+  if (!source) return null;
+  const end = source.end ?? source.start + 1;
+  const inRange = sentences.filter(
+    (sentence) =>
+      sentence.start !== undefined &&
+      sentence.start < end &&
+      sentence.start + sentence.text.length > source.start,
+  );
+  const best = inRange.reduce<(typeof inRange)[number] | null>(
+    (picked, sentence) =>
+      !picked ||
+      similarity(sentence.text, source.text) >
+        similarity(picked.text, source.text)
+        ? sentence
+        : picked,
+    null,
+  );
+  return best?.id ?? null;
+};
 
 // 요구사항 추가 중 다른 사람이 원문을 고쳤을 때 (REQ-04)
 const CONTENT_CHANGED_CODE = 'REQ_409_CONTENT_CHANGED';
@@ -219,6 +276,7 @@ const DocumentReviewPage = () => {
   const [focusLabel, setFocusLabel] = useState(
     () => locationState?.requirement ?? null,
   );
+  const focusSource = locationState?.source ?? null;
   const scrolledLabelRef = useRef<string | null>(null);
   const [activeCheckId, setActiveCheckId] = useState<number | null>(null);
   const versionsQuery = useVersions(project?.projectId);
@@ -362,7 +420,9 @@ const DocumentReviewPage = () => {
 
   // 밑줄(요구사항 번호)은 분석 결과가 와야 생기므로 그때 문장을 찾음
   const focusedSentenceId =
-    focusLabel && review ? findSentenceId(serverBlocks, focusLabel) : null;
+    focusLabel && review
+      ? findSentenceId(serverBlocks, focusLabel, focusSource)
+      : null;
 
   // 강조할 문장을 처음 찾으면 한 번만 스크롤
   useEffect(() => {
@@ -971,7 +1031,7 @@ const DocumentReviewPage = () => {
             }}
             onSubmit={(draft) => handleSubmit(panelView.sentence, draft)}
             onRequirementShow={(label) => {
-              const sentenceId = findSentenceId(serverBlocks, label);
+              const sentenceId = findSentenceId(serverBlocks, label, null);
               if (sentenceId) scrollToSentence(sentenceId);
             }}
             isSubmitting={
