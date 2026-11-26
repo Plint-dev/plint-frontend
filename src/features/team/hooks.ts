@@ -306,11 +306,14 @@ export const useManageProject = (teamId: number) => {
       projectId,
       name,
     }: {
-      action: 'HIDE' | 'UNHIDE' | 'DELETE';
+      action: 'RENAME' | 'HIDE' | 'UNHIDE' | 'DELETE';
       projectId: number;
       name?: string;
     }) => {
       switch (action) {
+        case 'RENAME':
+          await teamApi.renameProject(projectId, name ?? '');
+          return;
         case 'HIDE':
           await teamApi.hideProject(projectId);
           return;

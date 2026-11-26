@@ -3,6 +3,7 @@ import { http } from '@/lib/axios';
 import type {
   HomeResponse,
   ProjectHiddenResponse,
+  ProjectRenameResponse,
   ProjectSummary,
   TeamCreateRequest,
   TeamCreateResponse,
@@ -87,6 +88,9 @@ export const teamApi = {
     http.put<ProjectHiddenResponse>(`/projects/${projectId}/hidden`),
   unhideProject: (projectId: number) =>
     http.delete<ProjectHiddenResponse>(`/projects/${projectId}/hidden`),
+  // 프로젝트 이름 바꾸기 (관리자 + 기획). 같은 팀에 같은 이름이 있으면 409
+  renameProject: (projectId: number, name: string) =>
+    http.patch<ProjectRenameResponse>(`/projects/${projectId}`, { name }),
   // 프로젝트 삭제: 이름을 그대로 보내야 함 (백엔드 #176)
   deleteProject: (projectId: number, name: string) =>
     http.delete(`/projects/${projectId}`, { data: { name } }),

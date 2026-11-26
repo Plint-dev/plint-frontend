@@ -8,6 +8,7 @@ import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import CreateButton from '@/components/ui/CreateButton';
+import SaveBar from '@/components/ui/SaveBar';
 import { useMember } from '@/features/auth/member';
 import { teamRuleApi } from '@/features/team-rule/api';
 import { teamRuleKeys, useTeamRules } from '@/features/team-rule/hooks';
@@ -280,34 +281,14 @@ const TeamRuleSection = () => {
         />
       )}
 
-      {/* 저장 바: 바꾼 게 있으면 화면 맨 아래에 고정 (사이드바 w-66 오른쪽). 아래 빈 칸은 표 마지막 줄이 가려지지 않게 */}
-      {canManage && hasChanges && <div aria-hidden="true" className="h-16" />}
-      {canManage && hasChanges && (
-        <div
-          role="region"
-          aria-label="저장하지 않은 변경"
-          className="fixed right-0 bottom-0 left-66 z-[5] flex items-center justify-between gap-4 border-t border-frame-line bg-surface px-8 py-4 shadow-[0_-4px_12px_rgb(0_0_0/0.04)]"
-        >
-          <p className="text-sm leading-normal">
-            저장하지 않은 변경{' '}
-            <span className="font-semibold text-primary">{changeCount}</span>건
-            <span className="ml-2 text-[13px] text-fg-sub">
-              저장하면 바뀐 규칙으로 기획서를 다시 검토해요
-            </span>
-          </p>
-          <div className="flex shrink-0 gap-2">
-            <Button
-              variant="secondary"
-              disabled={isSaving}
-              onClick={resetChanges}
-            >
-              되돌리기
-            </Button>
-            <Button isLoading={isSaving} onClick={() => void save()}>
-              저장
-            </Button>
-          </div>
-        </div>
+      {canManage && (
+        <SaveBar
+          count={changeCount}
+          hint="저장하면 바뀐 규칙으로 기획서를 다시 검토해요"
+          isSaving={isSaving}
+          onReset={resetChanges}
+          onSave={() => void save()}
+        />
       )}
 
       {formTarget && (
