@@ -28,6 +28,8 @@ export const matchingKeys = {
   post: (postId: number) =>
     [...matchingKeys.posts(), 'detail', postId] as const,
   profile: () => [...matchingKeys.all, 'profile'] as const,
+  adminReports: (page: number) =>
+    [...matchingKeys.all, 'adminReports', page] as const,
   applicantProfiles: () => [...matchingKeys.all, 'applicantProfiles'] as const,
   myApplications: () => [...matchingKeys.all, 'myApplications'] as const,
   applicants: (postId: number) =>
@@ -312,3 +314,11 @@ export const useSelectInterviewSlot = (applicationId: number) => {
     },
   });
 };
+
+// 운영 콘솔 · 모집 공고 신고 목록
+export const useAdminJobPostReports = (page: number) =>
+  useQuery({
+    queryKey: matchingKeys.adminReports(page),
+    queryFn: () => matchingApi.getAdminReports(page),
+    placeholderData: keepPreviousData,
+  });

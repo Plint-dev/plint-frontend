@@ -74,6 +74,30 @@ export interface JobPostReportResponse {
   reportId: number;
 }
 
+// 운영 콘솔 · 모집 공고 신고 한 건 (최신순)
+export interface AdminJobPostReport {
+  reportId: number;
+  postId: number;
+  // 제목 없이 올린 예전 공고는 null
+  postTitle: string | null;
+  teamName: string;
+  postStatus: PostStatus;
+  // 이 공고가 받은 신고 수
+  reportCount: number;
+  reason: string | null;
+  reporterEmail: string;
+  createdAt: string;
+}
+
+export interface AdminJobPostReportListResponse {
+  items: AdminJobPostReport[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  hasNext: boolean;
+}
+
 // MAT-02 우리 팀 공고 (임시 저장 포함, 최근 순)
 export interface TeamJobPost {
   postId: number;

@@ -45,6 +45,7 @@ import SchedulePage from '@/pages/schedule/SchedulePage';
 import TaskDetailPage from '@/pages/task/TaskDetailPage';
 import TaskListPage from '@/pages/task/TaskListPage';
 import TaskUpdatePage from '@/pages/task/TaskUpdatePage';
+import AdminJobPostReportListPage from '@/pages/admin/AdminJobPostReportListPage';
 import AdminNoticeEditPage from '@/pages/admin/AdminNoticeEditPage';
 import AdminNoticeListPage from '@/pages/admin/AdminNoticeListPage';
 import AdminNoticeNewPage from '@/pages/admin/AdminNoticeNewPage';
@@ -240,6 +241,10 @@ const router = createBrowserRouter([
               {
                 path: '/admin/service-feedbacks',
                 element: <AdminServiceFeedbackListPage />,
+              },
+              {
+                path: '/admin/job-post-reports',
+                element: <AdminJobPostReportListPage />,
               },
               { path: '/admin/notices/new', element: <AdminNoticeNewPage /> },
               {

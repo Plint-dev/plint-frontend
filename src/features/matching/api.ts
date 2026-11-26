@@ -1,6 +1,7 @@
 import { http } from '@/lib/axios';
 
 import type {
+  AdminJobPostReportListResponse,
   ApplicantListResponse,
   ApplicantProfile,
   ApplicantProfileRequest,
@@ -116,4 +117,9 @@ export const matchingApi = {
   // 모집 공고 신고 (사유는 없으면 null)
   reportPost: (postId: number, body: JobPostReportRequest) =>
     http.post<JobPostReportResponse>(`/job-posts/${postId}/reports`, body),
+  // 운영 콘솔 · 신고 목록 (Plint 운영자만, 최신순 20개씩)
+  getAdminReports: (page: number) =>
+    http.get<AdminJobPostReportListResponse>('/admin/job-post-reports', {
+      params: { page, size: 20 },
+    }),
 };
