@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { circled } from '@/components/review/reviewLabels';
+import NumberBadge from '@/components/ui/NumberBadge';
 import { cn } from '@/lib/cn';
 
 import type { ReviewBlock, ReviewField, ReviewSentence } from '@/mocks/review';
@@ -158,14 +158,16 @@ const ReviewDocument = ({
   ) => {
     const override = overrides[sentence.id];
     const proposalCount = proposalCounts[sentence.id] ?? 0;
-    const isSevere =
-      sentence.issueNo !== undefined && severeIssueNos.has(sentence.issueNo);
+    // 걸린 이슈 번호 전부 (TC-11). 하나라도 심각하면 진한 밑줄, 목록에서 하나라도 고르면 강조
+    const issueNos =
+      sentence.issueNos ??
+      (sentence.issueNo !== undefined ? [sentence.issueNo] : []);
+    const isSevere = issueNos.some((no) => severeIssueNos.has(no));
     const isDimmed =
       !isSevere &&
       (sentence.isDimmed ??
         (focusField !== null && !sentence.fields.includes(focusField)));
-    const isActive =
-      sentence.issueNo !== undefined && sentence.issueNo === activeIssueNo;
+    const isActive = activeIssueNo !== null && issueNos.includes(activeIssueNo);
     const issueNo = sentence.issueNo;
     const isCheckTarget = sentence.id === activeCheckId;
 
@@ -173,16 +175,20 @@ const ReviewDocument = ({
       <span key={sentence.id}>
         {index > 0 && !isContinuous && '  '}
         <span className={cn(isDimmed && 'opacity-40')}>
-          {issueNo !== undefined && !override && (
-            <button
-              type="button"
-              aria-label={`문제 ${issueNo} 보기`}
-              onClick={() => onIssueSelect(issueNo)}
-              className="mr-1 cursor-pointer text-[13px] font-semibold text-primary"
-            >
-              {circled(issueNo)}
-            </button>
-          )}
+          {!override &&
+            issueNos.map((no) => (
+              <button
+                key={no}
+                type="button"
+                aria-label={`문제 ${no} 보기`}
+                onClick={() => onIssueSelect(no)}
+                onMouseEnter={() => onIssueHover(no)}
+                onMouseLeave={() => onIssueHover(null)}
+                className="mr-1 cursor-pointer text-[13px] font-semibold text-primary"
+              >
+                <NumberBadge no={no} />
+              </button>
+            ))}
           <span
             data-sentence-id={sentence.id}
             onMouseEnter={() => issueNo !== undefined && onIssueHover(issueNo)}
@@ -295,9 +301,7 @@ const ReviewDocument = ({
                 checkClass(blockIndex),
               )}
             >
-              <span className="text-[13px] font-semibold text-primary">
-                {circled(block.issueNo)}
-              </span>
+              <NumberBadge no={block.issueNo} />
               <span className="text-sm font-medium text-warning">
                 빠진 내용: {block.text}
               </span>

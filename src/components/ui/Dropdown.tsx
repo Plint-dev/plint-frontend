@@ -12,6 +12,8 @@ interface DropdownProps {
   widthClassName?: string;
   // 스크롤되는 패널(overflow) 안에서 쓸 때: 목록을 화면 기준(fixed)으로 띄워 패널에 잘리지 않게. 스크롤 · 창 크기가 바뀌면 닫음
   isFixed?: boolean;
+  // 열려 있는 동안 뒤 화면 스크롤을 막음 (목록 위에서 휠을 굴려도 뒤 화면이 움직이지 않게)
+  locksPageScroll?: boolean;
   // 바깥에서 열고 닫을 때 (없으면 혼자 관리)
   isOpen?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
@@ -26,6 +28,7 @@ const Dropdown = ({
   align = 'left',
   widthClassName = 'min-w-50',
   isFixed = false,
+  locksPageScroll = false,
   isOpen: controlledIsOpen,
   onOpenChange,
   children,
@@ -117,6 +120,8 @@ const Dropdown = ({
             buttonRef.current?.focus();
           }}
           style={isFixed && fixedPosition ? fixedPosition : undefined}
+          // 전역 CSS(html:has([data-scroll-lock]))가 뒤 화면 스크롤을 끔
+          data-scroll-lock={locksPageScroll || undefined}
           className={cn(
             'z-20 flex flex-col rounded-lg border border-line bg-surface p-1.5 shadow-menu',
             widthClassName,

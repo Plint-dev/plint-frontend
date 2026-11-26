@@ -36,7 +36,7 @@ interface HeaderProps {
   userJobLabel: string;
   onTeamSelect: (teamId: number) => void;
   onProjectSelect: (projectId: number) => void;
-  // 프로젝트 목록 아래 '프로젝트 추가' (기획서를 올릴 수 있는 관리자 + 기획만)
+  // 프로젝트 목록 아래 '프로젝트 추가' (보고 있는 팀 · 고르는 중인 팀에서 기획서를 올릴 수 있는 관리자 + 기획만)
   onProjectAdd?: () => void;
   onNotificationOpen: (id: number) => void;
   onNotificationReadAll: () => void;
@@ -46,9 +46,9 @@ interface HeaderProps {
 const FOCUS_CLASS =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
-// 팀 · 프로젝트가 많아도 목록만 스크롤되고 화면 밖으로 넘치지 않게
+// 팀 · 프로젝트가 많아져도 목록은 화면 높이의 40%까지만, 넘치면 안에서만 스크롤 (목록 끝에서 뒤 화면으로 스크롤이 넘어가지 않게)
 const OPTION_LIST_CLASS =
-  'flex max-h-[min(360px,60vh)] flex-col overflow-y-auto';
+  'flex max-h-[40vh] flex-col overflow-y-auto overscroll-contain';
 
 const SWITCHER_CLASS = `inline-flex cursor-pointer items-center gap-2 rounded-md text-[13px] leading-normal font-medium text-fg ${FOCUS_CLASS}`;
 
@@ -96,6 +96,7 @@ const Header = ({
   return (
     <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-frame-line bg-surface px-8">
       <Dropdown
+        locksPageScroll
         triggerLabel={`팀 바꾸기, 현재 ${currentTeam?.name}`}
         triggerClassName={SWITCHER_CLASS}
         trigger={
@@ -123,6 +124,7 @@ const Header = ({
             /
           </span>
           <Dropdown
+            locksPageScroll
             triggerLabel={
               shownProject
                 ? `프로젝트 바꾸기, 현재 ${shownProject.name}`
@@ -157,18 +159,23 @@ const Header = ({
                   : '불러오는 중…'}
               </p>
             ) : (
-              <div className={OPTION_LIST_CLASS}>
-                {projectOptions.map((project) => (
-                  <DropdownItem
-                    key={project.id}
-                    isSelected={!pendingTeam && project.id === currentProjectId}
-                    onClick={() => onProjectSelect(project.id)}
-                  >
-                    {project.name}
-                  </DropdownItem>
-                ))}
-                {/* 목록 맨 끝 (스크롤해서 내려가면 보임). 다른 팀을 고르는 중에는 지금 팀 기준이라 숨김 */}
-                {onProjectAdd && !pendingTeam && (
+              <>
+                {/* 프로젝트만 최대 높이 안에서 스크롤 */}
+                <div className={OPTION_LIST_CLASS}>
+                  {projectOptions.map((project) => (
+                    <DropdownItem
+                      key={project.id}
+                      isSelected={
+                        !pendingTeam && project.id === currentProjectId
+                      }
+                      onClick={() => onProjectSelect(project.id)}
+                    >
+                      {project.name}
+                    </DropdownItem>
+                  ))}
+                </div>
+                {/* 프로젝트 추가는 목록 밖 맨 아래에 고정 (스크롤 없이 늘 보임). 다른 팀을 고르는 중이면 그 팀에 추가 */}
+                {onProjectAdd && (
                   <>
                     <DropdownDivider />
                     <DropdownItem onClick={onProjectAdd}>
@@ -178,7 +185,7 @@ const Header = ({
                     </DropdownItem>
                   </>
                 )}
-              </div>
+              </>
             )}
           </Dropdown>
         </>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useBlocker } from 'react-router';
 
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { useLeaveGuardStore } from '@/store/leaveGuardStore';
 
 import type { UploadLeaveState } from '@/components/document/UploadFlow';
 
@@ -43,6 +44,14 @@ const useUploadLeaveGuard = (target: '기획서' | '새 버전') => {
       !isAnalysisStartedRef.current &&
       currentLocation.pathname !== nextLocation.pathname,
   );
+  // 상단 바 팀 · 프로젝트 바꾸기도 같은 확인을 받게 잠금을 알림
+  const setLocked = useLeaveGuardStore((state) => state.setLocked);
+  const pendingAction = useLeaveGuardStore((state) => state.pendingAction);
+  const clearPending = useLeaveGuardStore((state) => state.clearPending);
+  useEffect(() => {
+    setLocked(leaveState !== 'none');
+    return () => setLocked(false);
+  }, [leaveState, setLocked]);
   useEffect(() => {
     if (leaveState === 'none') return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -53,13 +62,25 @@ const useUploadLeaveGuard = (target: '기획서' | '새 버전') => {
   const text = leaveText(target)[leaveState === 'none' ? 'draft' : leaveState];
   const dialog = (
     <ConfirmDialog
-      isOpen={blocker.state === 'blocked'}
+      isOpen={blocker.state === 'blocked' || pendingAction !== null}
       title={text.title}
       description={text.description}
       confirmLabel="나가기"
       cancelLabel={text.stay}
-      onConfirm={() => blocker.proceed?.()}
-      onCancel={() => blocker.reset?.()}
+      onConfirm={() => {
+        if (pendingAction) {
+          // 팀 · 프로젝트를 바꾸고 이동하므로 그 이동은 다시 막지 않음
+          isAnalysisStartedRef.current = true;
+          clearPending();
+          pendingAction();
+          return;
+        }
+        blocker.proceed?.();
+      }}
+      onCancel={() => {
+        clearPending();
+        blocker.reset?.();
+      }}
     />
   );
 

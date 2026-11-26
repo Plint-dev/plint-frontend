@@ -10,6 +10,3 @@ export const CONFLICT_TYPE_LABEL: Record<ConflictType, string> = {
   TEAM_RULE: '팀 규칙 위반',
   LEGAL: '법 위반 위험',
 };
-
-// 문제 번호를 ① ② 처럼 표시
-export const circled = (no: number) => String.fromCharCode(0x2460 + no - 1);
