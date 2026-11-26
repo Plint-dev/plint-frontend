@@ -32,7 +32,11 @@ const Modal = ({
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    if (isOpen && !dialog.open) dialog.showModal();
+    if (isOpen && !dialog.open) {
+      dialog.showModal();
+      // 브라우저는 첫 버튼(보통 취소)에 포커스를 줌. data-autofocus가 있으면 그쪽으로 (엔터로 확인)
+      dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    }
     if (!isOpen && dialog.open) dialog.close();
   }, [isOpen]);
 
