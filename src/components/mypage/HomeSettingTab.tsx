@@ -87,6 +87,13 @@ const WIDGET_ORDER: HomeWidget[] = [
   'RECRUITING',
 ];
 
+// 처음(저장한 적 없을 때) 칸. 서버 AccountService.DEFAULT_WIDGETS와 같음
+const DEFAULT_WIDGETS: HomeWidget[] = [
+  'WEEK_ISSUES',
+  'PROJECT_ISSUES',
+  'MY_REQUESTS',
+];
+
 // 지금 팀의 내 역할 · 직무로 쓸 수 있는 정보만 고르게 함 (대상 표시와 같은 기준). 서버는 모든 정보를 줌
 const canUseWidget = (
   value: HomeWidget,
@@ -178,8 +185,12 @@ const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
       });
     });
 
+  // 기본 칸으로 채움 (저장을 눌러야 내 홈에 적용)
+  const isDefault = slots.every(
+    (slot, index) => slot === DEFAULT_WIDGETS[index],
+  );
   const reset = () => {
-    setDraft(null);
+    setDraft(DEFAULT_WIDGETS);
     setSelected(0);
   };
 
@@ -220,10 +231,11 @@ const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
             <p>내 홈 미리보기</p>
             <button
               type="button"
+              disabled={isDefault}
               onClick={reset}
-              className="cursor-pointer underline"
+              className="cursor-pointer underline disabled:cursor-not-allowed disabled:no-underline disabled:opacity-50"
             >
-              ↺ 기본으로 되돌리기
+              ↺ 초기화
             </button>
           </div>
           <div className="grid grid-cols-2 gap-3">
