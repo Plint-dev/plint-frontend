@@ -159,9 +159,9 @@ const TaskInfoPanel = ({
                   label: item.name,
                 })),
               ]}
-              onChange={(event) => {
+              onChange={(value) => {
                 const next = members.find(
-                  (item) => String(item.userId) === event.target.value,
+                  (item) => String(item.userId) === value,
                 );
                 if (!next) return;
                 setAssigneeId(next.userId);
@@ -182,7 +182,7 @@ const TaskInfoPanel = ({
                 value: job,
                 label: JOB_LABEL[job],
               }))}
-              onChange={(event) => setRole(event.target.value as Job)}
+              onChange={(value) => setRole(value as Job)}
             />
           ) : isEditing ? (
             <p className="flex h-10 items-center rounded-[10px] bg-fill px-3 text-fg-sub">
@@ -240,10 +240,8 @@ const TaskInfoPanel = ({
                     label: `${option.label} ${option.title}`,
                   })),
               ]}
-              onChange={(event) =>
-                setParentId(
-                  event.target.value === '' ? null : Number(event.target.value),
-                )
+              onChange={(value) =>
+                setParentId(value === '' ? null : Number(value))
               }
             />
           ) : task.parent ? (

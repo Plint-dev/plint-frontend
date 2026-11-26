@@ -340,9 +340,7 @@ const NotifyForm = ({ saved }: NotifyFormProps) => {
                     aria-label={`요약 메일 시간 ${index + 1}`}
                     value={time}
                     options={TIME_OPTIONS}
-                    onChange={(event) =>
-                      changeDigestTime(index, event.target.value)
-                    }
+                    onChange={(value) => changeDigestTime(index, value)}
                   />
                   <button
                     type="button"
@@ -357,24 +355,16 @@ const NotifyForm = ({ saved }: NotifyFormProps) => {
                 </span>
               ))}
               {digestTimes.length < MAX_DIGEST_TIMES && (
-                // 넣을 시간을 직접 고름 (기기 기본 선택 목록, 고르면 바로 추가)
-                <select
+                // 넣을 시간을 직접 고름 (고르면 바로 추가)
+                <Select
                   aria-label="요약 메일 시간 추가"
                   value=""
-                  onChange={(event) => addDigestTime(event.target.value)}
-                  className="shrink-0 cursor-pointer appearance-none rounded-lg border border-frame-line bg-surface px-3.5 py-2 text-[13px] leading-normal font-medium text-fg hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                >
-                  <option value="" disabled hidden>
-                    + 시간 추가
-                  </option>
-                  {TIME_OPTIONS.filter(
+                  placeholder="+ 시간 추가"
+                  options={TIME_OPTIONS.filter(
                     (option) => !digestTimes.includes(option.value),
-                  ).map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                  )}
+                  onChange={addDigestTime}
+                />
               )}
             </div>
           </InfoRow>
@@ -394,8 +384,8 @@ const NotifyForm = ({ saved }: NotifyFormProps) => {
                     aria-label="방해 금지 시작"
                     value={dnd.start}
                     options={TIME_OPTIONS}
-                    onChange={(event) => {
-                      setDnd({ ...dnd, start: event.target.value });
+                    onChange={(value) => {
+                      setDnd({ ...dnd, start: value });
                       setTimeError(undefined);
                     }}
                   />
@@ -406,8 +396,8 @@ const NotifyForm = ({ saved }: NotifyFormProps) => {
                     aria-label="방해 금지 끝"
                     value={dnd.end}
                     options={TIME_OPTIONS}
-                    onChange={(event) => {
-                      setDnd({ ...dnd, end: event.target.value });
+                    onChange={(value) => {
+                      setDnd({ ...dnd, end: value });
                       setTimeError(undefined);
                     }}
                   />

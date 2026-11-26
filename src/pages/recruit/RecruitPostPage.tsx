@@ -347,11 +347,11 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                           aria-label={`모집 역할 ${index + 1}`}
                           value={role.role}
                           options={JOB_OPTIONS}
-                          onChange={(event) => {
+                          onChange={(value) => {
                             setRoles(
                               roles.map((item, i) =>
                                 i === index
-                                  ? { ...item, role: event.target.value as Job }
+                                  ? { ...item, role: value as Job }
                                   : item,
                               ),
                             );
@@ -365,13 +365,13 @@ const RecruitPostForm = ({ base, initialStep }: RecruitPostFormProps) => {
                           aria-label={`모집 인원 ${index + 1}`}
                           value={String(role.headcount)}
                           options={COUNT_OPTIONS}
-                          onChange={(event) =>
+                          onChange={(value) =>
                             setRoles(
                               roles.map((item, i) =>
                                 i === index
                                   ? {
                                       ...item,
-                                      headcount: Number(event.target.value),
+                                      headcount: Number(value),
                                     }
                                   : item,
                               ),

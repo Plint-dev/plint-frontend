@@ -315,9 +315,7 @@ const ScheduleForm = ({
                 aria-label="시작 시각"
                 value={startTime}
                 options={TIME_OPTIONS}
-                onChange={(event) =>
-                  changePeriod(setStartTime)(event.target.value)
-                }
+                onChange={(value) => changePeriod(setStartTime)(value)}
               />
             </div>
             <div className="flex-1">
@@ -326,9 +324,7 @@ const ScheduleForm = ({
                 aria-label="종료 시각"
                 value={endTime}
                 options={TIME_OPTIONS}
-                onChange={(event) =>
-                  changePeriod(setEndTime)(event.target.value)
-                }
+                onChange={(value) => changePeriod(setEndTime)(value)}
               />
             </div>
           </div>
