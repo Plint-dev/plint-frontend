@@ -144,10 +144,7 @@ const PageLayout = () => {
       : activeTeams.find((item) => item.teamId === pendingTeamId);
   const canAddProject =
     projectAddTeam !== undefined && canUploadDocument(projectAddTeam);
-  const addProject = () => {
-    const teamId = pendingTeamId;
-    resetSwitch();
-    setIsProjectMenuOpen(false);
+  const goToAddProject = (teamId: number | null) => {
     useLeaveGuardStore.getState().request(() => {
       if (teamId !== null) {
         setCurrentTeamId(teamId);
@@ -155,6 +152,21 @@ const PageLayout = () => {
       }
       navigate('/documents/upload');
     });
+  };
+  // 다른 팀에 추가하면 그 팀으로 바뀌므로 한 번 묻고 (지금 팀이면 바로)
+  const [addTeam, setAddTeam] = useState<{ id: number; name: string } | null>(
+    null,
+  );
+  const addProject = () => {
+    const teamId = pendingTeamId;
+    const teamName = pendingTeamName;
+    resetSwitch();
+    setIsProjectMenuOpen(false);
+    if (teamId === null) {
+      goToAddProject(null);
+      return;
+    }
+    setAddTeam({ id: teamId, name: teamName });
   };
 
   const switchTitle = isEmptyTeam
@@ -224,6 +236,18 @@ const PageLayout = () => {
         </main>
         {/* 팀 규칙 저장 뒤 재검사가 끝날 때까지 화면 전체를 막음 */}
         <RuleRecheckLock />
+        <ConfirmDialog
+          isOpen={addTeam !== null}
+          title={`'${addTeam?.name ?? ''}'에 프로젝트를 추가할까요?`}
+          description="이 팀으로 이동해서 기획서를 올려요."
+          confirmLabel="추가"
+          onConfirm={() => {
+            const teamId = addTeam?.id ?? null;
+            setAddTeam(null);
+            goToAddProject(teamId);
+          }}
+          onCancel={() => setAddTeam(null)}
+        />
         <ConfirmDialog
           isOpen={isSwitchConfirmOpen}
           title={switchTitle}
