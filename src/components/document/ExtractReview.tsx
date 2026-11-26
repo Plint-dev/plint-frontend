@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import Button from '@/components/ui/Button';
+import NumberBadge from '@/components/ui/NumberBadge';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import PageTop from '@/components/layout/PageTop';
 import { cn } from '@/lib/cn';
@@ -73,11 +74,11 @@ const KIND_LABEL: Record<ExtractionCheckKind, string> = {
   TWO_COLUMN: '2단',
 };
 
-const circled = (index: number) => String.fromCharCode(0x2460 + index);
-
 const HEADING_PATTERN = /^\d+\.\s/;
 
 interface CheckBoxProps {
+  // 확인할 곳 번호 (1부터)
+  no: number;
   label: string;
   // 확인 전에 라벨 뒤에 붙는 안내 (확인하면 '확인함'으로 바뀜)
   pendingNote: string;
@@ -103,6 +104,7 @@ const ContextParagraph = ({ label, text }: { label: string; text: string }) => (
 
 // 옮긴 내용 안의 확인할 곳. 확인 전엔 노란 상자, 확인하면 '확인함'
 const CheckBox = ({
+  no,
   label,
   pendingNote,
   value,
@@ -131,10 +133,15 @@ const CheckBox = ({
             isConfirmed ? 'text-success' : 'text-warning',
           )}
         >
+          <NumberBadge
+            no={no}
+            tone={isConfirmed ? 'success' : 'warning'}
+            className="mr-1"
+          />
           {label} · {isConfirmed ? '확인함' : pendingNote}
         </p>
         <textarea
-          aria-label={`${label} 인식한 내용`}
+          aria-label={`${no}번 ${label} 인식한 내용`}
           value={value}
           // 줄마다 60자 넘으면 한 줄 더 (표는 행마다 한 줄)
           rows={value
@@ -287,11 +294,13 @@ const EditableParagraph = ({
 
 // 분석에서 뺀 구간: 흐리게 + 되돌리기 (원문에는 남음)
 const ExcludedBox = ({
+  no,
   label,
   value,
   isBusy,
   onInclude,
 }: {
+  no: number;
   label: string;
   value: string;
   isBusy: boolean;
@@ -300,6 +309,7 @@ const ExcludedBox = ({
   <div className="flex w-full items-start gap-3 rounded-lg border border-dashed border-line px-3 py-2.5">
     <div className="flex min-w-0 flex-1 flex-col gap-1.5 leading-normal">
       <p className="text-xs font-medium text-fg-sub">
+        <NumberBadge no={no} tone="muted" className="mr-1" />
         {label} · 분석에서 뺐어요
       </p>
       <p className="text-sm whitespace-pre-wrap text-fg-muted opacity-60">
@@ -494,7 +504,8 @@ const ExtractReview = (props: ExtractReviewProps) => {
     if (props.mode === 'text' && isExcluded(id)) {
       return (
         <ExcludedBox
-          label={`${circled(index)} ${label}`}
+          no={index + 1}
+          label={label}
           value={getOriginalText(id)}
           isBusy={props.busyCheckId === id}
           onInclude={() => props.onInclude(id)}
@@ -504,7 +515,8 @@ const ExtractReview = (props: ExtractReviewProps) => {
     const original = checks.find((check) => check.id === id)?.originalText;
     return (
       <CheckBox
-        label={`${circled(index)} ${label}`}
+        no={index + 1}
+        label={label}
         pendingNote={pendingNote}
         value={getText(id)}
         isConfirmed={confirmedIds.includes(id)}

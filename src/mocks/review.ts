@@ -30,7 +30,10 @@ export interface ReviewSentence {
   id: string;
   text: string;
   requirementLabel?: string;
+  // 대표 번호 (가장 작은 번호). 문장 클릭 · 호버에 씀
   issueNo?: number;
+  // 이 문장에 걸린 이슈 번호 전부 (작은 순). 문장 앞에 번호를 모두 보여 줌 (TC-11)
+  issueNos?: number[];
   isChanged?: boolean;
   proposalCount?: number;
   fields: ReviewField[];

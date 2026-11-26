@@ -1,7 +1,8 @@
 import { useNavigate } from 'react-router';
 
+import NumberBadge from '@/components/ui/NumberBadge';
 import IssueTypeIcon from '@/components/review/IssueTypeIcon';
-import { CONFLICT_TYPE_LABEL, circled } from '@/components/review/reviewLabels';
+import { CONFLICT_TYPE_LABEL } from '@/components/review/reviewLabels';
 import Avatar from '@/components/ui/Avatar';
 import Button from '@/components/ui/Button';
 import { REVIEW_FIELD_LABEL } from '@/mocks/review';
@@ -78,7 +79,8 @@ const IssueDetail = ({
           }
           className="w-full cursor-pointer rounded-lg bg-fill px-3 py-2 text-left text-[13px] leading-normal disabled:cursor-default"
         >
-          {circled(issue.no)} {requirement.label} {requirement.text}
+          <NumberBadge no={issue.no} className="mr-1" /> {requirement.label}{' '}
+          {requirement.text}
         </button>
       ))}
 

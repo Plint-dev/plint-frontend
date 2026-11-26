@@ -17,6 +17,7 @@ import { toNotificationTarget } from '@/features/notification/link';
 import { useCurrentProject, useProjects } from '@/features/team/hooks';
 import { withEuro } from '@/lib/josa';
 import { canUploadDocument } from '@/lib/permission';
+import { useLeaveGuardStore } from '@/store/leaveGuardStore';
 import { useTeamStore } from '@/store/teamStore';
 import { JOB_LABEL } from '@/types/code';
 
@@ -45,12 +46,15 @@ const PageLayout = () => {
     if (!item) return;
     if (!item.read) readNotifications.mutate([id]);
     const { teamId, projectId } = item.link;
-    if (teamId !== undefined && teamId !== team.teamId) {
-      setCurrentTeamId(teamId);
-    }
-    if (projectId !== undefined) setCurrentProjectId(projectId);
-    const target = toNotificationTarget(item.link);
-    navigate(target.path, { state: target.state });
+    // 다른 팀 · 프로젝트로 바뀌는 알림이면 올리던 중 확인을 받고 바꿈 (TC-10)
+    useLeaveGuardStore.getState().request(() => {
+      if (teamId !== undefined && teamId !== team.teamId) {
+        setCurrentTeamId(teamId);
+      }
+      if (projectId !== undefined) setCurrentProjectId(projectId);
+      const target = toNotificationTarget(item.link);
+      navigate(target.path, { state: target.state });
+    });
   };
 
   // 02m~02p 상단 바 팀 · 프로젝트 바꾸기. 확인 창에서 '이동'을 눌러야 바뀜
@@ -112,12 +116,45 @@ const PageLayout = () => {
   };
 
   // 이동: 같은 메뉴 화면으로 (상세면 목록, 볼 수 없는 메뉴면 RequireMenu가 첫 메뉴로). 프로젝트 없는 팀은 팀 홈
-  const confirmSwitch = () => {
-    if (pendingTeamId !== null) setCurrentTeamId(pendingTeamId);
-    if (pickedProjectId !== null) setCurrentProjectId(pickedProjectId);
-    resetSwitch();
+  const performSwitch = (
+    teamId: number | null,
+    projectId: number | null,
+    path: string,
+  ) => {
+    if (teamId !== null) setCurrentTeamId(teamId);
+    if (projectId !== null) setCurrentProjectId(projectId);
     setSwitchCount((count) => count + 1);
-    navigate(isEmptyTeam ? '/' : getSwitchPath(location.pathname));
+    navigate(path);
+  };
+  const switchPath = isEmptyTeam ? '/' : getSwitchPath(location.pathname);
+  // 기획서를 올리던 중(분석 시작 전)이면 그 화면의 나가기 확인을 한 번 더 받고 바꿈 (TC-10)
+  const confirmSwitch = () => {
+    const teamId = pendingTeamId;
+    const projectId = pickedProjectId;
+    resetSwitch();
+    useLeaveGuardStore
+      .getState()
+      .request(() => performSwitch(teamId, projectId, switchPath));
+  };
+
+  // 프로젝트 추가: 다른 팀을 고르는 중이면 그 팀으로 바꾼 뒤 기획서 올리기로 (그 팀에서 올릴 수 있을 때만)
+  const projectAddTeam =
+    pendingTeamId === null
+      ? team
+      : activeTeams.find((item) => item.teamId === pendingTeamId);
+  const canAddProject =
+    projectAddTeam !== undefined && canUploadDocument(projectAddTeam);
+  const addProject = () => {
+    const teamId = pendingTeamId;
+    resetSwitch();
+    setIsProjectMenuOpen(false);
+    useLeaveGuardStore.getState().request(() => {
+      if (teamId !== null) {
+        setCurrentTeamId(teamId);
+        setSwitchCount((count) => count + 1);
+      }
+      navigate('/documents/upload');
+    });
   };
 
   const switchTitle = isEmptyTeam
@@ -175,11 +212,7 @@ const PageLayout = () => {
           onProjectMenuOpenChange={changeProjectMenuOpen}
           onTeamSelect={selectTeam}
           onProjectSelect={selectProject}
-          onProjectAdd={
-            canUploadDocument(team)
-              ? () => navigate('/documents/upload')
-              : undefined
-          }
+          onProjectAdd={canAddProject ? addProject : undefined}
           onLogout={() => logout.mutate()}
         />
         {/* 화면 윗부분 고정(PageTop)이 본문 여백을 덮는 데 쓰는 값 */}

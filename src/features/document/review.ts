@@ -72,6 +72,14 @@ interface Range {
 }
 
 // 블록 하나를 밑줄 · 일반 글 조각으로 나눔 (겹치는 밑줄은 앞의 것만)
+// 이슈 번호 목록 → 대표 번호(가장 작은) + 전체 (겹침 없이 작은 순). 없으면 둘 다 없음
+const issueNosOf = (nos: number[]) => {
+  const sorted = [...new Set(nos)].sort((a, b) => a - b);
+  return sorted.length > 0
+    ? { issueNo: sorted[0], issueNos: sorted }
+    : { issueNo: undefined, issueNos: undefined };
+};
+
 const toSentences = (
   block: TextBlock,
   blockIndex: number,
@@ -93,7 +101,22 @@ const toSentences = (
     .forEach((range) => {
       const start = Math.max(range.start, block.start);
       const end = Math.min(range.end, block.end);
-      if (start < cursor) return;
+      // 앞 구간과 겹치면 버리지 않고 겹친 문장에 이슈 번호를 더함 (같은 문장에 걸린 이슈가 사라지지 않게)
+      if (start < cursor) {
+        const covering = sentences.findLast(
+          (sentence) => (sentence.start ?? 0) <= start,
+        );
+        if (covering && range.sentence.issueNos?.length) {
+          Object.assign(
+            covering,
+            issueNosOf([
+              ...(covering.issueNos ?? []),
+              ...range.sentence.issueNos,
+            ]),
+          );
+        }
+        return;
+      }
       pushText(cursor, start, { fields: [], isDimmed: false });
       pushText(start, end, range.sentence);
       cursor = end;
@@ -170,8 +193,7 @@ export const toReviewBlocks = (
       end: mark.end,
       sentence: {
         requirementLabel: mark.label,
-        issueNo:
-          mark.issueNos.length > 0 ? Math.min(...mark.issueNos) : undefined,
+        ...issueNosOf(mark.issueNos),
         isChanged: mark.recentlyChanged,
         isDimmed: mark.dimmed,
         fields: [],
@@ -181,7 +203,11 @@ export const toReviewBlocks = (
       start: quote.start,
       end: quote.end,
       sentence: {
-        issueNo: noByIssueId.get(quote.issueId),
+        ...issueNosOf(
+          [noByIssueId.get(quote.issueId)].filter(
+            (no): no is number => no !== undefined,
+          ),
+        ),
         isDimmed: false,
         fields: [],
       },

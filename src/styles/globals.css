@@ -117,7 +117,8 @@ body {
   @apply bg-page font-sans text-fg;
 }
 
-/* 창(<dialog>)이 열려 있는 동안 뒤 화면은 스크롤되지 않게 (TC-19). 창 안 스크롤은 그대로 */
-html:has(dialog[open]) {
+/* 창(<dialog>) · 잠그는 드롭다운이 열려 있는 동안 뒤 화면은 스크롤되지 않게 (TC-19). 창 · 목록 안 스크롤은 그대로 */
+html:has(dialog[open]),
+html:has([data-scroll-lock]) {
   overflow: hidden;
 }

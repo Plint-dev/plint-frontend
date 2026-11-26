@@ -1,5 +1,6 @@
+import NumberBadge from '@/components/ui/NumberBadge';
 import IssueTypeIcon from '@/components/review/IssueTypeIcon';
-import { CONFLICT_TYPE_LABEL, circled } from '@/components/review/reviewLabels';
+import { CONFLICT_TYPE_LABEL } from '@/components/review/reviewLabels';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import { cn } from '@/lib/cn';
 
@@ -104,9 +105,7 @@ const IssueList = ({
                   issue.isResolved && 'opacity-60',
                 )}
               >
-                <span className="text-sm font-semibold text-primary">
-                  {circled(issue.no)}
-                </span>
+                <NumberBadge no={issue.no} className="mt-0.5" />
                 <IssueTypeIcon type={issue.type} className="mt-px" />
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="text-sm font-medium">{issue.title}</span>
