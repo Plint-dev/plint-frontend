@@ -149,7 +149,8 @@ const RecruitPage = () => {
           label="공고 상태"
           items={STATUS_TABS.map((status) => ({
             value: status,
-            label: `${POST_STATUS_LABEL[status]} ${countOf(status)}`,
+            label: POST_STATUS_LABEL[status],
+            count: countOf(status),
           }))}
           value={tab}
           onChange={(value) => setSearchParams({ status: value })}

@@ -6,6 +6,8 @@ import { cn } from '@/lib/cn';
 interface TabItem {
   value: string;
   label: ReactNode;
+  // 이름 뒤 개수. 자릿수가 바뀌어도(4 → 41) 탭 폭이 덜 흔들리게 두 자리 폭을 잡아 둠
+  count?: number;
 }
 
 interface TabsProps {
@@ -18,6 +20,18 @@ interface TabsProps {
   // 아래 선. 화면 윗부분(PageTop) 맨 아래에 놓이면 그 선과 겹치지 않게 끔
   hasLine?: boolean;
 }
+
+const renderLabel = (item: TabItem) =>
+  item.count === undefined ? (
+    item.label
+  ) : (
+    <>
+      {item.label}{' '}
+      <span className="inline-block min-w-[2ch] text-left tabular-nums">
+        {item.count}
+      </span>
+    </>
+  );
 
 const Tabs = ({
   items,
@@ -76,7 +90,18 @@ const Tabs = ({
                 : 'border-transparent font-medium text-fg-sub',
             )}
           >
-            {item.label}
+            {/* 고른 탭만 굵어서 폭이 바뀌지 않게, 굵은 글씨 폭을 미리 잡아 둔 칸에 그림 */}
+            <span className="inline-grid">
+              <span className="col-start-1 row-start-1">
+                {renderLabel(item)}
+              </span>
+              <span
+                aria-hidden="true"
+                className="invisible col-start-1 row-start-1 font-bold"
+              >
+                {renderLabel(item)}
+              </span>
+            </span>
           </button>
         );
       })}
