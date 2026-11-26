@@ -3,7 +3,6 @@ import { useState } from 'react';
 import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import { filterChipClass } from '@/components/ui/filterChip';
 import Popover from '@/components/ui/Popover';
-import { cn } from '@/lib/cn';
 
 export interface MultiFilterOption {
   value: string;
@@ -19,10 +18,12 @@ interface MultiFilterChipProps {
 }
 
 const ITEM_CLASS =
-  'flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] leading-normal hover:bg-subtle focus-visible:outline-2 focus-visible:outline-primary';
+  'flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2 text-left text-[13px] leading-normal whitespace-nowrap hover:bg-subtle';
+
+const CHECKBOX_CLASS = 'size-4 shrink-0 cursor-pointer accent-dark';
 
 // 목록 필터 드롭다운 칩 (같은 종류 여러 값): '심각도 ▼' → 고르면 파란 칩 '심각도: 높음 · 보통'
-// 체크 목록이라 눌러도 닫히지 않음. 맨 위 '전체'는 모두 해제
+// 체크박스 목록이라 눌러도 닫히지 않음. 맨 위 '전체'는 모두 해제
 const MultiFilterChip = ({
   label,
   options,
@@ -66,38 +67,28 @@ const MultiFilterChip = ({
         </button>
       }
     >
-      <button
-        type="button"
-        aria-pressed={picked.length === 0}
-        onClick={() => onChange([])}
-        className={cn(ITEM_CLASS, picked.length === 0 && 'font-medium')}
-      >
+      {/* 체크박스라 여러 개 고를 수 있는 게 보임. '전체'는 모두 해제 */}
+      <label className={ITEM_CLASS}>
+        <input
+          type="checkbox"
+          checked={picked.length === 0}
+          onChange={() => onChange([])}
+          className={CHECKBOX_CLASS}
+        />
         전체
-        {picked.length === 0 && (
-          <span aria-hidden="true" className="ml-auto pl-4">
-            ✓
-          </span>
-        )}
-      </button>
-      {options.map((option) => {
-        const isPicked = values.includes(option.value);
-        return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={isPicked}
-            onClick={() => toggle(option.value)}
-            className={ITEM_CLASS}
-          >
-            {option.label}
-            {isPicked && (
-              <span aria-hidden="true" className="ml-auto pl-4">
-                ✓
-              </span>
-            )}
-          </button>
-        );
-      })}
+      </label>
+      <hr className="my-1 border-line" />
+      {options.map((option) => (
+        <label key={option.value} className={ITEM_CLASS}>
+          <input
+            type="checkbox"
+            checked={values.includes(option.value)}
+            onChange={() => toggle(option.value)}
+            className={CHECKBOX_CLASS}
+          />
+          {option.label}
+        </label>
+      ))}
     </Popover>
   );
 };

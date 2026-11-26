@@ -86,13 +86,14 @@ export interface TeamJobPost {
   applicationCounts: Record<ApplicantStage, number>;
 }
 
-export type JobPostSort = 'match' | 'deadline' | 'latest';
+export type JobPostSort = 'latest' | 'oldest' | 'views' | 'deadline' | 'match';
 
-// MAT-03. roles · skills를 비우면 내 프로필 값으로 거름
+// MAT-03. q = 제목 · 팀 이름 검색. roles · skills · workTypes는 여러 개 가능, 비우면 거르지 않음
 export interface JobPostListParams {
+  q?: string;
   roles?: Job[];
   skills?: string[];
-  workType?: WorkType;
+  workTypes?: WorkType[];
   sort?: JobPostSort;
   page: number;
   size: number;
@@ -112,6 +113,8 @@ export interface JobPostListItem {
   applied: boolean;
   // 올린 시각 (ISO). 서버가 넣기 전이면 없음
   createdAt?: string;
+  // 조회 수
+  viewCount?: number;
 }
 
 export interface JobPostListResponse {

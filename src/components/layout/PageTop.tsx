@@ -60,9 +60,10 @@ const PageTop = ({
         'sticky top-(--page-sticky-top) z-[5] mt-[calc(var(--page-top)*-1)] mr-[calc(var(--page-x-end,var(--page-x))*-1)] ml-[calc(var(--page-x)*-1)] flex flex-col bg-surface pt-(--page-top) pr-[var(--page-x-end,var(--page-x))] pl-(--page-x)',
         endsWithTabs ? 'pb-0' : 'pb-4',
         GAP_CLASS[gap],
-        // 바탕은 그림자로 양옆까지 늘리고, 아래 선은 같은 너비의 1px 막대로
+        // 바탕은 뒤에 깐 막대(before)로 양옆까지 늘리고, 아래 선은 같은 너비의 1px 막대(after)로
+        // clip-path로 자르면 이 영역 아래로 펼쳐지는 필터 목록까지 잘려서 쓰지 않음
         bleed
-          ? '[clip-path:inset(0_-100vmax)] shadow-[0_0_0_100vmax_var(--color-surface)] after:absolute after:inset-x-[-100vmax] after:bottom-0 after:h-px after:bg-frame-line'
+          ? 'before:absolute before:inset-y-0 before:inset-x-[-100vmax] before:-z-10 before:bg-surface after:absolute after:inset-x-[-100vmax] after:bottom-0 after:h-px after:bg-frame-line'
           : 'border-b border-frame-line',
       )}
     >

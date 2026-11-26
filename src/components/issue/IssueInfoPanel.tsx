@@ -83,8 +83,8 @@ const IssueInfoPanel = ({ issue, opinionRow, edit }: IssueInfoPanelProps) => {
               options={(Object.keys(ISSUE_TYPE_LABEL) as IssueType[]).map(
                 (value) => ({ value, label: ISSUE_TYPE_LABEL[value] }),
               )}
-              onChange={(event) =>
-                edit.onChange({ issueType: event.target.value as IssueType })
+              onChange={(value) =>
+                edit.onChange({ issueType: value as IssueType })
               }
             />
           ) : (
@@ -117,9 +117,8 @@ const IssueInfoPanel = ({ issue, opinionRow, edit }: IssueInfoPanelProps) => {
                   label: memberOptionLabel(member),
                 })),
               ]}
-              onChange={(event) =>
-                event.target.value &&
-                edit.onChange({ assigneeId: Number(event.target.value) })
+              onChange={(value) =>
+                value && edit.onChange({ assigneeId: Number(value) })
               }
             />
           ) : (
@@ -140,10 +139,7 @@ const IssueInfoPanel = ({ issue, opinionRow, edit }: IssueInfoPanelProps) => {
                   label: formatDeadline(date),
                 })),
               ]}
-              onChange={(event) =>
-                event.target.value &&
-                edit.onChange({ deadline: event.target.value })
-              }
+              onChange={(value) => value && edit.onChange({ deadline: value })}
             />
           ) : issue.deadline ? (
             formatDeadline(issue.deadline)

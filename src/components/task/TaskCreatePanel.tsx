@@ -164,10 +164,8 @@ const TaskCreatePanel = ({
             }
             options={requirementOptions}
             disabled={parent !== undefined}
-            onChange={(event) =>
-              setRequirementId(
-                event.target.value === '' ? null : Number(event.target.value),
-              )
+            onChange={(value) =>
+              setRequirementId(value === '' ? null : Number(value))
             }
           />
           {isBlocked && (
@@ -188,11 +186,7 @@ const TaskCreatePanel = ({
               label: `${task.label} ${task.title}`,
             })),
           ]}
-          onChange={(event) =>
-            setParentId(
-              event.target.value === '' ? null : Number(event.target.value),
-            )
-          }
+          onChange={(value) => setParentId(value === '' ? null : Number(value))}
         />
 
         <div className="grid grid-cols-2 gap-3">
@@ -207,9 +201,9 @@ const TaskCreatePanel = ({
                 label: item.name,
               })),
             ]}
-            onChange={(event) => {
+            onChange={(value) => {
               const next = members.find(
-                (item) => item.userId === Number(event.target.value),
+                (item) => item.userId === Number(value),
               );
               setAssigneeId(next?.userId ?? null);
               setRole(next?.jobs[0] ?? null);
@@ -225,7 +219,7 @@ const TaskCreatePanel = ({
                 value: job,
                 label: JOB_LABEL[job],
               }))}
-              onChange={(event) => setRole(event.target.value as Job)}
+              onChange={(value) => setRole(value as Job)}
             />
           ) : (
             <div className="flex flex-col gap-1.5">

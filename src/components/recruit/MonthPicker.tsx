@@ -77,7 +77,7 @@ const MonthPicker = ({
             value={year}
             options={yearOptions}
             disabled={isUnset}
-            onChange={(event) => pick(`${event.target.value}-${month}`)}
+            onChange={(value) => pick(`${value}-${month}`)}
           />
         </div>
         <div className="w-[84px] shrink-0">
@@ -88,7 +88,7 @@ const MonthPicker = ({
             value={month}
             options={monthOptions}
             disabled={isUnset}
-            onChange={(event) => pick(`${year}-${event.target.value}`)}
+            onChange={(value) => pick(`${year}-${value}`)}
           />
         </div>
         <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[13px] leading-normal text-fg-sub">

@@ -234,8 +234,8 @@ const FeedbackUploadPage = () => {
                 value={contentColumn}
                 options={columnOptions('열을 골라 주세요')}
                 error={contentError}
-                onChange={(event) => {
-                  setContentColumn(event.target.value);
+                onChange={(value) => {
+                  setContentColumn(value);
                   setContentError(undefined);
                 }}
               />
@@ -244,14 +244,14 @@ const FeedbackUploadPage = () => {
                 label="날짜"
                 value={dateColumn}
                 options={columnOptions('지정 안 함')}
-                onChange={(event) => setDateColumn(event.target.value)}
+                onChange={(value) => setDateColumn(value)}
               />
               <Select
                 variant="dialog"
                 label="출처"
                 value={sourceColumn}
                 options={columnOptions('설문 CSV로 지정')}
-                onChange={(event) => setSourceColumn(event.target.value)}
+                onChange={(value) => setSourceColumn(value)}
               />
             </div>
           </section>

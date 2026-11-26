@@ -193,7 +193,7 @@ const AssigneePicker = ({
           })),
         ]}
         error={error}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(value) => onChange(value)}
       />
       {candidatesQuery.isSuccess && candidates.length === 0 && (
         <p className="text-xs text-fg-sub">

@@ -133,7 +133,7 @@ const ApplyForm = ({ post, profile, draft }: ApplyFormProps) => {
                   value: String(item.postRoleId),
                   label: JOB_LABEL[item.role],
                 }))}
-                onChange={(event) => setPostRoleId(Number(event.target.value))}
+                onChange={(value) => setPostRoleId(Number(value))}
               />
             </div>
           ) : (

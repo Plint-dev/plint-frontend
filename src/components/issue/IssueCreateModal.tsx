@@ -229,14 +229,14 @@ const IssueCreateModal = ({
             label="담당자"
             value={assigneeId}
             options={assigneeOptions}
-            onChange={(event) => setAssigneeId(event.target.value)}
+            onChange={(value) => setAssigneeId(value)}
           />
           <Select
             variant="dialog"
             label="결정 기한 (선택)"
             value={deadline}
             options={getDeadlineOptions()}
-            onChange={(event) => setDeadline(event.target.value)}
+            onChange={(value) => setDeadline(value)}
           />
         </div>
 

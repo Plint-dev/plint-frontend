@@ -206,9 +206,7 @@ const InterviewSlotPage = () => {
                         aria-label={`면접 날짜 ${index + 1}`}
                         value={slot.date}
                         options={DATE_OPTIONS}
-                        onChange={(event) =>
-                          updateSlot(index, { date: event.target.value })
-                        }
+                        onChange={(value) => updateSlot(index, { date: value })}
                       />
                     </div>
                     <div className="w-[172px]">
@@ -217,8 +215,8 @@ const InterviewSlotPage = () => {
                         aria-label={`면접 시간 ${index + 1}`}
                         value={slot.start}
                         options={timeOptions}
-                        onChange={(event) =>
-                          updateSlot(index, { start: event.target.value })
+                        onChange={(value) =>
+                          updateSlot(index, { start: value })
                         }
                       />
                     </div>

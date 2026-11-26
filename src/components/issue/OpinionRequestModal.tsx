@@ -322,7 +322,7 @@ const OpinionRequestModal = ({
             label="기한"
             value={deadline}
             options={deadlineOptions}
-            onChange={(event) => setDeadline(event.target.value)}
+            onChange={(value) => setDeadline(value)}
           />
         </div>
 

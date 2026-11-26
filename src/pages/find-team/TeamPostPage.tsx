@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 
 import LoadingText from '@/components/recruit/LoadingText';
-import PostingSummary from '@/components/recruit/PostingSummary';
+import {
+  PostingConditions,
+  PostingRoles,
+} from '@/components/recruit/PostingSummary';
 import { formatDay } from '@/components/recruit/recruitLabels';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -104,10 +107,23 @@ const TeamPostPage = () => {
       </PageTop>
 
       <div className="flex items-start gap-4">
-        <div className="flex-1 rounded-xl bg-subtle px-4 pt-5 pb-4">
-          <PostingSummary posting={post} />
-        </div>
-        <div className="flex w-[330px] shrink-0 flex-col gap-4">
+        {/* 왼쪽: 프로젝트 소개 (길면 길어짐) */}
+        <section className="flex min-w-0 flex-1 flex-col gap-2 rounded-xl bg-subtle px-4 pt-5 pb-4 text-[13px] leading-normal">
+          <h2 className="text-sm font-semibold">프로젝트 소개</h2>
+          <p className="whitespace-pre-wrap">{post.intro || '-'}</p>
+        </section>
+        {/* 오른쪽: 역할 · 조건 · 맞는 정도 · 지원 안내. 소개를 내려 읽어도 위 제목 영역 바로 아래에 보이게 고정 */}
+        <div className="sticky top-[calc(var(--page-sticky-top)+var(--page-top-height,0px)+20px)] flex w-[330px] shrink-0 flex-col gap-4">
+          <section className="flex flex-col gap-4 rounded-xl bg-subtle px-4 pt-5 pb-4 text-[13px] leading-normal">
+            <div className="flex flex-col gap-2 border-b border-line pb-4">
+              <h2 className="text-sm font-semibold">모집 역할</h2>
+              <PostingRoles roles={post.roles} />
+            </div>
+            <div className="flex flex-col gap-2">
+              <h2 className="text-sm font-semibold">조건</h2>
+              <PostingConditions posting={post} />
+            </div>
+          </section>
           <section className="flex flex-col gap-2 rounded-xl bg-subtle px-4 pt-5 pb-4 text-[13px] leading-normal">
             <h2 className="text-sm font-semibold">내 프로필과 맞는 정도</h2>
             <p className="font-medium text-primary">
