@@ -9,6 +9,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import CreateButton from '@/components/ui/CreateButton';
 import { useMember } from '@/features/auth/member';
+import { useProjectsWithHidden } from '@/features/team/hooks';
 import { teamRuleApi } from '@/features/team-rule/api';
 import { teamRuleKeys, useTeamRules } from '@/features/team-rule/hooks';
 import { getErrorMessage } from '@/lib/apiError';
@@ -29,10 +30,33 @@ interface AddedRule {
   content: string;
   category: TeamRule['category'];
   active: boolean;
+  allProjects: boolean;
+  projects: TeamRule['projects'];
 }
 
 // 저장된 규칙에서 바꾼 칸만 (원래 값과 같아지면 지움)
-type RuleEdit = Pick<TeamRuleRequest, 'content' | 'category' | 'active'>;
+type RuleEdit = Pick<TeamRuleRequest, 'content' | 'category' | 'active'> &
+  Partial<Pick<TeamRule, 'allProjects' | 'projects'>>;
+
+const projectKey = (projects: TeamRule['projects']) =>
+  projects
+    .map((project) => project.projectId)
+    .sort((a, b) => a - b)
+    .join(',');
+
+const isSameValue = (field: keyof RuleEdit, a: unknown, b: unknown) =>
+  field === 'projects'
+    ? projectKey(a as TeamRule['projects']) ===
+      projectKey(b as TeamRule['projects'])
+    : a === b;
+
+// 서버에는 고른 프로젝트를 ID로 보냄
+const toRequest = ({ projects, ...rest }: RuleEdit): TeamRuleRequest => ({
+  ...rest,
+  ...(projects && {
+    projectIds: projects.map((project) => project.projectId),
+  }),
+});
 
 const omit = <T,>(record: Record<number, T>, key: number) =>
   Object.fromEntries(
@@ -42,7 +66,12 @@ const omit = <T,>(record: Record<number, T>, key: number) =>
 const withoutUnchanged = (rule: TeamRule, edit: RuleEdit): RuleEdit =>
   Object.fromEntries(
     Object.entries(edit).filter(
-      ([field, value]) => rule[field as keyof RuleEdit] !== value,
+      ([field, value]) =>
+        !isSameValue(
+          field as keyof RuleEdit,
+          rule[field as keyof RuleEdit],
+          value,
+        ),
     ),
   );
 
@@ -58,6 +87,7 @@ const TeamRuleSection = () => {
   const canManage = canManageTeamRules(team);
 
   const rulesQuery = useTeamRules(team.teamId);
+  const projectsQuery = useProjectsWithHidden(team.teamId);
   const [isEditing, setIsEditing] = useState(false);
   const [formTarget, setFormTarget] = useState<
     { mode: 'add' } | { mode: 'edit'; row: TeamRuleRow } | null
@@ -199,13 +229,17 @@ const TeamRuleSection = () => {
         setEdits((current) => omit(current, ruleId));
       }
       for (const ruleId of editedIds) {
-        collect(await teamRuleApi.updateRule(ruleId, edits[ruleId]));
+        collect(await teamRuleApi.updateRule(ruleId, toRequest(edits[ruleId])));
         setEdits((current) => omit(current, ruleId));
       }
       for (const rule of added) {
         const created = await teamRuleApi.createRule(team.teamId, {
           content: rule.content,
           category: rule.category,
+          allProjects: rule.allProjects,
+          ...(!rule.allProjects && {
+            projectIds: rule.projects.map((project) => project.projectId),
+          }),
         });
         collect(created);
         // 꺼 둔 채로 추가했으면 만든 뒤 바로 끔
@@ -314,6 +348,7 @@ const TeamRuleSection = () => {
         <TeamRuleFormModal
           rule={editingRow?.rule}
           rules={draftRules}
+          projects={projectsQuery.data ?? []}
           onClose={() => setFormTarget(null)}
           onSubmit={handleFormSubmit}
         />

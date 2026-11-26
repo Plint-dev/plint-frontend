@@ -69,6 +69,24 @@ const MinusCircleIcon = () => (
   </svg>
 );
 
+// 전체 · 한 개면 이름 · 여러 개면 '첫 이름 외 N개' (마우스를 올리면 전부)
+const ProjectScope = ({ rule }: { rule: TeamRule }) => {
+  if (rule.allProjects) return <>전체</>;
+  const [first, ...rest] = rule.projects;
+  // 고른 프로젝트를 모두 지웠으면 적용되는 곳이 없음
+  if (!first) return <span className="text-fg-faint">없음</span>;
+  const names = rule.projects.map((project) => project.name).join(', ');
+  return (
+    <span className="flex min-w-0 justify-center" title={names}>
+      <span className="truncate">{first.name}</span>
+      {rest.length > 0 && (
+        <span className="shrink-0 text-fg-sub">&nbsp;외 {rest.length}개</span>
+      )}
+      <span className="sr-only">{`: ${names}`}</span>
+    </span>
+  );
+};
+
 // 14a 팀 규칙 표 · 14b 관리 열림 (수정 · 삭제) · 14f 보기 전용
 // 바꾼 줄은 저장 전까지 표시만 하고, 아래 저장 바에서 한 번에 저장
 const TeamRuleTable = ({
@@ -88,6 +106,9 @@ const TeamRuleTable = ({
         </th>
         <th scope="col" className="w-[100px] py-3 font-normal">
           분류
+        </th>
+        <th scope="col" className="w-[160px] px-2 py-3 font-normal">
+          적용 프로젝트
         </th>
         <th scope="col" className="w-[100px] py-3 font-normal">
           위반 이슈
@@ -137,6 +158,9 @@ const TeamRuleTable = ({
             </td>
             <td className="py-3.5 text-center">
               {TEAM_RULE_CATEGORY_LABEL[rule.category]}
+            </td>
+            <td className="px-2 py-3.5 text-center">
+              <ProjectScope rule={rule} />
             </td>
             <td className="py-3.5 text-center">
               {rule.violationCount > 0 ? (

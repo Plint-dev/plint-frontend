@@ -10,16 +10,28 @@ export interface TeamRule {
   category: TeamRuleCategory;
   // 검사에 쓰는 중인지
   active: boolean;
-  // 이 규칙을 어긴 미결 이슈 (팀의 모든 프로젝트)
+  // 팀의 모든 프로젝트에 적용하는지 (기존 규칙 · 기본)
+  allProjects: boolean;
+  // 고른 적용 프로젝트 (allProjects면 빈 배열, 이름순)
+  projects: TeamRuleProject[];
+  // 이 규칙을 어긴 미결 이슈 (적용 프로젝트 전체)
   violationCount: number;
   violationIssueIds: number[];
 }
 
+export interface TeamRuleProject {
+  projectId: number;
+  name: string;
+}
+
 // RULE-02 추가 · RULE-03 수정 (보낸 칸만 바뀜, active는 수정에서만)
+// allProjects가 false면 projectIds(같은 팀 프로젝트 1개 이상) 필수
 export interface TeamRuleRequest {
   content?: string;
   category?: TeamRuleCategory;
   active?: boolean;
+  allProjects?: boolean;
+  projectIds?: number[];
 }
 
 // 추가 · 수정 · 삭제 결과. 재검사 작업은 프로젝트마다 하나 (끄거나 지우면 빈 배열)
