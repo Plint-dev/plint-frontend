@@ -56,6 +56,10 @@ export interface RequirementDetail {
   decision: { label: string; decidedAt: string; reason: string } | null;
   // 들어 있는 섹션 제목
   section: string | null;
+  // 원문(이 문장이 든 버전) 안 시작 위치. 원문 검토에서 이 문장으로 이동할 때 씀 (모르면 null)
+  start?: number | null;
+  // 원문 안 끝 위치 (포함하지 않음, 모르면 null)
+  end?: number | null;
   fields: Field[];
   priority: RequirementPriority | null;
   priorityConfirmed: boolean;

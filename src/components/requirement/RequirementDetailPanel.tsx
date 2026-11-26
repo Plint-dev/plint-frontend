@@ -173,7 +173,19 @@ const RequirementDetailPanel = ({
         className="w-full"
         onClick={() =>
           navigate('/documents/review', {
-            state: { requirement: requirement.label },
+            // 이슈가 없는 요구사항은 원문에 밑줄(R-번호)이 없어 위치(source)로 찾음.
+            // 삭제된 요구사항의 위치는 앞 버전 기준이라 넘기지 않음
+            state: {
+              requirement: requirement.label,
+              source:
+                !requirement.deleted && detail?.start != null
+                  ? {
+                      start: detail.start,
+                      end: detail.end ?? null,
+                      text: detail.text,
+                    }
+                  : undefined,
+            },
           })
         }
       >
