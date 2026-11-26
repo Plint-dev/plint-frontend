@@ -307,7 +307,7 @@ const OpinionRequestModal = ({
         <Textarea
           variant="dialog"
           label="요청사항"
-          placeholder="결제할 때만 2단계 인증을 받으면 결제 화면이 몇 단계 늘어나요? 이탈이 걱정되는 부분도 알려 주세요."
+          placeholder="어떤 의견이 필요한지 적어 주세요"
           value={content}
           error={errors.content}
           onChange={(event) => {
