@@ -66,9 +66,13 @@ interface UploadFlowProps {
   isNameTaken?: (name: string) => boolean;
   // 올려 두고 분석을 시작하지 않은 버전의 추출 확인을 이어서 할 때 (원문 검토 '추출 확인 이어서 하기')
   resumeVersionId?: number;
-  // 서버에 올려 프로젝트 · 버전이 생겼는데 아직 분석을 시작하지 않았는지 (떠날 때 안내용)
-  onUnanalyzedChange?: (isUnanalyzed: boolean) => void;
+  // 떠날 때 안내할 상태 (TC-2 · TC-10). 화면이 확인 창을 띄움
+  onLeaveStateChange?: (state: UploadLeaveState) => void;
 }
+
+// none: 안내 없음 · draft: 파일 · 글을 골랐는데 아직 안 올림 · uploading: 올리는 중
+// unanalyzed: 올려서 프로젝트가 생겼는데 분석 시작 전
+export type UploadLeaveState = 'none' | 'draft' | 'uploading' | 'unanalyzed';
 
 // 올리기 (03a~03d · 06a) → 추출 결과 확인 (03e~03g) → AI 분석
 const UploadFlow = ({
@@ -77,7 +81,7 @@ const UploadFlow = ({
   onAnalyzed,
   isNameTaken,
   resumeVersionId,
-  onUnanalyzedChange,
+  onLeaveStateChange,
 }: UploadFlowProps) => {
   const { showToast } = useToast();
   const [step, setStep] = useState<'upload' | 'review'>(
@@ -101,10 +105,18 @@ const UploadFlow = ({
   // 분석에서 빼기 · 되돌리기를 저장하는 중인 항목
   const [busyCheckId, setBusyCheckId] = useState<number | null>(null);
 
-  const isUnanalyzed = versionId !== null && !isAnalysisStarted;
+  const leaveState: UploadLeaveState = isAnalysisStarted
+    ? 'none'
+    : versionId !== null
+      ? 'unanalyzed'
+      : isUploading
+        ? 'uploading'
+        : file !== null || text.trim() !== ''
+          ? 'draft'
+          : 'none';
   useEffect(() => {
-    onUnanalyzedChange?.(isUnanalyzed);
-  }, [isUnanalyzed, onUnanalyzedChange]);
+    onLeaveStateChange?.(leaveState);
+  }, [leaveState, onLeaveStateChange]);
 
   const showError = (error: unknown) => {
     if (isForbidden(error)) return;

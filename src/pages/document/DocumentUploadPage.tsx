@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useBlocker, useNavigate, useSearchParams } from 'react-router';
+import { useCallback, useMemo, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 
 import UploadFlow from '@/components/document/UploadFlow';
-import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import useUploadLeaveGuard from '@/components/document/useUploadLeaveGuard';
 import { useMember } from '@/features/auth/member';
 import {
   useCreateProject,
@@ -78,28 +78,14 @@ const DocumentUploadPage = () => {
     }),
     [createProject, replaceFile, startAnalysis, team.teamId, resumeProjectId],
   );
-  // 올려서 프로젝트가 생겼는데 분석을 시작하지 않고 떠나면 한 번 알림 (상황 3~8). 원문 검토에서 이어서 할 수 있음
-  const [isUnanalyzed, setIsUnanalyzed] = useState(false);
-  const isAnalysisStartedRef = useRef(false);
-  const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) =>
-      isUnanalyzed &&
-      !isAnalysisStartedRef.current &&
-      currentLocation.pathname !== nextLocation.pathname,
-  );
-  useEffect(() => {
-    if (!isUnanalyzed) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [isUnanalyzed]);
+  const leaveGuard = useUploadLeaveGuard('기획서');
 
   // 올리기 화면을 기록에서 바꿔 뒤로가기로 빈 올리기 화면에 다시 오지 않게 (같은 기획서로 프로젝트가 또 생기지 않게)
   const handleAnalyzed = useCallback(() => {
     // 분석을 시작해 원문 검토로 가는 건 막지 않음 (상태가 바뀌기 전에 바로 이동하므로 ref로)
-    isAnalysisStartedRef.current = true;
+    leaveGuard.markAnalysisStarted();
     navigate('/documents/review', { replace: true });
-  }, [navigate]);
+  }, [navigate, leaveGuard]);
 
   return (
     <>
@@ -110,17 +96,9 @@ const DocumentUploadPage = () => {
         resumeVersionId={resumeVersionId}
         // 이어서 하는 버전이 바뀌면 처음부터 다시 그림
         key={resumeVersionId ?? 'new'}
-        onUnanalyzedChange={setIsUnanalyzed}
+        onLeaveStateChange={leaveGuard.setLeaveState}
       />
-      <ConfirmDialog
-        isOpen={blocker.state === 'blocked'}
-        title="아직 AI 분석을 시작하지 않았어요"
-        description="기획서는 프로젝트에 저장됐어요. 나가도 원문 검토에서 분석을 이어서 시작할 수 있어요."
-        confirmLabel="나가기"
-        cancelLabel="계속 확인하기"
-        onConfirm={() => blocker.proceed?.()}
-        onCancel={() => blocker.reset?.()}
-      />
+      {leaveGuard.dialog}
     </>
   );
 };

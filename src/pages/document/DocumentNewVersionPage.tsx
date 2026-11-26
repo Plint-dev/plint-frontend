@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 
 import UploadFlow from '@/components/document/UploadFlow';
+import useUploadLeaveGuard from '@/components/document/useUploadLeaveGuard';
 import Button from '@/components/ui/Button';
 import {
   useReplaceFile,
@@ -48,11 +49,13 @@ const DocumentNewVersionPage = () => {
     }),
     [projectId, replaceFile, startAnalysis, uploadVersion],
   );
+  // 올리던 중 · 분석 시작 전에 다른 화면으로 가면 한 번 알림 (TC-10)
+  const leaveGuard = useUploadLeaveGuard('새 버전');
   // 뒤로가기로 빈 새 버전 올리기 화면에 다시 오지 않게 기록을 바꿈
-  const handleAnalyzed = useCallback(
-    () => navigate('/documents/review', { replace: true }),
-    [navigate],
-  );
+  const handleAnalyzed = useCallback(() => {
+    leaveGuard.markAnalysisStarted();
+    navigate('/documents/review', { replace: true });
+  }, [navigate, leaveGuard]);
 
   if (projectsQuery.isPending || (versionsQuery.isPending && project)) {
     return null;
@@ -83,15 +86,19 @@ const DocumentNewVersionPage = () => {
   if (!fromLabel) return null;
 
   return (
-    <UploadFlow
-      server={server}
-      newVersion={{
-        fromLabel,
-        toLabel: nextMajorLabel(fromLabel),
-        onCancel: () => navigate('/documents/review'),
-      }}
-      onAnalyzed={handleAnalyzed}
-    />
+    <>
+      <UploadFlow
+        server={server}
+        newVersion={{
+          fromLabel,
+          toLabel: nextMajorLabel(fromLabel),
+          onCancel: () => navigate('/documents/review'),
+        }}
+        onAnalyzed={handleAnalyzed}
+        onLeaveStateChange={leaveGuard.setLeaveState}
+      />
+      {leaveGuard.dialog}
+    </>
   );
 };
 
