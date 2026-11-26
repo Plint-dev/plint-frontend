@@ -163,10 +163,15 @@ export const useStartAnalysis = () => {
       }
       return documentApi.analyze(versionId, Boolean(extractResult?.force));
     },
-    onSuccess: ({ jobId }, { projectId, versionId }) => {
+    onSuccess: async ({ jobId }, { projectId, versionId }) => {
       useAnalysisStore.getState().setJob(projectId, { versionId, jobId });
       void queryClient.invalidateQueries({
         queryKey: documentKeys.version(versionId),
+      });
+      // 분석 전 새 버전은 서버 버전 목록에서 빠져 있어서, 분석을 시작하면 목록을 다시 받아야 원문 검토가 새 버전을 염.
+      // 원문 검토로 넘어가기 전에 끝나게 기다림 (안 기다리면 앞 버전이 먼저 보임)
+      await queryClient.invalidateQueries({
+        queryKey: documentKeys.versions(projectId),
       });
     },
   });
