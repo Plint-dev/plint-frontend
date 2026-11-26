@@ -62,6 +62,11 @@ export interface ProjectSummary {
   hidden: boolean;
 }
 
+export interface ProjectRenameResponse {
+  projectId: number;
+  name: string;
+}
+
 export interface ProjectHiddenResponse {
   projectId: number;
   hidden: boolean;

@@ -249,9 +249,8 @@ const IssueListPage = () => {
         <Tabs
           items={tabs.map((value) => ({
             value,
-            label: list
-              ? `${TAB_LABEL[value]} ${list.tabs[value]}`
-              : TAB_LABEL[value],
+            label: TAB_LABEL[value],
+            count: list?.tabs[value],
           }))}
           value={tab}
           onChange={(value) => {

@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 
 import AnalysisBanner from '@/components/document/AnalysisBanner';
 import AnalysisStatusChip from '@/components/document/AnalysisStatusChip';
+import AnalyzingPanel from '@/components/review/AnalyzingPanel';
 import IssueDetail from '@/components/review/IssueDetail';
 import IssueList from '@/components/review/IssueList';
 import NewVersionBanner from '@/components/review/NewVersionBanner';
@@ -1132,6 +1133,9 @@ const DocumentReviewPage = () => {
                 onIssueSelect={selectIssue}
                 onShowAll={() => setFieldFilter('ALL')}
               />
+            ) : versionStatus === 'ANALYZING' ? (
+              // 분석 중: 돌아가는 표시 + 안내
+              <AnalyzingPanel />
             ) : (
               // 버전 상태에 맞춘 안내 (위 분석 안내 띠와 같은 기준)
               <div className="flex flex-col items-center gap-1.5 rounded-xl bg-subtle px-5 py-8 text-center leading-normal">

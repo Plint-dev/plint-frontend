@@ -56,6 +56,19 @@ const AdminSidebar = ({
       >
         사용자 피드백
       </NavLink>
+      <NavLink
+        to="/admin/job-post-reports"
+        className={({ isActive }) =>
+          cn(
+            'flex h-10 items-center rounded-lg px-3 text-sm leading-normal focus-visible:outline-2 focus-visible:outline-primary',
+            isActive
+              ? 'bg-admin-active font-semibold'
+              : 'hover:bg-admin-active',
+          )
+        }
+      >
+        공고 신고
+      </NavLink>
     </nav>
     <div className="flex shrink-0 items-center gap-2.5 border-t border-line px-3 pt-3 pb-1">
       <span

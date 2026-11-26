@@ -14,6 +14,8 @@ interface MiniCalendarProps {
   // 하루만 고를 때는 start만
   start?: string | null;
   end?: string | null;
+  // 이 날보다 앞선 날은 고를 수 없음 (흐리게)
+  min?: string;
   onSelect: (day: string) => void;
 }
 
@@ -23,6 +25,7 @@ const MiniCalendar = ({
   onMonthChange,
   start,
   end,
+  min,
   onSelect,
 }: MiniCalendarProps) => {
   const weeks = weeksBetween(month, endOfMonth(month));
@@ -61,6 +64,7 @@ const MiniCalendar = ({
           {week.map((day) => {
             if (!isInMonth(day)) return <span key={day} className="h-[29px]" />;
             const isEdge = day === start || day === end;
+            const isDisabled = Boolean(min && day < min);
             const isInRange = Boolean(start && end && day > start && day < end);
             return (
               <span
@@ -77,12 +81,15 @@ const MiniCalendar = ({
                   type="button"
                   aria-pressed={isEdge}
                   aria-label={`${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일`}
+                  disabled={isDisabled}
                   onClick={() => onSelect(day)}
                   className={cn(
-                    'flex size-[22px] cursor-pointer items-center justify-center rounded-full text-[11px] leading-normal',
+                    'flex size-[22px] items-center justify-center rounded-full text-[11px] leading-normal',
                     isEdge
                       ? 'bg-dark font-semibold text-white'
-                      : 'hover:bg-secondary',
+                      : isDisabled
+                        ? 'cursor-not-allowed text-fg-disabled'
+                        : 'cursor-pointer hover:bg-secondary',
                   )}
                 >
                   {Number(day.slice(8))}

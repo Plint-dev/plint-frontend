@@ -31,6 +31,9 @@ interface OpinionRequestModalProps {
 
 const DEFAULT_DEADLINE_DAYS = 14;
 
+// 팀원이 많으면 칩은 2줄쯤만 보이고 나머지는 더보기로 (고른 사람은 늘 보임)
+const COLLAPSED_CHIP_COUNT = 7;
+
 // 기한 없이 보내기 (이슈 결정 기한이 이미 지난 경우)
 const NO_DEADLINE = '';
 
@@ -82,6 +85,7 @@ const OpinionRequestModal = ({
     content?: string;
   }>({});
   const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [isChipsExpanded, setIsChipsExpanded] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [query, setQuery] = useState('');
   const closePicker = useCallback(() => setIsPickerOpen(false), []);
@@ -104,6 +108,17 @@ const OpinionRequestModal = ({
     ...recommended,
     ...others.filter((member) => selected.includes(member.userId)),
   ];
+
+  // 접혀 있으면 앞 몇 명 + 고른 사람만. 순서는 그대로라 누른 칩이 자리를 옮기지 않음
+  const visibleChips = isChipsExpanded
+    ? chips
+    : chips.filter(
+        (member, index) =>
+          index < COLLAPSED_CHIP_COUNT || selected.includes(member.userId),
+      );
+  const hiddenChipCount = chips.length - visibleChips.length;
+  const CHIP_TOGGLE_CLASS =
+    'h-[34px] cursor-pointer rounded-lg px-2 text-[13px] leading-normal font-medium text-fg-sub hover:bg-subtle hover:text-fg';
 
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (member: IssueMember) => {
@@ -213,7 +228,7 @@ const OpinionRequestModal = ({
             aria-labelledby={recipientLabelId}
             className="flex flex-wrap items-center gap-2"
           >
-            {chips.map((member) => {
+            {visibleChips.map((member) => {
               const isSelected = selected.includes(member.userId);
               return (
                 <button
@@ -231,14 +246,17 @@ const OpinionRequestModal = ({
                 >
                   {isSelected && <span aria-hidden="true">✓</span>}
                   <span className="font-semibold">{member.name}</span>
-                  <span
-                    className={cn(
-                      'text-xs',
-                      isSelected ? 'text-white/70' : 'text-fg-muted',
-                    )}
-                  >
-                    {memberJobLabel(member)}
-                  </span>
+                  {/* 직무가 없으면 빈 칸 간격이 남아 이름이 왼쪽으로 쏠리므로 안 그림 */}
+                  {memberJobLabel(member) && (
+                    <span
+                      className={cn(
+                        'text-xs',
+                        isSelected ? 'text-white/70' : 'text-fg-muted',
+                      )}
+                    >
+                      {memberJobLabel(member)}
+                    </span>
+                  )}
                   {isSelected && isRecommended(member) && (
                     <span className="rounded bg-white/20 px-1 text-[11px]">
                       추천
@@ -247,6 +265,26 @@ const OpinionRequestModal = ({
                 </button>
               );
             })}
+            {hiddenChipCount > 0 && (
+              <button
+                type="button"
+                aria-expanded={false}
+                onClick={() => setIsChipsExpanded(true)}
+                className={CHIP_TOGGLE_CLASS}
+              >
+                +{hiddenChipCount}명 더보기
+              </button>
+            )}
+            {isChipsExpanded && chips.length > COLLAPSED_CHIP_COUNT && (
+              <button
+                type="button"
+                aria-expanded
+                onClick={() => setIsChipsExpanded(false)}
+                className={CHIP_TOGGLE_CLASS}
+              >
+                접기
+              </button>
+            )}
             <Popover
               isOpen={isPickerOpen}
               onClose={closePicker}
@@ -307,7 +345,7 @@ const OpinionRequestModal = ({
         <Textarea
           variant="dialog"
           label="요청사항"
-          placeholder="결제할 때만 2단계 인증을 받으면 결제 화면이 몇 단계 늘어나요? 이탈이 걱정되는 부분도 알려 주세요."
+          placeholder="어떤 의견이 필요한지 적어 주세요"
           value={content}
           error={errors.content}
           onChange={(event) => {

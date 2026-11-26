@@ -155,17 +155,16 @@ const TeamInfoForm = ({ teamId }: TeamInfoFormProps) => {
         >
           저장
         </Button>
-
-        <ConfirmDialog
-          isOpen={isRemoveLogoOpen}
-          type="danger"
-          title="로고를 지울까요?"
-          description="지금은 로고를 다시 올릴 수 없어요."
-          confirmLabel="지우기"
-          onConfirm={handleRemoveLogo}
-          onCancel={() => setIsRemoveLogoOpen(false)}
-        />
       </form>
+      <ConfirmDialog
+        isOpen={isRemoveLogoOpen}
+        type="danger"
+        title="로고를 지울까요?"
+        description="지금은 로고를 다시 올릴 수 없어요."
+        confirmLabel="지우기"
+        onConfirm={handleRemoveLogo}
+        onCancel={() => setIsRemoveLogoOpen(false)}
+      />
       <TeamDomainForm teamId={teamId} savedDomain={team.emailDomain} />
     </div>
   );
