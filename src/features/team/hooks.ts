@@ -9,6 +9,7 @@ import { daysLeftUntil } from '@/lib/date';
 import type {
   MemberUpdateRequest,
   NotificationSettingsRequest,
+  ProjectSummary,
   TeamInfo,
   TeamInvite,
   TeamInviteCreateRequest,
@@ -325,7 +326,22 @@ export const useManageProject = (teamId: number) => {
           return;
       }
     },
-    onSuccess: refresh,
+    onSuccess: (_, { action, projectId, name }) => {
+      if (action === 'RENAME' && name !== undefined) {
+        // 다시 받기 전에도 상단 바 · 목록에 새 이름이 바로 보이게 캐시를 고침
+        queryClient.setQueriesData<ProjectSummary[]>(
+          { queryKey: teamKeys.projects(teamId) },
+          (projects) =>
+            projects?.map((project) =>
+              project.projectId === projectId ? { ...project, name } : project,
+            ),
+        );
+        // 팀 규칙 적용 프로젝트 · 알림처럼 프로젝트 이름이 든 다른 응답도 새로 받음
+        void queryClient.invalidateQueries();
+        return;
+      }
+      refresh();
+    },
     // 이미 다른 사람이 숨기거나 지웠을 수 있어 실패해도 다시 받음
     onError: refresh,
   });
