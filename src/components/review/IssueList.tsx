@@ -5,6 +5,7 @@ import SegmentedControl from '@/components/ui/SegmentedControl';
 import { cn } from '@/lib/cn';
 
 import type { ReviewIssue } from '@/mocks/review';
+import type { Field } from '@/types/code';
 
 export type IssueStatusTab = 'OPEN' | 'RESOLVED' | 'ALL';
 
@@ -18,7 +19,10 @@ export type IssueListItem = Pick<
   | 'section'
   | 'isSevere'
   | 'isResolved'
->;
+> & {
+  // 걸린 요구사항들의 분야
+  fields: Field[];
+};
 
 interface IssueListProps {
   // 고른 분야 기준 문제 수 (진행 바 · 탭 숫자)

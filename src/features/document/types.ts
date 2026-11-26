@@ -1,3 +1,4 @@
+import type { Field } from '@/types/code';
 // PDF만, 50MB 이하 (서버 FILE_413_TOO_LARGE와 같은 기준)
 export const MAX_FILE_SIZE = 50 * 1024 * 1024;
 
@@ -219,6 +220,8 @@ export interface ReviewIssueSummary {
   severity: IssueSeverity | null;
   // 섹션 제목
   location: string | null;
+  // 걸린 요구사항들의 분야 (요구사항이 없으면 빈 목록)
+  fields?: Field[];
   requestedToMe: boolean;
 }
 
