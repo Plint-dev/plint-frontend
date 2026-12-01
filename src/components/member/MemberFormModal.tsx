@@ -53,6 +53,7 @@ const MemberFormModal = ({
   onSubmit,
 }: MemberFormModalProps) => {
   const titleId = useId();
+  const emailGuideId = useId();
   const [email, setEmail] = useState(initialValues?.email ?? '');
   const [jobs, setJobs] = useState<Job[]>(initialValues?.jobs ?? []);
   const [fields, setFields] = useState<Field[]>(initialValues?.fields ?? []);
@@ -129,9 +130,10 @@ const MemberFormModal = ({
               placeholder={`jiwoo@${teamDomain ?? 'groserylab.kr'}`}
               hint={
                 teamDomain
-                  ? `@${teamDomain} 메일만 초대할 수 있어요. 비워 두고 링크를 복사하면, 이 도메인 메일로 링크를 연 첫 한 사람이 들어올 수 있어요`
-                  : '팀 도메인이 없어서 초대할 사람의 메일을 꼭 입력해야 해요. 이 메일로 가입한 사람만 들어올 수 있어요'
+                  ? `@${teamDomain} 메일만 가능해요. 비우면 링크로 1명만 합류해요`
+                  : undefined
               }
+              aria-describedby={teamDomain ? undefined : emailGuideId}
               value={email}
               error={emailError}
               onChange={(event) => {
@@ -140,8 +142,11 @@ const MemberFormModal = ({
               }}
             />
             {!teamDomain && (
-              <p className="text-xs leading-normal text-fg-sub">
-                회사 메일을 쓰면{' '}
+              <p
+                id={emailGuideId}
+                className="text-xs leading-normal text-fg-sub"
+              >
+                초대한 메일로만 합류할 수 있어요 ·{' '}
                 {/* 팀 정보 탭으로 옮기면 이 창도 닫힘. 보내는 동안에는 결과를 놓치지 않게 막음 */}
                 <Link
                   to={teamSettingPath('INFO')}
@@ -151,9 +156,8 @@ const MemberFormModal = ({
                   }}
                   className="font-medium text-primary hover:underline"
                 >
-                  팀 설정
+                  회사 도메인 설정
                 </Link>
-                에서 도메인을 정할 수 있어요
               </p>
             )}
           </div>
