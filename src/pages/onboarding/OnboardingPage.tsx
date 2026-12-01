@@ -116,7 +116,7 @@ const OnboardingPage = () => {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-subtle px-4 py-10">
+    <main className="flex min-h-screen items-center justify-center bg-page px-4 py-10">
       <div className="flex w-full max-w-[960px] flex-col gap-6 rounded-2xl bg-surface p-8">
         <div className="flex flex-col gap-4">
           {/* 팀이 없을 때도 계정 관리 · 로그아웃은 할 수 있게 (TC-23) */}

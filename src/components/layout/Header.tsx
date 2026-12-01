@@ -6,6 +6,7 @@ import Avatar from '@/components/ui/Avatar';
 import Dropdown from '@/components/ui/Dropdown';
 import DropdownDivider from '@/components/ui/DropdownDivider';
 import DropdownItem from '@/components/ui/DropdownItem';
+import ThemeControl from '@/components/layout/ThemeControl';
 
 import type { AppNotification } from '@/components/layout/NotificationMenu';
 
@@ -212,6 +213,8 @@ const Header = ({
           <p className="text-[13px] font-medium">{userName}</p>
           <p className="text-xs text-fg-sub">{userJobLabel}</p>
         </div>
+        <DropdownDivider />
+        <ThemeControl />
         <DropdownDivider />
         <DropdownItem onClick={() => navigate('/mypage')}>
           마이페이지

@@ -10,7 +10,7 @@ interface ToastProps {
 
 const Toast = ({ message, type = 'default', action }: ToastProps) => {
   return (
-    <div className="flex max-w-[calc(100vw-32px)] items-center gap-4 rounded-[10px] bg-dark px-[18px] py-3 text-sm leading-normal shadow-pop">
+    <div className="flex max-w-[calc(100vw-32px)] items-center gap-4 rounded-[10px] bg-toast px-[18px] py-3 text-sm leading-normal shadow-pop">
       <div className="flex items-center gap-2">
         {type !== 'default' && (
           <span

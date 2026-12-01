@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* 색 토큰으로 바꿀 수 없는 것(이미지 아이콘)만 dark:로 */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
 /* Figma '컴포넌트 > 기초 · v4' 기준, 색은 '와이어프레임_수정 페이지 > 픽스 색상' 확정값 */
 @theme {
   --font-sans: 'IBM Plex Sans KR', system-ui, sans-serif;
@@ -15,6 +18,9 @@
 
   /* 강조 · 상태 */
   --color-primary: #1f56d4;
+  /* primary 바탕 위 글자 / 상태 색 바탕 위 글자 (다크에서는 바탕이 밝아져 어두운 글자) */
+  --color-on-primary: #ffffff;
+  --color-on-status: #ffffff;
   --color-success: #18794e;
   --color-warning: #8a5300;
   --color-conflict: #b4410a;
@@ -38,6 +44,10 @@
   --color-input-border: #dededa;
   --color-border-strong: #c9cbd0;
   --color-dark: #17181a;
+  --color-toast: #17181a;
+  --color-switch-on: #17181a;
+  /* 선택 묶음에서 고른 칸 */
+  --color-segment: #ffffff;
 
   /* 컴포넌트에서만 쓰는 값 */
   --color-outline: #d9d9d5;
@@ -113,6 +123,72 @@
       transform: scaleX(0);
     }
   }
+}
+
+/* 다크 테마: 토큰 값만 바꿈 (화면 코드는 그대로). 바탕은 page → surface → subtle → secondary로 갈수록 밝음 */
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-fg: #eceef2;
+  --color-fg-strong: #d3d7de;
+  --color-fg-sub: #a9b0bc;
+  --color-fg-muted: #949cab;
+  --color-fg-faint: #8f97a6;
+  --color-fg-disabled: #545b67;
+
+  --color-primary: #82a6ff;
+  --color-on-primary: #0f1420;
+  --color-on-status: #17191d;
+  --color-success: #5bc98f;
+  --color-warning: #e8b45a;
+  --color-conflict: #f5915a;
+  --color-danger: #ff8177;
+
+  --color-primary-soft: #1c2b4d;
+  --color-success-soft: #153226;
+  --color-warning-soft: #33290f;
+  --color-conflict-soft: #3a2115;
+  --color-danger-soft: #3d1f1e;
+
+  --color-page: #0f1115;
+  --color-surface: #16181d;
+  --color-subtle: #1f2229;
+  --color-secondary: #2a2e37;
+  --color-avatar: #2d323c;
+  --color-line: #2a2e36;
+  --color-input-border: #3a404b;
+  --color-border-strong: #4d5562;
+  --color-dark: #4c5361;
+  --color-toast: #2f3542;
+  --color-switch-on: #4f7df0;
+  --color-segment: #454c5a;
+
+  --color-outline: #3a404b;
+  --color-warning-line: #6b5723;
+  --color-fill: #20242c;
+  --color-highlight: #5c4a00;
+  --color-disabled-bg: #2b2f37;
+  --color-disabled-fg: #6f7784;
+  --color-dot-gray: #6b7280;
+  --color-dim: rgb(0 0 0 / 0.6);
+  --color-nav-active: #262d3d;
+  --color-team-logo: #333945;
+  --color-track: #2a2e37;
+  --color-admin-side: #121419;
+  --color-admin-active: #252932;
+  --color-frame-line: #2a2e36;
+  --color-sidebar-line: #23272f;
+  --color-tray: #0f1115;
+
+  --shadow-pop: 0 8px 12px rgb(0 0 0 / 0.5);
+  --shadow-menu: 0 6px 20px rgb(0 0 0 / 0.5);
+  --shadow-panel: 0 6px 24px rgb(0 0 0 / 0.5);
+  --shadow-banner: 0 8px 24px rgb(0 0 0 / 0.5);
+  --shadow-banner-more: 0 4px 12px rgb(0 0 0 / 0.4);
 }
 
 body {

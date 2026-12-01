@@ -261,7 +261,7 @@ const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
                       className={cn(
                         'flex size-[22px] items-center justify-center rounded-full text-xs font-bold',
                         isSelected
-                          ? 'bg-primary text-white'
+                          ? 'bg-primary text-on-primary'
                           : 'bg-secondary text-fg-sub',
                       )}
                     >
@@ -270,7 +270,13 @@ const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
                     {/* 지금 고른 칸에만 '변경' (오른쪽 목록에서 바꿀 칸) */}
                     {isSelected && (
                       <span className="flex items-center gap-1 text-xs font-medium text-primary">
-                        <img src={swapIcon} alt="" width={13} height={13} />
+                        <img
+                          src={swapIcon}
+                          alt=""
+                          width={13}
+                          height={13}
+                          className="dark:brightness-200"
+                        />
                         변경
                       </span>
                     )}

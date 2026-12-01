@@ -19,13 +19,13 @@ const Switch = ({ checked, onChange, label, disabled }: SwitchProps) => (
     onClick={() => onChange(!checked)}
     className={cn(
       'relative h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-      checked ? 'bg-dark' : 'bg-border-strong',
+      checked ? 'bg-switch-on' : 'bg-border-strong',
     )}
   >
     <span
       aria-hidden="true"
       className={cn(
-        'absolute top-0.5 left-0.5 size-4 rounded-full bg-surface transition-transform',
+        'absolute top-0.5 left-0.5 size-4 rounded-full bg-white transition-transform',
         checked && 'translate-x-4',
       )}
     />

@@ -93,6 +93,7 @@ const AdminNoticeTable = ({
                       편집
                       <img
                         src={chevronDownIcon}
+                        className="dark:invert"
                         alt=""
                         width={12}
                         height={12}

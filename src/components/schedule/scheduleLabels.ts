@@ -29,7 +29,7 @@ export const SCHEDULE_KIND: Record<ScheduleKind, ScheduleKindStyle> = {
   TEAM: {
     label: '팀 일정',
     group: 'TEAM',
-    className: 'bg-primary text-white font-semibold',
+    className: 'bg-primary text-on-primary font-semibold',
     swatchClassName: 'bg-primary',
   },
   // 개인 일정: 노란 형광펜 바탕
