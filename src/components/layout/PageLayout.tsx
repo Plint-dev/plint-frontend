@@ -31,7 +31,16 @@ const PageLayout = () => {
   );
   const { projects, project } = useCurrentProject();
   // 저장한 회사 색상 · 로고
-  const teamInfo = useTeam(team.teamId).data;
+  const teamQuery = useTeam(team.teamId);
+  const teamInfo = teamQuery.data;
+  // 로고 링크는 1시간 뒤 만료돼서, 못 불러오면 팀 정보를 다시 받아 새 링크로 (파일이 없을 때 반복하지 않게 1분에 한 번)
+  const logoRefetchedAt = useRef(0);
+  const refreshLogo = () => {
+    const now = Date.now();
+    if (now - logoRefetchedAt.current < 60 * 1000) return;
+    logoRefetchedAt.current = now;
+    void teamQuery.refetch();
+  };
   const brandColor = teamInfo?.brandColor ?? null;
   useEffect(() => {
     applyBrandColor(brandColor);
@@ -197,6 +206,7 @@ const PageLayout = () => {
       <Sidebar
         teamName={team.teamName}
         logoUrl={teamInfo?.logoUrl ?? null}
+        onLogoError={refreshLogo}
         userName={me.name}
         jobs={team.jobs}
         menus={team.menus}

@@ -16,6 +16,8 @@ interface SidebarProps {
   teamName: string;
   // 팀 로고 링크 (없으면 Plint 이름)
   logoUrl: string | null;
+  // 로고를 못 불러왔을 때 (링크 만료 등)
+  onLogoError: () => void;
   userName: string;
   jobs: Job[];
   menus: Menu[];
@@ -47,6 +49,7 @@ const OutsideIcon = () => (
 const Sidebar = ({
   teamName,
   logoUrl,
+  onLogoError,
   userName,
   jobs,
   menus,
@@ -154,7 +157,10 @@ const Sidebar = ({
               const { naturalWidth, naturalHeight } = event.currentTarget;
               setIsWideLogo(naturalWidth > naturalHeight * WIDE_LOGO_RATIO);
             }}
-            onError={() => setBrokenLogoUrl(logoUrl)}
+            onError={() => {
+              setBrokenLogoUrl(logoUrl);
+              onLogoError();
+            }}
             className={cn(
               'shrink-0 object-contain',
               // 바탕이 회사 색이라 투명 로고도 보이게 흰 바탕
