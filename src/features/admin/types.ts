@@ -51,3 +51,18 @@ export interface AdminListSearch {
   from: string;
   to: string;
 }
+
+// 운영 콘솔 공지 검색 (종류 · 숨김은 null이면 전체)
+export interface AdminNoticeFilter extends AdminListSearch {
+  kind: NoticeKind | null;
+  hidden: boolean | null;
+}
+
+// 조건 없는 공지 목록 (미리 보기의 최근 공지)
+export const NO_NOTICE_FILTER: AdminNoticeFilter = {
+  keyword: '',
+  from: '',
+  to: '',
+  kind: null,
+  hidden: null,
+};

@@ -18,6 +18,7 @@ import type {
   JobPostUpdateRequest,
   ProfileRequest,
   PostStatus,
+  AdminReportSort,
 } from '@/features/matching/types';
 
 export const matchingKeys = {
@@ -34,7 +35,9 @@ export const matchingKeys = {
     page: number,
     status: PostStatus | null,
     search: AdminListSearch,
-  ) => [...matchingKeys.all, 'adminReports', page, status, search] as const,
+    sort: AdminReportSort,
+  ) =>
+    [...matchingKeys.all, 'adminReports', page, status, search, sort] as const,
   applicantProfiles: () => [...matchingKeys.all, 'applicantProfiles'] as const,
   myApplications: () => [...matchingKeys.all, 'myApplications'] as const,
   applicants: (postId: number) =>
@@ -325,9 +328,10 @@ export const useAdminJobPostReports = (
   page: number,
   status: PostStatus | null,
   search: AdminListSearch,
+  sort: AdminReportSort,
 ) =>
   useQuery({
-    queryKey: matchingKeys.adminReports(page, status, search),
-    queryFn: () => matchingApi.getAdminReports(page, status, search),
+    queryKey: matchingKeys.adminReports(page, status, search, sort),
+    queryFn: () => matchingApi.getAdminReports(page, status, search, sort),
     placeholderData: keepPreviousData,
   });

@@ -28,6 +28,7 @@ import type {
   StageResponse,
   TeamJobPost,
   PostStatus,
+  AdminReportSort,
 } from '@/features/matching/types';
 
 export const matchingApi = {
@@ -125,11 +126,13 @@ export const matchingApi = {
     page: number,
     status: PostStatus | null,
     search: AdminListSearch,
+    sort: AdminReportSort,
   ) =>
     http.get<AdminJobPostReportListResponse>('/admin/job-post-reports', {
       params: {
         page,
         size: 20,
+        sort,
         status: status ?? undefined,
         keyword: search.keyword || undefined,
         from: search.from || undefined,

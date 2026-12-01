@@ -1,10 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import AdminNoticeKindChip from '@/components/admin/AdminNoticeKindChip';
+import AdminSearchBar from '@/components/admin/AdminSearchBar';
+import useAdminListParams from '@/components/admin/useAdminListParams';
+import { NOTICE_KIND } from '@/components/home/dashboard/noticeLabels';
+import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import AdminNoticeTable from '@/components/admin/AdminNoticeTable';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import Dropdown from '@/components/ui/Dropdown';
+import DropdownItem from '@/components/ui/DropdownItem';
+import { filterChipClass } from '@/components/ui/filterChip';
 import Pagination from '@/components/ui/Pagination';
 import useToast from '@/components/ui/useToast';
 import PageTop from '@/components/layout/PageTop';
@@ -17,15 +24,41 @@ import {
 } from '@/features/admin/hooks';
 import { getErrorMessage } from '@/lib/apiError';
 
-import type { AdminNoticeItem } from '@/features/admin/types';
+import type {
+  AdminNoticeFilter,
+  AdminNoticeItem,
+} from '@/features/admin/types';
+import type { NoticeKind } from '@/features/home/types';
 
-// A1 운영 콘솔 · 공지 목록 (10개씩)
+const KINDS = Object.keys(NOTICE_KIND) as NoticeKind[];
+
+const isKind = (value: string | null): value is NoticeKind =>
+  KINDS.includes(value as NoticeKind);
+
+const VISIBILITY = [
+  { value: 'false', label: '보이는 공지' },
+  { value: 'true', label: '숨긴 공지' },
+];
+
+// A1 운영 콘솔 · 공지 목록 (10개씩). 제목 · 종류 · 숨김 · 올린 날짜로 찾기, 조건은 주소에 남김
 const AdminNoticeListPage = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const [page, setPage] = useState(1);
+  const list = useAdminListParams();
+  const { page, search } = list;
+  const setPage = list.setPage;
+  const kindParam = list.get('kind');
+  const hiddenParam = list.get('hidden');
+  const filter: AdminNoticeFilter = {
+    ...search,
+    kind: isKind(kindParam) ? kindParam : null,
+    hidden:
+      hiddenParam === 'true' ? true : hiddenParam === 'false' ? false : null,
+  };
+  const isFiltered =
+    list.hasSearch || filter.kind !== null || filter.hidden !== null;
   const [deleting, setDeleting] = useState<AdminNoticeItem | null>(null);
-  const noticesQuery = useAdminNotices(page);
+  const noticesQuery = useAdminNotices(page, filter);
   const updateHidden = useUpdateNoticeHidden();
   const deleteNotice = useDeleteNotice();
 
@@ -37,7 +70,10 @@ const AdminNoticeListPage = () => {
 
   // 지워서 마지막 쪽이 비면 앞 쪽으로. 공지가 없으면 서버가 0쪽이라 해도 1쪽 (page는 1 이상)
   const totalPages = Math.max(1, noticesQuery.data?.totalPages ?? 1);
-  if (noticesQuery.data && page > totalPages) setPage(totalPages);
+  const isPastEnd = Boolean(noticesQuery.data) && page > totalPages;
+  useEffect(() => {
+    if (isPastEnd) setPage(totalPages);
+  }, [isPastEnd, setPage, totalPages]);
 
   const toggleHidden = (target: AdminNoticeItem) => {
     updateHidden.mutate(
@@ -85,7 +121,7 @@ const AdminNoticeListPage = () => {
     if (noticesQuery.data.items.length === 0) {
       return (
         <p className="rounded-lg bg-subtle px-5 py-10 text-center text-sm leading-normal text-fg-sub">
-          아직 올린 공지가 없어요
+          {isFiltered ? '조건에 맞는 공지가 없어요' : '아직 올린 공지가 없어요'}
         </p>
       );
     }
@@ -111,6 +147,72 @@ const AdminNoticeListPage = () => {
           </CreateButton>
         </div>
       </PageTop>
+
+      <AdminSearchBar
+        search={search}
+        label="공지 제목 검색"
+        onKeywordChange={list.setKeyword}
+        onPeriodChange={list.setPeriod}
+        isFiltered={isFiltered}
+        onReset={() => list.clear(['kind', 'hidden'])}
+        filters={
+          <>
+            <Dropdown
+              triggerLabel={`종류, 현재 ${filter.kind ? NOTICE_KIND[filter.kind].label : '전체'}`}
+              triggerClassName={filterChipClass(filter.kind !== null)}
+              trigger={
+                <>
+                  {filter.kind ? NOTICE_KIND[filter.kind].label : '종류'}
+                  <ArrowDownIcon size={12} />
+                </>
+              }
+            >
+              <DropdownItem
+                isSelected={filter.kind === null}
+                onClick={() => list.set('kind', null)}
+              >
+                전체
+              </DropdownItem>
+              {KINDS.map((value) => (
+                <DropdownItem
+                  key={value}
+                  isSelected={filter.kind === value}
+                  onClick={() => list.set('kind', value)}
+                >
+                  {NOTICE_KIND[value].label}
+                </DropdownItem>
+              ))}
+            </Dropdown>
+            <Dropdown
+              triggerLabel={`숨김, 현재 ${VISIBILITY.find((item) => item.value === hiddenParam)?.label ?? '전체'}`}
+              triggerClassName={filterChipClass(filter.hidden !== null)}
+              trigger={
+                <>
+                  {VISIBILITY.find((item) => item.value === hiddenParam)
+                    ?.label ?? '숨김'}
+                  <ArrowDownIcon size={12} />
+                </>
+              }
+            >
+              <DropdownItem
+                isSelected={filter.hidden === null}
+                onClick={() => list.set('hidden', null)}
+              >
+                전체
+              </DropdownItem>
+              {VISIBILITY.map((item) => (
+                <DropdownItem
+                  key={item.value}
+                  isSelected={hiddenParam === item.value}
+                  onClick={() => list.set('hidden', item.value)}
+                >
+                  {item.label}
+                </DropdownItem>
+              ))}
+            </Dropdown>
+          </>
+        }
+      />
 
       {renderBody()}
 

@@ -8,12 +8,16 @@ import {
 import { adminApi } from '@/features/admin/api';
 import { homeKeys } from '@/features/home/hooks';
 
-import type { AdminNoticeForm } from '@/features/admin/types';
+import type {
+  AdminNoticeFilter,
+  AdminNoticeForm,
+} from '@/features/admin/types';
 
 export const adminKeys = {
   all: ['admin'] as const,
   notices: () => [...adminKeys.all, 'notices'] as const,
-  noticeList: (page: number) => [...adminKeys.notices(), 'list', page] as const,
+  noticeList: (page: number, filter: AdminNoticeFilter) =>
+    [...adminKeys.notices(), 'list', page, filter] as const,
   notice: (noticeId: number) =>
     [...adminKeys.notices(), 'detail', noticeId] as const,
 };
@@ -25,10 +29,10 @@ export const ADMIN_NOTICE_ERRORS = {
 };
 
 // NOTICE-07. 쪽을 넘겨도 받는 동안 앞 쪽을 그대로 보여 줌
-export const useAdminNotices = (page: number) =>
+export const useAdminNotices = (page: number, filter: AdminNoticeFilter) =>
   useQuery({
-    queryKey: adminKeys.noticeList(page),
-    queryFn: () => adminApi.getNotices(page),
+    queryKey: adminKeys.noticeList(page, filter),
+    queryFn: () => adminApi.getNotices(page, filter),
     placeholderData: keepPreviousData,
   });
 

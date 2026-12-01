@@ -5,6 +5,7 @@ import type {
   AdminNoticeDetail,
   AdminNoticeForm,
   AdminNoticeHiddenResponse,
+  AdminNoticeFilter,
   AdminNoticeListResponse,
 } from '@/features/admin/types';
 
@@ -12,10 +13,18 @@ import type {
 export const ADMIN_NOTICE_PAGE_SIZE = 10;
 
 export const adminApi = {
-  // NOTICE-07 운영자용 공지 목록 (page는 1부터)
-  getNotices: (page: number) =>
+  // NOTICE-07 운영자용 공지 목록 (page는 1부터). 검색: keyword는 제목 일부, from · to는 올린 날짜
+  getNotices: (page: number, filter: AdminNoticeFilter) =>
     http.get<AdminNoticeListResponse>('/admin/notices', {
-      params: { page, size: ADMIN_NOTICE_PAGE_SIZE },
+      params: {
+        page,
+        size: ADMIN_NOTICE_PAGE_SIZE,
+        keyword: filter.keyword || undefined,
+        kind: filter.kind ?? undefined,
+        hidden: filter.hidden ?? undefined,
+        from: filter.from || undefined,
+        to: filter.to || undefined,
+      },
     }),
   // NOTICE-08 운영자용 공지 상세 (수정 화면)
   getNotice: (noticeId: number) =>
