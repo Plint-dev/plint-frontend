@@ -50,6 +50,7 @@ import {
   useUndoAddRequirement,
 } from '@/features/requirement/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
+import { documentUploadPath } from '@/lib/documentUploadPath';
 import { canAddRequirement, canUploadDocument } from '@/lib/permission';
 import { REVIEW_FIELD_LABEL } from '@/mocks/review';
 import { useTeamStore } from '@/store/teamStore';
@@ -722,7 +723,7 @@ const DocumentReviewPage = () => {
           <Button
             size="md"
             className="mt-3"
-            onClick={() => navigate('/documents/upload')}
+            onClick={() => navigate(documentUploadPath(project))}
           >
             기획서 올리기
           </Button>

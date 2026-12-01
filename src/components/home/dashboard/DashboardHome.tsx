@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 
+import EmptyProjectNotice from '@/components/home/EmptyProjectNotice';
 import HomeHeading from '@/components/home/HomeHeading';
 import {
   ProjectIssueCard,
@@ -19,6 +20,7 @@ import { useHome } from '@/features/team/hooks';
 import { formatMonthDay, formatWeekdayKo } from '@/lib/date';
 
 import type { HomeWidget } from '@/features/account/types';
+import type { ProjectSummary } from '@/features/team/types';
 import type { ReactNode } from 'react';
 
 // 마이페이지에서 저장한 적 없을 때 (서버 기본값과 같음)
@@ -30,16 +32,18 @@ const DEFAULT_WIDGETS: HomeWidget[] = [
 
 interface DashboardHomeProps {
   firstName: string;
-  projectName: string;
-  projectId: number;
+  project: ProjectSummary;
+  // 기획서가 없을 때 올리기 버튼 (관리자 + 기획)
+  canUpload: boolean;
 }
 
 // 02f 홈 · 4분할. 앞 3칸은 마이페이지 홈 설정(AUTH-15)대로, 마지막 칸은 관리자 공지 고정 (TC-27)
 const DashboardHome = ({
   firstName,
-  projectName,
-  projectId,
+  project,
+  canUpload,
 }: DashboardHomeProps) => {
+  const { projectId, name: projectName } = project;
   const statsQuery = useHomeStats(projectId);
   const settingsQuery = useHomeSettings();
   const widgets = settingsQuery.data?.widgets ?? DEFAULT_WIDGETS;
@@ -120,6 +124,9 @@ const DashboardHome = ({
       <HomeHeading
         title={`${firstName} 님, 이번 주 흐름을 한눈에 볼 수 있어요`}
       />
+      {!project.latestVersion && (
+        <EmptyProjectNotice project={project} canUpload={canUpload} />
+      )}
       <div className="grid gap-5 lg:grid-cols-2">
         {widgets.map((widget) => (
           <Fragment key={widget}>{renderWidget(widget)}</Fragment>

@@ -89,16 +89,18 @@ export const useCreateProject = () => {
   });
 };
 
-// DOC-02 새 버전 올리기. 버전 목록에 새 버전이 생김
+// DOC-02 새 버전 올리기 (기획서 없이 만든 프로젝트면 v1). 버전 목록 · 프로젝트 목록의 최신 버전이 바뀜
 export const useUploadVersion = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: documentApi.uploadVersion,
-    onSuccess: (_, { projectId }) =>
-      queryClient.invalidateQueries({
+    onSuccess: (_, { projectId }) => {
+      void queryClient.invalidateQueries({ queryKey: teamKeys.allProjects() });
+      return queryClient.invalidateQueries({
         queryKey: documentKeys.versions(projectId),
-      }),
+      });
+    },
   });
 };
 

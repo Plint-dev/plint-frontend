@@ -19,7 +19,8 @@ import { useTeamStore } from '@/store/teamStore';
 
 export const teamKeys = {
   all: ['team'] as const,
-  projects: (teamId: number) => [...teamKeys.all, 'projects', teamId] as const,
+  allProjects: () => [...teamKeys.all, 'projects'] as const,
+  projects: (teamId: number) => [...teamKeys.allProjects(), teamId] as const,
   // 팀 설정 프로젝트 탭: 숨긴 프로젝트까지 (projects 아래라 같이 무효화됨)
   projectsWithHidden: (teamId: number) =>
     [...teamKeys.projects(teamId), 'with-hidden'] as const,
@@ -293,6 +294,24 @@ export const useProjectsWithHidden = (teamId: number) =>
     queryKey: teamKeys.projectsWithHidden(teamId),
     queryFn: () => teamApi.getProjects(teamId, true),
   });
+
+// 기획서 없이 프로젝트 만들기. 바로 고를 수 있게 받아 둔 목록 맨 앞에 넣고(최근에 만든 순) 다시 받음
+export const useCreateEmptyProject = (teamId: number) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (name: string) => teamApi.createEmptyProject(teamId, name),
+    onSuccess: (project) => {
+      queryClient.setQueriesData<ProjectSummary[]>(
+        { queryKey: teamKeys.projects(teamId) },
+        (projects) => projects && [project, ...projects],
+      );
+      void queryClient.invalidateQueries({
+        queryKey: teamKeys.projects(teamId),
+      });
+    },
+  });
+};
 
 // 프로젝트 숨기기 · 다시 보이기 · 삭제. 상단 바 목록 · 홈도 바뀌어서 함께 다시 받음
 // 지금 보던 프로젝트가 빠지면 useCurrentProject가 남은 첫 프로젝트로 바꿈

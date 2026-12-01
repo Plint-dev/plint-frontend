@@ -85,6 +85,9 @@ export const teamApi = {
     http.get<ProjectSummary[]>(`/teams/${teamId}/projects`, {
       params: includeHidden ? { includeHidden } : undefined,
     }),
+  // 기획서 없이 이름만으로 프로젝트 만들기 (관리자 + 기획)
+  createEmptyProject: (teamId: number, name: string) =>
+    http.post<ProjectSummary>(`/teams/${teamId}/projects/empty`, { name }),
   // 프로젝트 숨기기 · 다시 보이기 (백엔드 #176, 관리자 + 기획)
   hideProject: (projectId: number) =>
     http.put<ProjectHiddenResponse>(`/projects/${projectId}/hidden`),

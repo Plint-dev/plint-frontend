@@ -31,9 +31,13 @@ interface UploadFormProps {
   onSubmit: () => void;
   // 06a 새 버전 올리기: 프로젝트 이름 대신 버전을 보여 주고 취소 버튼을 둠
   newVersion?: { fromLabel: string; toLabel: string; onCancel: () => void };
+  // 기획서 없이 이름만으로 프로젝트 만들기. 없으면 '나중에 올리기'를 숨김
+  createLater?: { isPending: boolean; onCreate: () => void };
   // 같은 이름의 프로젝트가 있으면 이름 칸 아래에 알리고 올리지 않음 (TC-18)
   isNameTaken?: boolean;
 }
+
+const NAME_MAX_LENGTH = 100;
 
 const LABEL_CLASS = 'text-[13px] font-medium text-fg-sub';
 
@@ -69,16 +73,21 @@ const UploadForm = ({
   onPickFileHandled,
   onSubmit,
   newVersion,
+  createLater,
   isNameTaken = false,
 }: UploadFormProps) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
   // 마지막으로 고른 파일 번호. 확인이 늦게 끝난 이전 파일 결과는 버림
   const selectionRef = useRef(0);
   const nameId = useId();
   const textId = useId();
   const [isDragging, setIsDragging] = useState(false);
   const [isClearTextOpen, setIsClearTextOpen] = useState(false);
+  const [isLaterOpen, setIsLaterOpen] = useState(false);
+  // 이름 없이 '나중에 올리기'를 눌렀는지 (이름을 쓰면 안내가 사라짐)
+  const [isNameRequired, setIsNameRequired] = useState(false);
 
   useEffect(() => {
     if (!shouldPickFile) return;
@@ -159,11 +168,27 @@ const UploadForm = ({
   };
 
   // 새 버전은 이미 있는 프로젝트라 이름을 받지 않음
+  const isNameTooLong = projectName.trim().length > NAME_MAX_LENGTH;
   const isNameValid =
-    Boolean(newVersion) || (Boolean(projectName.trim()) && !isNameTaken);
+    Boolean(newVersion) ||
+    (Boolean(projectName.trim()) && !isNameTooLong && !isNameTaken);
   const canSubmit =
     isNameValid &&
     (mode === 'pdf' ? file?.status === 'READY' : Boolean(text.trim()));
+
+  // 이름이 비었거나 쓸 수 없으면 이름 칸으로. 고른 파일 · 쓴 글은 저장되지 않으므로 있으면 한 번 확인
+  const handleCreateLater = () => {
+    if (!isNameValid) {
+      setIsNameRequired(!projectName.trim());
+      nameInputRef.current?.focus();
+      return;
+    }
+    if (file !== null || text.trim()) {
+      setIsLaterOpen(true);
+      return;
+    }
+    createLater?.onCreate();
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -200,6 +225,7 @@ const UploadForm = ({
               프로젝트 이름
             </label>
             <Input
+              ref={nameInputRef}
               id={nameId}
               required
               placeholder={
@@ -208,8 +234,19 @@ const UploadForm = ({
                   : '붙여넣은 글의 첫 줄로 채워져요'
               }
               value={projectName}
-              error={isNameTaken ? '이미 있는 프로젝트 이름이에요.' : undefined}
-              onChange={(event) => onProjectNameChange(event.target.value)}
+              error={
+                isNameTaken
+                  ? '이미 있는 프로젝트 이름이에요.'
+                  : isNameTooLong
+                    ? `프로젝트 이름은 ${NAME_MAX_LENGTH}자까지 쓸 수 있어요.`
+                    : isNameRequired && !projectName.trim()
+                      ? '프로젝트 이름을 써 주세요.'
+                      : undefined
+              }
+              onChange={(event) => {
+                setIsNameRequired(false);
+                onProjectNameChange(event.target.value);
+              }}
             />
           </div>
         )}
@@ -318,16 +355,39 @@ const UploadForm = ({
             취소
           </button>
         )}
+        {createLater && (
+          <button
+            type="button"
+            disabled={isSubmitting || createLater.isPending}
+            onClick={handleCreateLater}
+            className="cursor-pointer text-[13px] leading-normal font-medium text-fg-sub hover:text-fg disabled:cursor-not-allowed disabled:text-fg-disabled"
+          >
+            {createLater.isPending ? '만드는 중…' : '나중에 올리기'}
+          </button>
+        )}
         <Button
           size="lg"
           className="px-6"
-          disabled={!canSubmit}
+          disabled={!canSubmit || createLater?.isPending}
           isLoading={isSubmitting}
           onClick={onSubmit}
         >
           검토 시작
         </Button>
       </div>
+
+      <ConfirmDialog
+        isOpen={isLaterOpen}
+        title="기획서 없이 프로젝트를 만들까요?"
+        description="고른 파일과 입력한 내용은 저장되지 않아요. 기획서는 나중에 다시 올릴 수 있어요."
+        confirmLabel="프로젝트 만들기"
+        cancelLabel="계속 올리기"
+        onConfirm={() => {
+          setIsLaterOpen(false);
+          createLater?.onCreate();
+        }}
+        onCancel={() => setIsLaterOpen(false)}
+      />
 
       <ConfirmDialog
         isOpen={isClearTextOpen}

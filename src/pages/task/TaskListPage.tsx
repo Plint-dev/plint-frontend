@@ -28,6 +28,7 @@ import useToast from '@/components/ui/useToast';
 import PageTop from '@/components/layout/PageTop';
 import CreateButton from '@/components/ui/CreateButton';
 import { useMember } from '@/features/auth/member';
+import { documentUploadPath } from '@/lib/documentUploadPath';
 import { canUploadDocument } from '@/lib/permission';
 import { useAiJob } from '@/features/document/hooks';
 import {
@@ -173,14 +174,14 @@ const TaskListPage = () => {
       </Message>
     );
   }
-  // 프로젝트는 첫 기획서를 올리며 만들어짐 (10a)
-  if (!project) {
+  // 프로젝트가 없거나 기획서 없이 만든 프로젝트 (10a)
+  if (!project?.latestVersion) {
     return (
       <Message>
         <p className="text-base font-semibold">아직 기획서가 없어요</p>
         {/* 올릴 수 있는 사람(관리자 + 기획)에게만 버튼, 그 외는 안내 */}
         {canUploadDocument(team) ? (
-          <Button onClick={() => navigate('/documents/upload')}>
+          <Button onClick={() => navigate(documentUploadPath(project))}>
             기획서 올리기
           </Button>
         ) : (
