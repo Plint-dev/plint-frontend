@@ -24,7 +24,7 @@ const EmptyProjectNotice = ({
         <p className="text-sm font-semibold">아직 기획서가 없어요</p>
         <p className="text-[13px] text-fg-sub">
           {canUpload
-            ? '기획서를 올리면 AI가 분석해 드려요.'
+            ? '기획서를 올리면 AI가 요구사항과 문제를 찾아 드려요.'
             : '기획서가 올라오면 요구사항과 태스크를 볼 수 있어요.'}
         </p>
       </div>
