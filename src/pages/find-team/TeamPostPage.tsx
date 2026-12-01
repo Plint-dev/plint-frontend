@@ -32,8 +32,13 @@ const STATUS_TEXT: Record<JobPostDetail['status'], string> = {
   CLOSED: '모집 마감',
 };
 
+interface TeamPostPageProps {
+  // 운영 콘솔 공고 신고에서 연 공고: 신고 · 지원 · 내 프로필과 맞는 정도를 숨기고 뒤로 가면 신고 목록(검색 조건 그대로)
+  isAdminView?: boolean;
+}
+
 // 18c 팀 찾기 · 공고 상세 (MAT-04)
-const TeamPostPage = () => {
+const TeamPostPage = ({ isAdminView = false }: TeamPostPageProps) => {
   const { postId } = useParams();
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -69,8 +74,12 @@ const TeamPostPage = () => {
 
   return (
     <div className="flex flex-col gap-5">
-      <PageTop gap={5} bleed>
-        <BackLink to="/find-team">공고 목록</BackLink>
+      <PageTop gap={5} bleed={!isAdminView}>
+        {isAdminView ? (
+          <BackLink onClick={() => navigate(-1)}>신고 목록</BackLink>
+        ) : (
+          <BackLink to="/find-team">공고 목록</BackLink>
+        )}
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
@@ -83,7 +92,7 @@ const TeamPostPage = () => {
             </p>
           </div>
           {/* 우리 팀 공고는 신고 · 지원할 수 없어 버튼을 숨김 */}
-          {!post.isMyTeamPost && (
+          {!post.isMyTeamPost && !isAdminView && (
             <div className="flex gap-2">
               <Button
                 variant="secondary"
@@ -124,31 +133,35 @@ const TeamPostPage = () => {
               <PostingConditions posting={post} />
             </div>
           </section>
-          <section className="flex flex-col gap-2 rounded-xl bg-subtle px-4 pt-5 pb-4 text-[13px] leading-normal">
-            <h2 className="text-sm font-semibold">내 프로필과 맞는 정도</h2>
-            <p className="font-medium text-primary">
-              조건 {matchItems.length}개 중 {matchedCount}개가 맞아요
-            </p>
-            <ul className="flex flex-col gap-1.5">
-              {matchItems.map(([key, isMatched]) => (
-                <li
-                  key={key}
-                  className={cn(
-                    'flex items-center gap-2',
-                    !isMatched && 'text-fg-sub',
-                  )}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={isMatched ? 'text-success' : 'text-fg-disabled'}
+          {!isAdminView && (
+            <section className="flex flex-col gap-2 rounded-xl bg-subtle px-4 pt-5 pb-4 text-[13px] leading-normal">
+              <h2 className="text-sm font-semibold">내 프로필과 맞는 정도</h2>
+              <p className="font-medium text-primary">
+                조건 {matchItems.length}개 중 {matchedCount}개가 맞아요
+              </p>
+              <ul className="flex flex-col gap-1.5">
+                {matchItems.map(([key, isMatched]) => (
+                  <li
+                    key={key}
+                    className={cn(
+                      'flex items-center gap-2',
+                      !isMatched && 'text-fg-sub',
+                    )}
                   >
-                    {isMatched ? '✓' : '–'}
-                  </span>
-                  {MATCH_LABEL[key]}
-                </li>
-              ))}
-            </ul>
-          </section>
+                    <span
+                      aria-hidden="true"
+                      className={
+                        isMatched ? 'text-success' : 'text-fg-disabled'
+                      }
+                    >
+                      {isMatched ? '✓' : '–'}
+                    </span>
+                    {MATCH_LABEL[key]}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="flex flex-col gap-2 rounded-xl bg-subtle px-4 pt-5 pb-4 text-[13px] leading-normal">
             <h2 className="text-sm font-semibold">지원할 때 필요한 것</h2>
             <dl className="grid grid-cols-[90px_1fr] gap-y-1.5">
