@@ -10,6 +10,7 @@ import {
   useAdminNotices,
   useCreateNotice,
 } from '@/features/admin/hooks';
+import { NO_NOTICE_FILTER } from '@/features/admin/types';
 import { getErrorMessage } from '@/lib/apiError';
 
 import type { AdminNoticeForm } from '@/features/admin/types';
@@ -20,7 +21,7 @@ const AdminNoticeNewPage = () => {
   const { showToast } = useToast();
   const [now] = useState(() => new Date());
   // 미리보기에 함께 보일 최근 공지 (첫 쪽)
-  const recentQuery = useAdminNotices(1);
+  const recentQuery = useAdminNotices(1, NO_NOTICE_FILTER);
   const createNotice = useCreateNotice();
   const [pending, setPending] = useState<AdminNoticeForm | null>(null);
 
