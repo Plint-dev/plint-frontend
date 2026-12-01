@@ -1,7 +1,7 @@
+import { formatTaskPeriod } from '@/components/task/taskDays';
 import { TASK_MARK, TASK_STATUS } from '@/components/task/taskLabels';
 import StatusDot from '@/components/ui/StatusDot';
 import { cn } from '@/lib/cn';
-import { formatMonthDay } from '@/lib/date';
 import { JOB_LABEL } from '@/types/code';
 
 import type {
@@ -32,7 +32,7 @@ const NO_REQUIREMENT_LABEL = '연결 요구사항 없음';
 
 const formatPeriod = (task: TaskListItem) =>
   task.startDate && task.endDate
-    ? `${formatMonthDay(task.startDate)} ~ ${formatMonthDay(task.endDate)}`
+    ? formatTaskPeriod(task.startDate, task.endDate)
     : '—';
 
 // 10c 요구사항별로 묶은 태스크 표 (세부 작업은 └ 들여쓰기)
