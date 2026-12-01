@@ -119,14 +119,7 @@ const TaskTable = ({
         >
           {item?.role ? JOB_LABEL[item.role] : '—'}
         </td>
-        {/* AI가 정한 예상 기간은 흐리게 (고치거나 확인하면 진하게) */}
-        <td
-          className={cn(
-            CELL_CLASS,
-            'text-center',
-            item && !item.periodConfirmed && 'text-fg-muted',
-          )}
-        >
+        <td className={cn(CELL_CLASS, 'text-center')}>
           {item?.startDate && item.endDate && !isCanceled
             ? formatTaskPeriod(item.startDate, item.endDate)
             : '—'}
