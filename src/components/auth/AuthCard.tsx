@@ -10,7 +10,7 @@ interface AuthCardProps {
 // 01 로그인 · 가입 · 초대 화면 공통 카드. 레이아웃 없이 가운데에 띄움
 const AuthCard = ({ title, header, children }: AuthCardProps) => {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-subtle px-4 py-10">
+    <main className="flex min-h-screen items-center justify-center bg-page px-4 py-10">
       <div className="flex w-full max-w-[420px] flex-col gap-4 rounded-2xl bg-surface p-8">
         <p className="text-[15px] leading-normal font-semibold text-fg-sub">
           Plint

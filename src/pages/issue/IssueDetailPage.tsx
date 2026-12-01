@@ -234,7 +234,7 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
             )}
             <StatusDot color="gray" label={ISSUE_TYPE_LABEL[issue.issueType]} />
             {isPending && dDay !== null && dDay <= 0 && (
-              <span className="rounded bg-conflict px-2 py-0.5 text-xs leading-normal font-medium text-white">
+              <span className="rounded bg-conflict px-2 py-0.5 text-xs leading-normal font-medium text-on-status">
                 {dDay === 0 ? '오늘 마감' : '기한 지남'}
               </span>
             )}

@@ -15,9 +15,9 @@ const ROW_LABEL = 'w-20 shrink-0 text-[13px] text-fg-sub';
 
 // 상자는 하늘색 하나, 결과는 라벨 색으로 (승인 · 반영 파랑, 반려 빨강, 보류 · 종료 회색)
 const BADGE = {
-  green: 'bg-primary text-white',
-  red: 'bg-danger text-white',
-  gray: 'bg-fg-sub text-white',
+  green: 'bg-primary text-on-primary',
+  red: 'bg-danger text-on-status',
+  gray: 'bg-fg-sub text-on-status',
 } as const;
 
 // 09b 결정된 이슈의 결정 내용 (결과 · 사유 · 바꾼 문장 · 고른 선택지)
@@ -49,7 +49,7 @@ const DecisionSummary = ({
           {label}
         </span>
       </div>
-      <hr className="border-black/10" />
+      <hr className="border-fg/10" />
 
       <div className="flex gap-3">
         <span className={ROW_LABEL}>결정한 사람</span>

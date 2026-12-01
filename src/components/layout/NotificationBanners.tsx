@@ -189,7 +189,7 @@ const NotificationBanners = ({
               alt=""
               width={8}
               height={15}
-              className="shrink-0"
+              className="shrink-0 dark:brightness-200"
             />
             <button
               type="button"

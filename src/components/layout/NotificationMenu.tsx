@@ -51,11 +51,17 @@ const NotificationMenu = ({
       triggerClassName={triggerClassName}
       trigger={
         <>
-          <img src={bellIcon} alt="" width={20} height={20} />
+          <img
+            src={bellIcon}
+            alt=""
+            width={20}
+            height={20}
+            className="dark:invert"
+          />
           {unread > 0 && (
             <span
               aria-hidden="true"
-              className="absolute top-0.5 left-[17px] flex h-4 min-w-4 items-center justify-center rounded-full border-[1.5px] border-surface bg-danger px-1 text-[10px] leading-none font-semibold text-white"
+              className="absolute top-0.5 left-[17px] flex h-4 min-w-4 items-center justify-center rounded-full border-[1.5px] border-surface bg-danger px-1 text-[10px] leading-none font-semibold text-on-status"
             >
               {formatUnread(unread)}
             </span>

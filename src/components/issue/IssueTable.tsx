@@ -118,7 +118,7 @@ const IssueTable = ({ issues, onSelect, empty }: IssueTableProps) => {
                   {!OPEN_STATUSES.includes(issue.status) ? (
                     '-'
                   ) : issue.dDay !== null && issue.dDay <= 0 ? (
-                    <span className="rounded bg-conflict px-2 py-0.5 text-xs font-medium text-white">
+                    <span className="rounded bg-conflict px-2 py-0.5 text-xs font-medium text-on-status">
                       {formatDDay(issue.dDay)}
                     </span>
                   ) : (

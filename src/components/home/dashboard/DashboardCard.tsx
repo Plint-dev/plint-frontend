@@ -54,7 +54,7 @@ interface EmptyProps {
 export const DashboardEmpty = ({ icon, title, description }: EmptyProps) => (
   <div className="flex flex-col items-center justify-center gap-2 rounded-lg bg-surface px-4 py-10 text-center leading-normal">
     <span className="mb-1 flex size-11 items-center justify-center rounded-full bg-secondary">
-      <img src={icon} alt="" width={20} height={20} />
+      <img src={icon} className="dark:invert" alt="" width={20} height={20} />
     </span>
     <p className="text-[15px] font-semibold">{title}</p>
     <p className="text-[13px] text-fg-sub">{description}</p>

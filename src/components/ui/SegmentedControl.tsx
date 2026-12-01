@@ -1,8 +1,12 @@
+import type { ReactNode } from 'react';
+
 import { cn } from '@/lib/cn';
 
 interface SegmentedOption<T extends string> {
   value: T;
   label: string;
+  // 있으면 글자 대신 보여 줌. label은 화면 읽기 프로그램 · 마우스를 올렸을 때 이름으로
+  icon?: ReactNode;
 }
 
 interface SegmentedControlProps<T extends string> {
@@ -50,6 +54,8 @@ const SegmentedControl = <T extends string>({
             key={option.value}
             type="button"
             aria-pressed={isSelected}
+            aria-label={option.icon ? option.label : undefined}
+            title={option.icon ? option.label : undefined}
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
@@ -59,11 +65,11 @@ const SegmentedControl = <T extends string>({
                 : 'h-7 rounded-md px-2.5 text-xs',
               isFull && 'flex-1',
               isSelected
-                ? 'bg-surface font-semibold text-fg'
+                ? 'bg-segment font-semibold text-fg'
                 : 'text-fg-sub hover:text-fg',
             )}
           >
-            {option.label}
+            {option.icon ?? option.label}
           </button>
         );
       })}

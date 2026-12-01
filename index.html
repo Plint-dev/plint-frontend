@@ -13,6 +13,20 @@
       rel="stylesheet"
     />
     <title>Plint</title>
+    <!-- 첫 화면이 그려지기 전에 테마를 정함 (새로고침 때 흰 화면이 깜빡이지 않게). 규칙은 themeStore와 같게 -->
+    <script>
+      (function () {
+        var theme = 'light';
+        try {
+          theme = localStorage.getItem('plint.theme') || 'light';
+        } catch (error) {}
+        var isDark =
+          theme === 'dark' ||
+          (theme === 'system' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
