@@ -7,6 +7,7 @@ import {
 
 import { serviceFeedbackApi } from '@/features/serviceFeedback/api';
 
+import type { AdminListSearch } from '@/features/admin/types';
 import type {
   ServiceFeedbackKind,
   ServiceFeedbackSort,
@@ -19,7 +20,8 @@ export const serviceFeedbackKeys = {
     page: number,
     kind: ServiceFeedbackKind | null,
     sort: ServiceFeedbackSort,
-  ) => [...serviceFeedbackKeys.all, 'admin', page, kind, sort] as const,
+    search: AdminListSearch,
+  ) => [...serviceFeedbackKeys.all, 'admin', page, kind, sort, search] as const,
 };
 
 export const useMyServiceFeedbacks = () =>
@@ -42,9 +44,10 @@ export const useAdminServiceFeedbacks = (
   page: number,
   kind: ServiceFeedbackKind | null,
   sort: ServiceFeedbackSort,
+  search: AdminListSearch,
 ) =>
   useQuery({
-    queryKey: serviceFeedbackKeys.adminList(page, kind, sort),
-    queryFn: () => serviceFeedbackApi.getAll(page, kind, sort),
+    queryKey: serviceFeedbackKeys.adminList(page, kind, sort, search),
+    queryFn: () => serviceFeedbackApi.getAll(page, kind, sort, search),
     placeholderData: keepPreviousData,
   });

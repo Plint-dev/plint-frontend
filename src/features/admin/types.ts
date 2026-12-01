@@ -44,3 +44,10 @@ export interface AdminNoticeHiddenResponse {
   noticeId: number;
   hidden: boolean;
 }
+
+// 운영 콘솔 목록 검색 (검색어 일부 · 서울 날짜 기간, 둘 다 포함). 빈 값이면 조건 없음
+export interface AdminListSearch {
+  keyword: string;
+  from: string;
+  to: string;
+}

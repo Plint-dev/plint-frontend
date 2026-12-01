@@ -1,17 +1,37 @@
-import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 
+import AdminSearchBar from '@/components/admin/AdminSearchBar';
+import useAdminListParams from '@/components/admin/useAdminListParams';
 import PageTop from '@/components/layout/PageTop';
 import { POST_STATUS_LABEL } from '@/components/recruit/recruitLabels';
+import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Button from '@/components/ui/Button';
+import Dropdown from '@/components/ui/Dropdown';
+import DropdownItem from '@/components/ui/DropdownItem';
+import { filterChipClass } from '@/components/ui/filterChip';
 import Pagination from '@/components/ui/Pagination';
 import { useAdminJobPostReports } from '@/features/matching/hooks';
 import { getErrorMessage } from '@/lib/apiError';
 import { formatMonthDay, toSeoulDate } from '@/lib/date';
 
-// 운영 콘솔 · 모집 공고 신고 (20개씩, 최신순). 공고를 눌러 새 탭에서 확인
+import type { PostStatus } from '@/features/matching/types';
+
+const STATUSES = Object.keys(POST_STATUS_LABEL) as PostStatus[];
+
+const isStatus = (value: string | null): value is PostStatus =>
+  STATUSES.includes(value as PostStatus);
+
+// 운영 콘솔 · 모집 공고 신고 (20개씩, 최신순)
+// 공고 제목 · 팀 이름 · 신고자 이메일, 공고 상태, 신고 날짜로 찾기. 줄을 누르면 같은 탭에서 공고로
+// (조건은 주소에 남아 뒤로 가기 하면 그대로)
 const AdminJobPostReportListPage = () => {
-  const [page, setPage] = useState(1);
-  const reportsQuery = useAdminJobPostReports(page);
+  const navigate = useNavigate();
+  const list = useAdminListParams();
+  const { page, search } = list;
+  const statusParam = list.get('status');
+  const status = isStatus(statusParam) ? statusParam : null;
+  const reportsQuery = useAdminJobPostReports(page, status, search);
+  const isFiltered = list.hasSearch || status !== null;
   const totalPages = Math.max(1, reportsQuery.data?.totalPages ?? 1);
 
   const renderBody = () => {
@@ -32,9 +52,22 @@ const AdminJobPostReportListPage = () => {
     }
     if (reportsQuery.data.items.length === 0) {
       return (
-        <p className="rounded-lg bg-subtle px-5 py-10 text-center text-sm leading-normal text-fg-sub">
-          아직 들어온 신고가 없어요
-        </p>
+        <div className="flex flex-col items-center gap-3 rounded-lg bg-subtle px-5 py-10 text-sm leading-normal text-fg-sub">
+          <p>
+            {isFiltered
+              ? '조건에 맞는 신고가 없어요'
+              : '아직 들어온 신고가 없어요'}
+          </p>
+          {isFiltered && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => list.clear(['status'])}
+            >
+              조건 지우기
+            </Button>
+          )}
+        </div>
       );
     }
     return (
@@ -63,19 +96,23 @@ const AdminJobPostReportListPage = () => {
         </thead>
         <tbody>
           {reportsQuery.data.items.map((item) => (
-            <tr key={item.reportId} className="border-b border-line align-top">
+            <tr
+              key={item.reportId}
+              onClick={() => navigate(`/admin/job-posts/${item.postId}`)}
+              className="cursor-pointer border-b border-line align-top hover:bg-subtle"
+            >
               <td className="px-4 py-3 text-fg-sub">
                 {formatMonthDay(toSeoulDate(item.createdAt))}
               </td>
               <td className="py-3 pr-4">
-                <a
-                  href={`/find-team/posts/${item.postId}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block truncate font-medium hover:underline"
+                {/* 키보드로는 제목 링크로 엶 (줄 클릭과 같은 곳) */}
+                <Link
+                  to={`/admin/job-posts/${item.postId}`}
+                  onClick={(event) => event.stopPropagation()}
+                  className="block truncate font-medium hover:underline focus-visible:outline-2 focus-visible:outline-primary"
                 >
                   {item.postTitle ?? '제목 없는 공고'}
-                </a>
+                </Link>
                 <span className="block truncate text-xs text-fg-sub">
                   {item.teamName}
                 </span>
@@ -103,10 +140,49 @@ const AdminJobPostReportListPage = () => {
         <h1 className="text-[22px] leading-normal font-bold">공고 신고</h1>
       </PageTop>
 
+      <AdminSearchBar
+        search={search}
+        placeholder="공고 제목 · 팀 이름 · 신고자 이메일"
+        onKeywordChange={list.setKeyword}
+        onPeriodChange={list.setPeriod}
+        filters={
+          <Dropdown
+            triggerLabel={`공고 상태, 현재 ${status ? POST_STATUS_LABEL[status] : '전체'}`}
+            triggerClassName={filterChipClass(status !== null)}
+            trigger={
+              <>
+                {status ? POST_STATUS_LABEL[status] : '상태 전체'}
+                <ArrowDownIcon size={12} />
+              </>
+            }
+          >
+            <DropdownItem
+              isSelected={status === null}
+              onClick={() => list.set('status', null)}
+            >
+              전체
+            </DropdownItem>
+            {STATUSES.map((value) => (
+              <DropdownItem
+                key={value}
+                isSelected={status === value}
+                onClick={() => list.set('status', value)}
+              >
+                {POST_STATUS_LABEL[value]}
+              </DropdownItem>
+            ))}
+          </Dropdown>
+        }
+      />
+
       {renderBody()}
 
       {reportsQuery.data && (
-        <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onChange={list.setPage}
+        />
       )}
     </div>
   );
