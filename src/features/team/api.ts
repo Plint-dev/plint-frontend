@@ -27,15 +27,17 @@ export const teamApi = {
     http.post<TeamCreateResponse>('/teams', body),
   // TEAM-02 팀 정보 조회
   getTeam: (teamId: number) => http.get<TeamInfo>(`/teams/${teamId}`),
-  // TEAM-10 팀 이름 · 로고 · 도메인 변경 (form-data)
+  // TEAM-10 팀 이름 · 로고 · 도메인 · 회사 색상 변경 (form-data)
   updateTeam: (
     teamId: number,
-    { name, removeLogo, emailDomain }: TeamUpdateRequest,
+    { name, logo, removeLogo, emailDomain, brandColor }: TeamUpdateRequest,
   ) => {
     const form = new FormData();
     if (name !== undefined) form.append('name', name);
+    if (logo) form.append('logo', logo);
     if (removeLogo) form.append('removeLogo', 'true');
     if (emailDomain !== undefined) form.append('emailDomain', emailDomain);
+    if (brandColor !== undefined) form.append('brandColor', brandColor);
     return http.patch<TeamUpdateResponse>(`/teams/${teamId}`, form);
   },
   // TEAM-03 멤버 목록 조회
