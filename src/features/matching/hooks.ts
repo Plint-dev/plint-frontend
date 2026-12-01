@@ -7,6 +7,7 @@ import {
 
 import { matchingApi } from '@/features/matching/api';
 
+import type { AdminListSearch } from '@/features/admin/types';
 import type {
   ApplicantProfileRequest,
   ApplicantStage,
@@ -16,6 +17,7 @@ import type {
   JobPostListParams,
   JobPostUpdateRequest,
   ProfileRequest,
+  PostStatus,
 } from '@/features/matching/types';
 
 export const matchingKeys = {
@@ -28,8 +30,11 @@ export const matchingKeys = {
   post: (postId: number) =>
     [...matchingKeys.posts(), 'detail', postId] as const,
   profile: () => [...matchingKeys.all, 'profile'] as const,
-  adminReports: (page: number) =>
-    [...matchingKeys.all, 'adminReports', page] as const,
+  adminReports: (
+    page: number,
+    status: PostStatus | null,
+    search: AdminListSearch,
+  ) => [...matchingKeys.all, 'adminReports', page, status, search] as const,
   applicantProfiles: () => [...matchingKeys.all, 'applicantProfiles'] as const,
   myApplications: () => [...matchingKeys.all, 'myApplications'] as const,
   applicants: (postId: number) =>
@@ -316,9 +321,13 @@ export const useSelectInterviewSlot = (applicationId: number) => {
 };
 
 // 운영 콘솔 · 모집 공고 신고 목록
-export const useAdminJobPostReports = (page: number) =>
+export const useAdminJobPostReports = (
+  page: number,
+  status: PostStatus | null,
+  search: AdminListSearch,
+) =>
   useQuery({
-    queryKey: matchingKeys.adminReports(page),
-    queryFn: () => matchingApi.getAdminReports(page),
+    queryKey: matchingKeys.adminReports(page, status, search),
+    queryFn: () => matchingApi.getAdminReports(page, status, search),
     placeholderData: keepPreviousData,
   });

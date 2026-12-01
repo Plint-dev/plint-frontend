@@ -6,6 +6,13 @@ import { useLogout, useMe } from '@/features/auth/hooks';
 
 // 상단 바 위치 표시: 운영 콘솔 / 공지사항 (/ 공지 올리기 · 공지 수정) · 운영 콘솔 / 사용자 피드백 · 공고 신고
 const getCrumbs = (pathname: string) => {
+  if (pathname.startsWith('/admin/job-posts/')) {
+    return [
+      { label: '운영 콘솔' },
+      { label: '공고 신고', to: '/admin/job-post-reports' },
+      { label: '공고' },
+    ];
+  }
   if (pathname.startsWith('/admin/job-post-reports')) {
     return [
       { label: '운영 콘솔' },

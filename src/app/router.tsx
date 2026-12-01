@@ -246,6 +246,15 @@ const router = createBrowserRouter([
                 path: '/admin/job-post-reports',
                 element: <AdminJobPostReportListPage />,
               },
+              // 신고 목록에서 연 공고 (운영자는 팀 찾기 화면에 못 가서 운영 콘솔 안에서 봄)
+              {
+                path: '/admin/job-posts/:postId',
+                element: (
+                  <div className="px-8 py-10">
+                    <TeamPostPage isAdminView />
+                  </div>
+                ),
+              },
               { path: '/admin/notices/new', element: <AdminNoticeNewPage /> },
               {
                 path: '/admin/notices/:noticeId/edit',

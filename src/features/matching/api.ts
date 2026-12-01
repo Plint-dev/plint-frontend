@@ -1,5 +1,6 @@
 import { http } from '@/lib/axios';
 
+import type { AdminListSearch } from '@/features/admin/types';
 import type {
   AdminJobPostReportListResponse,
   ApplicantListResponse,
@@ -26,6 +27,7 @@ import type {
   ProfileRequest,
   StageResponse,
   TeamJobPost,
+  PostStatus,
 } from '@/features/matching/types';
 
 export const matchingApi = {
@@ -118,8 +120,20 @@ export const matchingApi = {
   reportPost: (postId: number, body: JobPostReportRequest) =>
     http.post<JobPostReportResponse>(`/job-posts/${postId}/reports`, body),
   // 운영 콘솔 · 신고 목록 (Plint 운영자만, 최신순 20개씩)
-  getAdminReports: (page: number) =>
+  // 검색: keyword는 공고 제목 · 팀 이름 · 신고자 이메일 일부, from · to는 신고 날짜
+  getAdminReports: (
+    page: number,
+    status: PostStatus | null,
+    search: AdminListSearch,
+  ) =>
     http.get<AdminJobPostReportListResponse>('/admin/job-post-reports', {
-      params: { page, size: 20 },
+      params: {
+        page,
+        size: 20,
+        status: status ?? undefined,
+        keyword: search.keyword || undefined,
+        from: search.from || undefined,
+        to: search.to || undefined,
+      },
     }),
 };
