@@ -6,6 +6,7 @@ import AuthCard from '@/components/auth/AuthCard';
 import AuthDivider from '@/components/auth/AuthDivider';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import PasswordInput from '@/components/ui/PasswordInput';
 import useToast from '@/components/ui/useToast';
 import { useLogin, useSendEmailCode } from '@/features/auth/hooks';
 import { getPathAfterLogin } from '@/features/auth/session';
@@ -107,9 +108,8 @@ const LoginPage = () => {
           // 오류 문구는 비밀번호 칸 아래 하나만 두고 이메일 칸도 같이 가리킴
           aria-describedby={error ? 'login-password-error' : undefined}
         />
-        <Input
+        <PasswordInput
           id="login-password"
-          type="password"
           label="비밀번호"
           required
           autoComplete="current-password"

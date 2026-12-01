@@ -87,7 +87,8 @@ const AdminHome = ({
       : {
           key: 'invite',
           title: '팀원 초대하기',
-          description: '초대 링크를 보내면 바로 합류해요',
+          description:
+            '초대 링크를 보내면 바로 합류해요. 회사 메일을 쓰면 팀 설정에서 도메인을 정할 수 있어요',
           isDone: false,
           actionLabel: '팀원 초대하기',
           onAction: () => navigate(teamSettingPath('MEMBER')),

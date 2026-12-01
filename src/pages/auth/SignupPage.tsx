@@ -6,6 +6,7 @@ import AuthCard from '@/components/auth/AuthCard';
 import AuthDivider from '@/components/auth/AuthDivider';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import PasswordInput from '@/components/ui/PasswordInput';
 import useToast from '@/components/ui/useToast';
 import { useInvite, useSendEmailCode, useSignup } from '@/features/auth/hooks';
 import { inviteTokenStorage } from '@/features/auth/session';
@@ -160,9 +161,8 @@ const SignupPage = () => {
           }}
           error={errors.email}
         />
-        <Input
+        <PasswordInput
           variant="filled"
-          type="password"
           label="비밀번호"
           required
           placeholder="8자 이상"
@@ -175,9 +175,8 @@ const SignupPage = () => {
           hint="영문과 숫자를 함께 사용해야 합니다."
           error={errors.password}
         />
-        <Input
+        <PasswordInput
           variant="filled"
-          type="password"
           label="비밀번호 확인"
           required
           placeholder="비밀번호 다시 입력"
