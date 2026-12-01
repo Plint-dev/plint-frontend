@@ -50,6 +50,15 @@ export const toNotificationTarget = (
       };
     case 'MY_APPLICATION':
       return { path: '/find-team/applications' };
+    case 'ADMIN_FEEDBACKS':
+      return { path: '/admin/service-feedbacks' };
+    case 'ADMIN_JOB_POST':
+      return {
+        path:
+          link.postId === undefined
+            ? '/admin/job-post-reports'
+            : `/admin/job-posts/${link.postId}`,
+      };
     default:
       return { path: '/' };
   }

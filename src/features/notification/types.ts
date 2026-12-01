@@ -14,7 +14,10 @@ export type NotificationScreen =
   | 'APPLICANT'
   | 'MY_APPLICATION'
   // 팀 해체 알림: 홈으로
-  | 'HOME';
+  | 'HOME'
+  // Plint 운영자 알림: 운영 콘솔 사용자 피드백 · 신고된 공고
+  | 'ADMIN_FEEDBACKS'
+  | 'ADMIN_JOB_POST';
 
 export interface NotificationLink {
   screen: NotificationScreen;
