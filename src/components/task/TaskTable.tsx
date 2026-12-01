@@ -1,5 +1,8 @@
-import { formatTaskPeriod } from '@/components/task/taskDays';
-import { TASK_MARK, TASK_STATUS } from '@/components/task/taskLabels';
+import {
+  formatTaskPeriod,
+  TASK_MARK,
+  TASK_STATUS,
+} from '@/components/task/taskLabels';
 import StatusDot from '@/components/ui/StatusDot';
 import { cn } from '@/lib/cn';
 import { JOB_LABEL } from '@/types/code';
@@ -29,11 +32,6 @@ const HEAD_CLASS =
 const CELL_CLASS = 'px-4 py-3.5';
 
 const NO_REQUIREMENT_LABEL = '연결 요구사항 없음';
-
-const formatPeriod = (task: TaskListItem) =>
-  task.startDate && task.endDate
-    ? formatTaskPeriod(task.startDate, task.endDate)
-    : '—';
 
 // 10c 요구사항별로 묶은 태스크 표 (세부 작업은 └ 들여쓰기)
 const TaskTable = ({
@@ -129,7 +127,9 @@ const TaskTable = ({
             item && !item.periodConfirmed && 'text-fg-muted',
           )}
         >
-          {item && !isCanceled ? formatPeriod(item) : '—'}
+          {item?.startDate && item.endDate && !isCanceled
+            ? formatTaskPeriod(item.startDate, item.endDate)
+            : '—'}
         </td>
       </tr>
     );

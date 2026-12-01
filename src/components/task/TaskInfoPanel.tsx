@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { formatTaskPeriod } from '@/components/task/taskDays';
 import TaskEditModal from '@/components/task/TaskEditModal';
-import { TASK_STATUS } from '@/components/task/taskLabels';
+import { formatTaskPeriod, TASK_STATUS } from '@/components/task/taskLabels';
 import Button from '@/components/ui/Button';
 import { JOB_LABEL } from '@/types/code';
 
