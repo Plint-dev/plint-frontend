@@ -13,12 +13,20 @@ import type { MenuItem } from '@/components/layout/menu';
 import type { Job, Menu } from '@/types/code';
 
 interface SidebarProps {
+  teamName: string;
+  // 팀 로고 링크 (없으면 Plint 이름)
+  logoUrl: string | null;
+  // 로고를 못 불러왔을 때 (링크 만료 등)
+  onLogoError: () => void;
   userName: string;
   jobs: Job[];
   menus: Menu[];
   isOwner: boolean;
   isAdmin: boolean;
 }
+
+// 가로가 세로의 이만큼보다 길면 글자 로고로 보고 팀 이름을 따로 쓰지 않음
+const WIDE_LOGO_RATIO = 2;
 
 // 다른 화면으로 나가는 링크 표시 (오른쪽 위 화살표)
 const OutsideIcon = () => (
@@ -38,9 +46,21 @@ const OutsideIcon = () => (
   </svg>
 );
 
-const Sidebar = ({ userName, jobs, menus, isOwner, isAdmin }: SidebarProps) => {
+const Sidebar = ({
+  teamName,
+  logoUrl,
+  onLogoError,
+  userName,
+  jobs,
+  menus,
+  isOwner,
+  isAdmin,
+}: SidebarProps) => {
   const { pathname } = useLocation();
   const groupIdPrefix = useId();
+  // 불러오지 못한 로고 링크 (Plint 이름으로 대신 보여 줌)
+  const [brokenLogoUrl, setBrokenLogoUrl] = useState<string>();
+  const [isWideLogo, setIsWideLogo] = useState(false);
   const [isSubMenuOpen, setIsSubMenuOpen] = useState(() =>
     pathname.startsWith('/documents'),
   );
@@ -59,7 +79,7 @@ const Sidebar = ({ userName, jobs, menus, isOwner, isAdmin }: SidebarProps) => {
         <li key={item.key}>
           <Link
             to={item.path}
-            className="flex h-10 items-center gap-1.5 rounded-lg pr-3 pl-3 text-sm leading-normal text-fg hover:bg-secondary focus-visible:outline-2 focus-visible:outline-primary"
+            className="flex h-10 items-center gap-1.5 rounded-lg pr-3 pl-3 text-sm leading-normal text-fg hover:bg-sidebar-hover focus-visible:outline-2 focus-visible:outline-primary"
           >
             {item.label}
             <OutsideIcon />
@@ -88,8 +108,8 @@ const Sidebar = ({ userName, jobs, menus, isOwner, isAdmin }: SidebarProps) => {
           className={cn(
             'flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 text-sm leading-normal text-fg focus-visible:outline-2 focus-visible:outline-primary',
             isCurrentSection && !isSubMenuOpen
-              ? 'bg-nav-active font-semibold'
-              : 'hover:bg-secondary',
+              ? 'bg-nav-active font-semibold text-[var(--nav-active-fg,var(--color-fg))]'
+              : 'hover:bg-sidebar-hover',
           )}
         >
           {item.label}
@@ -123,10 +143,40 @@ const Sidebar = ({ userName, jobs, menus, isOwner, isAdmin }: SidebarProps) => {
   };
 
   return (
-    <aside className="sticky top-0 flex h-screen w-66 shrink-0 flex-col border-r border-sidebar-line bg-page px-4 pt-5">
-      <p className="flex h-10 shrink-0 items-center px-3 text-[15px] leading-normal font-semibold">
-        Plint
-      </p>
+    <aside
+      data-brand-sidebar
+      className="sticky top-0 flex h-screen w-66 shrink-0 flex-col border-r border-sidebar-line bg-sidebar px-4 text-fg pt-5"
+    >
+      {/* 팀 로고를 올리면 Plint 대신 팀 로고 · 이름. 로고 크기와 상관없이 칸 높이를 고정해 메뉴 시작 위치가 같게 */}
+      {logoUrl && logoUrl !== brokenLogoUrl ? (
+        <p className="mb-4 flex h-12 shrink-0 items-center gap-2.5 px-3 text-[15px] leading-normal font-semibold">
+          <img
+            src={logoUrl}
+            alt={isWideLogo ? teamName : ''}
+            onLoad={(event) => {
+              const { naturalWidth, naturalHeight } = event.currentTarget;
+              setIsWideLogo(naturalWidth > naturalHeight * WIDE_LOGO_RATIO);
+            }}
+            onError={() => {
+              setBrokenLogoUrl(logoUrl);
+              onLogoError();
+            }}
+            className={cn(
+              'shrink-0 object-contain',
+              // 바탕이 회사 색이라 투명 로고도 보이게 흰 바탕
+              'rounded-md bg-white p-1',
+              // 가로로 긴 로고는 너비도 막아 너무 커 보이지 않게
+              isWideLogo ? 'h-7 w-auto max-w-40' : 'size-8',
+            )}
+          />
+          {/* 가로로 긴 로고는 보통 이름이 들어 있어 로고만 */}
+          {!isWideLogo && <span className="truncate">{teamName}</span>}
+        </p>
+      ) : (
+        <p className="mb-4 flex h-12 shrink-0 items-center px-3 text-[15px] leading-normal font-semibold">
+          Plint
+        </p>
+      )}
       <nav
         aria-label="메뉴"
         className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pb-4"
@@ -135,10 +185,7 @@ const Sidebar = ({ userName, jobs, menus, isOwner, isAdmin }: SidebarProps) => {
           const labelId = `${groupIdPrefix}-${index}`;
 
           return (
-            <div
-              key={group.label ?? index}
-              className={cn('flex flex-col gap-0.5', group.isSpaced && 'mt-2')}
-            >
+            <div key={group.label ?? index} className="flex flex-col gap-0.5">
               {group.label && (
                 <p
                   id={labelId}

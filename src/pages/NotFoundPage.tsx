@@ -21,7 +21,7 @@ const NotFoundPage = () => {
         <Link
           to="/"
           replace
-          className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm leading-normal font-medium text-on-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary-fill px-4 text-sm leading-normal font-medium text-on-primary-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           홈으로
         </Link>

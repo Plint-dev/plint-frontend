@@ -43,8 +43,6 @@ export interface MenuItem {
 
 export interface MenuGroup {
   label?: string;
-  // 앞 묶음과 살짝 띄움 (마이페이지)
-  isSpaced?: boolean;
   items: MenuItem[];
 }
 
@@ -121,14 +119,6 @@ export const MENU_GROUPS: MenuGroup[] = [
         path: '/recruit',
         isOwnerOnly: true,
       },
-      // 18 팀 찾기 모집 공고 (팀 화면 밖). 관리자도 다른 팀에 지원할 수 있어 모두에게
-      {
-        key: 'jobPosts',
-        label: '모집 공고',
-        path: '/find-team',
-        isEveryone: true,
-        isOutside: true,
-      },
       {
         key: 'setting',
         label: '팀 설정',
@@ -137,9 +127,18 @@ export const MENU_GROUPS: MenuGroup[] = [
       },
     ],
   },
+  // 팀과 상관없는 내 메뉴
   {
-    isSpaced: true,
+    label: 'MY',
     items: [
+      // 18 팀 찾기 모집 공고 (팀 화면 밖). 관리자도 다른 팀에 지원할 수 있어 모두에게
+      {
+        key: 'jobPosts',
+        label: '모집 공고',
+        path: '/find-team',
+        isEveryone: true,
+        isOutside: true,
+      },
       { key: 'mypage', label: '마이페이지', path: '/mypage', isEveryone: true },
     ],
   },

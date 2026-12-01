@@ -34,8 +34,9 @@ export type TeamSettingTab = 'RULE' | 'MEMBER' | 'INFO';
 
 export const getTeamSettingTabs = (viewer: Viewer): TeamSettingTab[] => {
   const tabs: TeamSettingTab[] = [];
-  if (viewer.menus.includes(MENU.TEAM_RULE)) tabs.push('RULE');
+  // 가장 자주 여는 멤버 · 역할이 먼저 (기본 탭)
   if (viewer.menus.includes(MENU.MEMBER)) tabs.push('MEMBER');
+  if (viewer.menus.includes(MENU.TEAM_RULE)) tabs.push('RULE');
   if (canEditTeamInfo(viewer)) tabs.push('INFO');
   return tabs;
 };

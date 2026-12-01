@@ -78,7 +78,7 @@ const LandingPage = () => {
             to="/signup"
             className={cn(
               CTA_CLASS,
-              'bg-primary text-on-primary focus-visible:outline-primary',
+              'bg-primary-fill text-on-primary-fill focus-visible:outline-primary',
             )}
           >
             무료로 시작하기
@@ -116,7 +116,7 @@ const LandingPage = () => {
         </section>
 
         {/* 마감 CTA: 화면 끝까지 꽉 찬 파란 박스 (모서리 각짐) */}
-        <section className="flex flex-col items-center gap-5 bg-primary px-5 py-24 text-center text-on-primary md:px-16">
+        <section className="flex flex-col items-center gap-5 bg-primary-fill px-5 py-24 text-center text-on-primary-fill md:px-16">
           <h2 className="text-[28px] leading-normal font-bold tracking-[-0.015em] break-keep md:text-[36px]">
             기획서 한 장으로 시작해 보세요
           </h2>

@@ -28,7 +28,7 @@ const DOMAIN_PATTERN =
   /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
 export const TEAM_DOMAIN_ERROR = {
-  INVALID: '올바른 도메인을 입력해 주세요. (예: groserylab.kr)',
+  INVALID: '올바른 도메인을 입력해 주세요. (예: company.co.kr)',
   PUBLIC: (domain: string) =>
     `${domain}은 누구나 만들 수 있는 공용 메일이라 팀 도메인으로 쓸 수 없어요. 회사 메일 도메인을 입력해 주세요.`,
 };

@@ -28,7 +28,10 @@ export interface TeamCreateResponse {
 export interface TeamInfo {
   teamId: number;
   name: string;
+  // 1시간 동안 열리는 링크, 없으면 null
   logoUrl: string | null;
+  // 회사 색상 #rrggbb, 없으면 null (기본 색)
+  brandColor: string | null;
   // 팀 도메인, 없으면 null. 있으면 그 도메인 메일만 초대 · 합류
   emailDomain: string | null;
   // 합류한(ACTIVE) 멤버 수
@@ -38,10 +41,14 @@ export interface TeamInfo {
 // 서버 팀 이름 길이 제한 (TeamService.MAX_NAME_LENGTH)
 export const TEAM_NAME_MAX_LENGTH = 50;
 
-// TEAM-10 팀 이름 · 로고 · 도메인 변경. 보낸 칸만 바뀜 (로고 파일 업로드는 서버 파일 저장소 준비 후)
+// TEAM-10 팀 이름 · 로고 · 도메인 · 회사 색상 변경. 보낸 칸만 바뀜
 export interface TeamUpdateRequest {
   name?: string;
+  // PNG · JPG · WEBP 5MB 이하
+  logo?: File;
   removeLogo?: boolean;
+  // 빈 값이면 기본 색
+  brandColor?: string;
   // 빈 값이면 도메인을 비움 (서버가 메일 없이 만든 링크 초대를 취소)
   emailDomain?: string;
 }
@@ -50,6 +57,7 @@ export interface TeamUpdateResponse {
   teamId: number;
   name: string;
   logoUrl: string | null;
+  brandColor: string | null;
   emailDomain: string | null;
 }
 

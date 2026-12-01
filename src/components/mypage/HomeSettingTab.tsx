@@ -261,7 +261,7 @@ const HomeSettingTab = ({ firstName }: HomeSettingTabProps) => {
                       className={cn(
                         'flex size-[22px] items-center justify-center rounded-full text-xs font-bold',
                         isSelected
-                          ? 'bg-primary text-on-primary'
+                          ? 'bg-primary-fill text-on-primary-fill'
                           : 'bg-secondary text-fg-sub',
                       )}
                     >

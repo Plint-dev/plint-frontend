@@ -55,6 +55,7 @@ export const useUpdateTeam = (teamId: number) => {
               ...prev,
               name: updated.name,
               logoUrl: updated.logoUrl,
+              brandColor: updated.brandColor,
               emailDomain: updated.emailDomain,
             }
           : prev,
