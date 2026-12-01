@@ -53,7 +53,6 @@ const MemberFormModal = ({
   onSubmit,
 }: MemberFormModalProps) => {
   const titleId = useId();
-  const emailGuideId = useId();
   const [email, setEmail] = useState(initialValues?.email ?? '');
   const [jobs, setJobs] = useState<Job[]>(initialValues?.jobs ?? []);
   const [fields, setFields] = useState<Field[]>(initialValues?.fields ?? []);
@@ -122,7 +121,7 @@ const MemberFormModal = ({
         </div>
 
         {mode === 'invite' && (
-          <div className="flex flex-col gap-1.5">
+          <div className="relative">
             <Input
               variant="dialog"
               type="email"
@@ -130,10 +129,9 @@ const MemberFormModal = ({
               placeholder={`jiwoo@${teamDomain ?? 'groserylab.kr'}`}
               hint={
                 teamDomain
-                  ? `@${teamDomain} 메일만 가능해요. 비우면 링크로 1명만 합류해요`
-                  : undefined
+                  ? `@${teamDomain} 메일만 가능해요`
+                  : '초대한 메일로만 합류할 수 있어요'
               }
-              aria-describedby={teamDomain ? undefined : emailGuideId}
               value={email}
               error={emailError}
               onChange={(event) => {
@@ -141,24 +139,19 @@ const MemberFormModal = ({
                 setEmailError(undefined);
               }}
             />
+            {/* 이메일 글자와 같은 줄 오른쪽 끝. 팀 정보 탭으로 옮기면 이 창도 닫힘 */}
             {!teamDomain && (
-              <p
-                id={emailGuideId}
-                className="text-xs leading-normal text-fg-sub"
+              <Link
+                to={teamSettingPath('INFO')}
+                aria-disabled={Boolean(submittingVia)}
+                onClick={(event) => {
+                  // 보내는 동안에는 결과를 놓치지 않게 막음
+                  if (submittingVia) event.preventDefault();
+                }}
+                className="absolute top-0 right-0 text-xs leading-normal text-primary hover:underline"
               >
-                초대한 메일로만 합류할 수 있어요 ·{' '}
-                {/* 팀 정보 탭으로 옮기면 이 창도 닫힘. 보내는 동안에는 결과를 놓치지 않게 막음 */}
-                <Link
-                  to={teamSettingPath('INFO')}
-                  aria-disabled={Boolean(submittingVia)}
-                  onClick={(event) => {
-                    if (submittingVia) event.preventDefault();
-                  }}
-                  className="font-medium text-primary hover:underline"
-                >
-                  회사 도메인 설정
-                </Link>
-              </p>
+                도메인 설정 <span aria-hidden="true">›</span>
+              </Link>
             )}
           </div>
         )}
