@@ -22,7 +22,10 @@ interface TaskTableProps {
 }
 
 // 정렬은 칸마다 (cn이 text-left · text-center 충돌을 정리하지 않음)
-const HEAD_CLASS = 'px-4 py-3 text-[13px] font-normal text-fg-sub';
+// 화면 윗부분(PageTop) 바로 아래에 붙어, 표를 내려도 칸 이름이 계속 보임
+// 표 선은 붙은 칸을 따라오지 않아 안쪽 그림자로 그림. 필터 목록이 위에 펼쳐지게 PageTop(z-5)보다 아래
+const HEAD_CLASS =
+  'sticky top-[calc(var(--page-sticky-top)+var(--page-top-height,0px))] z-[4] bg-surface px-4 py-3 text-[13px] font-semibold text-fg shadow-[inset_0_-1px_0_var(--color-line)]';
 const CELL_CLASS = 'px-4 py-3.5';
 
 const NO_REQUIREMENT_LABEL = '연결 요구사항 없음';
@@ -142,7 +145,7 @@ const TaskTable = ({
         <col className="w-[236px]" />
       </colgroup>
       <thead>
-        <tr className="border-b border-line">
+        <tr>
           <th className={`${HEAD_CLASS} text-left`}>태스크</th>
           <th className={`${HEAD_CLASS} text-center`}>상태</th>
           <th className={`${HEAD_CLASS} text-center`}>담당</th>
