@@ -341,3 +341,6 @@ export interface InterviewSelectResponse {
 }
 
 export const MAX_QUESTIONS = 3;
+
+// 운영 콘솔 신고 정렬: 최신순 · 그 공고의 신고 수가 많은 순
+export type AdminReportSort = 'LATEST' | 'MOST_REPORTED';

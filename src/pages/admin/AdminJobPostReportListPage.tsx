@@ -14,9 +14,15 @@ import { useAdminJobPostReports } from '@/features/matching/hooks';
 import { getErrorMessage } from '@/lib/apiError';
 import { formatMonthDay, toSeoulDate } from '@/lib/date';
 
-import type { PostStatus } from '@/features/matching/types';
+import type { AdminReportSort, PostStatus } from '@/features/matching/types';
 
-const STATUSES = Object.keys(POST_STATUS_LABEL) as PostStatus[];
+// 임시 저장 공고는 남에게 안 보여 신고할 수 없어서 거르기에서 뺌
+const STATUSES: PostStatus[] = ['OPEN', 'CLOSED'];
+
+const SORT_LABEL: Record<AdminReportSort, string> = {
+  LATEST: '최신순',
+  MOST_REPORTED: '신고 많은순',
+};
 
 const isStatus = (value: string | null): value is PostStatus =>
   STATUSES.includes(value as PostStatus);
@@ -30,7 +36,9 @@ const AdminJobPostReportListPage = () => {
   const { page, search } = list;
   const statusParam = list.get('status');
   const status = isStatus(statusParam) ? statusParam : null;
-  const reportsQuery = useAdminJobPostReports(page, status, search);
+  const sort: AdminReportSort =
+    list.get('sort') === 'MOST_REPORTED' ? 'MOST_REPORTED' : 'LATEST';
+  const reportsQuery = useAdminJobPostReports(page, status, search, sort);
   const isFiltered = list.hasSearch || status !== null;
   const totalPages = Math.max(1, reportsQuery.data?.totalPages ?? 1);
 
@@ -134,35 +142,59 @@ const AdminJobPostReportListPage = () => {
         label="공고 제목 · 팀 이름 · 신고자 이메일 검색"
         onKeywordChange={list.setKeyword}
         onPeriodChange={list.setPeriod}
-        isFiltered={isFiltered}
-        onReset={() => list.clear(['status'])}
+        isFiltered={isFiltered || sort !== 'LATEST'}
+        onReset={() => list.clear(['status', 'sort'])}
         filters={
-          <Dropdown
-            triggerLabel={`공고 상태, 현재 ${status ? POST_STATUS_LABEL[status] : '전체'}`}
-            triggerClassName={filterChipClass(status !== null)}
-            trigger={
-              <>
-                {status ? POST_STATUS_LABEL[status] : '상태'}
-                <ArrowDownIcon size={12} />
-              </>
-            }
-          >
-            <DropdownItem
-              isSelected={status === null}
-              onClick={() => list.set('status', null)}
+          <>
+            <Dropdown
+              triggerLabel={`정렬, 현재 ${SORT_LABEL[sort]}`}
+              triggerClassName={filterChipClass(false)}
+              trigger={
+                <>
+                  {SORT_LABEL[sort]}
+                  <ArrowDownIcon size={12} />
+                </>
+              }
             >
-              전체
-            </DropdownItem>
-            {STATUSES.map((value) => (
+              {(Object.keys(SORT_LABEL) as AdminReportSort[]).map((value) => (
+                <DropdownItem
+                  key={value}
+                  isSelected={sort === value}
+                  onClick={() =>
+                    list.set('sort', value === 'LATEST' ? null : value)
+                  }
+                >
+                  {SORT_LABEL[value]}
+                </DropdownItem>
+              ))}
+            </Dropdown>
+            <Dropdown
+              triggerLabel={`공고 상태, 현재 ${status ? POST_STATUS_LABEL[status] : '전체'}`}
+              triggerClassName={filterChipClass(status !== null)}
+              trigger={
+                <>
+                  {status ? POST_STATUS_LABEL[status] : '상태'}
+                  <ArrowDownIcon size={12} />
+                </>
+              }
+            >
               <DropdownItem
-                key={value}
-                isSelected={status === value}
-                onClick={() => list.set('status', value)}
+                isSelected={status === null}
+                onClick={() => list.set('status', null)}
               >
-                {POST_STATUS_LABEL[value]}
+                전체
               </DropdownItem>
-            ))}
-          </Dropdown>
+              {STATUSES.map((value) => (
+                <DropdownItem
+                  key={value}
+                  isSelected={status === value}
+                  onClick={() => list.set('status', value)}
+                >
+                  {POST_STATUS_LABEL[value]}
+                </DropdownItem>
+              ))}
+            </Dropdown>
+          </>
         }
       />
 
