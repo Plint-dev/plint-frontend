@@ -5,6 +5,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router';
 import AuthCard from '@/components/auth/AuthCard';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import PasswordInput from '@/components/ui/PasswordInput';
 import useToast from '@/components/ui/useToast';
 import { useSendEmailCode, useVerifyEmail } from '@/features/auth/hooks';
 import { getPathAfterLogin } from '@/features/auth/session';
@@ -180,9 +181,8 @@ const EmailVerifyPage = () => {
           error={visibleError}
         />
         {needsPassword && (
-          <Input
+          <PasswordInput
             variant="filled"
-            type="password"
             label="비밀번호"
             placeholder="가입할 때 입력한 비밀번호"
             autoComplete="current-password"
