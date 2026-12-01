@@ -12,6 +12,7 @@ import {
 } from '@/features/document/hooks';
 import { useCurrentProject } from '@/features/team/hooks';
 import { getErrorMessage } from '@/lib/apiError';
+import { documentUploadPath } from '@/lib/documentUploadPath';
 
 import type { UploadServer } from '@/components/document/UploadFlow';
 
@@ -80,7 +81,7 @@ const DocumentNewVersionPage = () => {
   }
   // 올린 기획서가 없으면 첫 기획서 올리기로
   if (!project || (!fromLabel && !latest)) {
-    return <Navigate to="/documents/upload" replace />;
+    return <Navigate to={documentUploadPath(project)} replace />;
   }
 
   if (!fromLabel) return null;

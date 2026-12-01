@@ -59,6 +59,10 @@ const isForbidden = (error: unknown) =>
 interface UploadFlowProps {
   // 06a 새 버전 올리기면 버전 · 취소
   newVersion?: { fromLabel: string; toLabel: string; onCancel: () => void };
+  // 기획서 없이 만든 프로젝트에 첫 기획서를 올리면 그 프로젝트 이름 (이름을 받지 않음)
+  targetProjectName?: string;
+  // 새 프로젝트를 올릴 때만: 기획서 없이 이름만으로 만들기 (나중에 올리기)
+  createLater?: { isPending: boolean; onCreate: (name: string) => void };
   server: UploadServer;
   // AI 분석 요청을 마치면 원문 검토로 이동
   onAnalyzed: () => void;
@@ -77,6 +81,8 @@ export type UploadLeaveState = 'none' | 'draft' | 'uploading' | 'unanalyzed';
 // 올리기 (03a~03d · 06a) → 추출 결과 확인 (03e~03g) → AI 분석
 const UploadFlow = ({
   newVersion,
+  targetProjectName,
+  createLater,
   server,
   onAnalyzed,
   isNameTaken,
@@ -214,6 +220,9 @@ const UploadFlow = ({
   const isProjectNameTaken =
     versionId === null &&
     !newVersion &&
+    targetProjectName === undefined &&
+    // 나중에 올리기로 방금 만든 프로젝트가 같은 이름으로 잡히지 않게
+    !createLater?.isPending &&
     Boolean(projectName.trim()) &&
     (isNameTaken?.(projectName) ?? false);
 
@@ -309,6 +318,16 @@ const UploadFlow = ({
       onPickFileHandled={handlePickFileHandled}
       onSubmit={() => void handleSubmit()}
       newVersion={newVersion}
+      targetProjectName={targetProjectName}
+      // 한 번 올린 뒤 다시 올리기면 프로젝트가 이미 있어서 숨김
+      createLater={
+        createLater && versionId === null
+          ? {
+              isPending: createLater.isPending,
+              onCreate: () => createLater.onCreate(projectName.trim()),
+            }
+          : undefined
+      }
       isNameTaken={isProjectNameTaken}
     />
   );

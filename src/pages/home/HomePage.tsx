@@ -9,7 +9,7 @@ import {
   useCurrentProject,
   useProjectsWithHidden,
 } from '@/features/team/hooks';
-import { canSeeAdminHome } from '@/lib/permission';
+import { canSeeAdminHome, canUploadDocument } from '@/lib/permission';
 
 // 02 홈. 프로젝트가 있으면 02f 4분할 대시보드
 // 프로젝트가 없으면 시작하기: 관리자 02a · 그 외 빈 02d
@@ -45,8 +45,8 @@ const HomePage = () => {
     return (
       <DashboardHome
         firstName={firstName}
-        projectName={project.name}
-        projectId={project.projectId}
+        project={project}
+        canUpload={canUploadDocument(team)}
       />
     );
   }

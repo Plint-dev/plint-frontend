@@ -93,7 +93,8 @@ const RequirementListPage = () => {
       </div>
     );
   }
-  if (!project) {
+  // 프로젝트가 없거나 기획서 없이 만든 프로젝트
+  if (!project?.latestVersion) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-2 text-center leading-normal">
         <p className="text-base font-semibold">아직 요구사항이 없어요</p>
