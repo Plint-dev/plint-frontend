@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 
 import Header from '@/components/layout/Header';
@@ -14,7 +14,8 @@ import {
   useReadNotifications,
 } from '@/features/notification/hooks';
 import { toNotificationTarget } from '@/features/notification/link';
-import { useCurrentProject, useProjects } from '@/features/team/hooks';
+import { useCurrentProject, useProjects, useTeam } from '@/features/team/hooks';
+import { applyBrandColor } from '@/lib/brandColor';
 import { withEuro } from '@/lib/josa';
 import { canUploadDocument } from '@/lib/permission';
 import { useLeaveGuardStore } from '@/store/leaveGuardStore';
@@ -29,6 +30,13 @@ const PageLayout = () => {
     (state) => state.setCurrentProjectId,
   );
   const { projects, project } = useCurrentProject();
+  // 저장한 회사 색상 · 로고
+  const teamInfo = useTeam(team.teamId).data;
+  const brandColor = teamInfo?.brandColor ?? null;
+  useEffect(() => {
+    applyBrandColor(brandColor);
+  }, [brandColor]);
+  useEffect(() => () => applyBrandColor(null), []);
   const logout = useLogout();
   const navigate = useNavigate();
   const location = useLocation();
@@ -187,6 +195,8 @@ const PageLayout = () => {
   return (
     <div className="flex min-h-screen">
       <Sidebar
+        teamName={team.teamName}
+        logoUrl={teamInfo?.logoUrl ?? null}
         userName={me.name}
         jobs={team.jobs}
         menus={team.menus}

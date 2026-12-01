@@ -22,7 +22,7 @@ interface ButtonProps extends ComponentProps<'button'> {
 }
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
-  primary: 'bg-primary text-on-primary',
+  primary: 'bg-primary-fill text-on-primary-fill',
   secondary: 'bg-secondary text-fg',
   text: 'text-primary',
   danger: 'bg-danger-button text-white',

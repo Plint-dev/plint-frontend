@@ -15,7 +15,7 @@ const ROW_LABEL = 'w-20 shrink-0 text-[13px] text-fg-sub';
 
 // 상자는 하늘색 하나, 결과는 라벨 색으로 (승인 · 반영 파랑, 반려 빨강, 보류 · 종료 회색)
 const BADGE = {
-  green: 'bg-primary text-on-primary',
+  green: 'bg-primary-fill text-on-primary-fill',
   red: 'bg-danger text-on-status',
   gray: 'bg-fg-sub text-on-status',
 } as const;

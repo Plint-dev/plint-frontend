@@ -327,7 +327,7 @@ const ReviewDocument = ({
             setTip(null);
           }}
           style={{ top: tip.top, left: tip.left }}
-          className="absolute z-10 -translate-x-1/2 cursor-pointer rounded-lg bg-primary px-3 py-2 text-[13px] leading-normal font-medium whitespace-nowrap text-on-primary shadow-menu"
+          className="absolute z-10 -translate-x-1/2 cursor-pointer rounded-lg bg-primary-fill px-3 py-2 text-[13px] leading-normal font-medium whitespace-nowrap text-on-primary-fill shadow-menu"
         >
           {selectLabel}
         </button>
