@@ -15,6 +15,7 @@ import {
 import {
   useCreateEmptyProject,
   useCurrentProject,
+  useManageProject,
   useProjectsWithHidden,
 } from '@/features/team/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
@@ -23,8 +24,6 @@ import { useTeamStore } from '@/store/teamStore';
 
 import type { UploadServer } from '@/components/document/UploadFlow';
 import type { ProjectSummary } from '@/features/team/types';
-
-const NAME_MAX_LENGTH = 100;
 
 const sameName = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -37,6 +36,7 @@ const DocumentUploadPage = () => {
   const projectsQuery = useProjectsWithHidden(team.teamId);
   const { showToast } = useToast();
   const createEmptyProject = useCreateEmptyProject(team.teamId);
+  const { mutateAsync: manageProject } = useManageProject(team.teamId);
   const { mutateAsync: createProject } = useCreateProject();
   const { mutateAsync: uploadVersion } = useUploadVersion();
   const { mutateAsync: replaceFile } = useReplaceFile();
@@ -72,6 +72,7 @@ const DocumentUploadPage = () => {
   const targetProject =
     target && String(target.projectId) === targetParam ? target : undefined;
   const targetProjectId = targetProject?.projectId;
+  const targetProjectName = targetProject?.name;
   const projectIdRef = useRef<number | null>(null);
   // 이어서 하면 지금 프로젝트, 아니면 처음 올릴 때 만든 프로젝트
   const resumeProjectId =
@@ -80,15 +81,26 @@ const DocumentUploadPage = () => {
   // 같은 팀에 같은 이름의 프로젝트가 있는지 (TC-18). 이름 칸에서 막음, 서버도 409로 막음
   const isNameTaken = useCallback(
     (name: string) =>
-      (projectsQuery.data ?? []).some((project) =>
-        sameName(project.name, name),
+      (projectsQuery.data ?? []).some(
+        (project) =>
+          project.projectId !== targetProjectId && sameName(project.name, name),
       ),
-    [projectsQuery.data],
+    [projectsQuery.data, targetProjectId],
   );
 
   const server = useMemo<UploadServer>(
     () => ({
       upload: async ({ name, file, text }, versionId) => {
+        // 이미 있는 프로젝트의 이름을 고쳤으면 먼저 저장. 실패하면 기획서를 올리지 않음
+        if (targetProjectId !== undefined && name !== targetProjectName) {
+          await manageProject({
+            action: 'RENAME',
+            projectId: targetProjectId,
+            name,
+          });
+          // 올리기만 실패해 다시 눌러도 이름을 또 저장하지 않게
+          setTarget((current) => current && { ...current, name });
+        }
         if (versionId !== null) {
           return replaceFile({ versionId, file, text });
         }
@@ -123,12 +135,14 @@ const DocumentUploadPage = () => {
       },
     }),
     [
+      manageProject,
       createProject,
       uploadVersion,
       replaceFile,
       startAnalysis,
       team.teamId,
       targetProjectId,
+      targetProjectName,
       resumeProjectId,
     ],
   );
@@ -144,13 +158,6 @@ const DocumentUploadPage = () => {
   // 나중에 올리기: 이름만으로 만들고 그 프로젝트의 홈으로 (홈에서 기획서 올리기를 안내)
   const handleCreateLater = (name: string) => {
     if (createEmptyProject.isPending) return;
-    if (name.length > NAME_MAX_LENGTH) {
-      showToast({
-        type: 'error',
-        message: `프로젝트 이름은 ${NAME_MAX_LENGTH}자까지 쓸 수 있어요.`,
-      });
-      return;
-    }
     createEmptyProject.mutate(name, {
       onSuccess: ({ projectId }) => {
         // 나중에 올리기로 정했으니 나가기 확인을 다시 묻지 않음
@@ -199,7 +206,7 @@ const DocumentUploadPage = () => {
   return (
     <>
       <UploadFlow
-        targetProjectName={targetProject?.name}
+        targetProjectName={targetProjectName}
         createLater={
           targetProject || resumeVersionId !== undefined
             ? undefined

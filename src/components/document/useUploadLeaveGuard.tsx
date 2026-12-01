@@ -19,6 +19,12 @@ const leaveText = (target: '기획서' | '새 버전') => ({
     description: '나가면 고른 파일과 입력한 내용이 사라져요.',
     stay: '계속 올리기',
   },
+  renamed: {
+    title: '바꾼 프로젝트 이름이 저장되지 않아요',
+    description:
+      '이름은 기획서를 올릴 때 저장돼요. 나가면 원래 이름으로 남아요.',
+    stay: '계속 올리기',
+  },
   uploading: {
     title: `${NOUN[target].object} 올리는 중이에요`,
     description:

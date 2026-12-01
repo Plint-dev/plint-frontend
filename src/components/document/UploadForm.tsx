@@ -31,13 +31,13 @@ interface UploadFormProps {
   onSubmit: () => void;
   // 06a 새 버전 올리기: 프로젝트 이름 대신 버전을 보여 주고 취소 버튼을 둠
   newVersion?: { fromLabel: string; toLabel: string; onCancel: () => void };
-  // 기획서 없이 만든 프로젝트에 올리면 이름 칸 대신 그 프로젝트 이름을 보여 줌
-  targetProjectName?: string;
   // 기획서 없이 이름만으로 프로젝트 만들기. 없으면 '나중에 올리기'를 숨김
   createLater?: { isPending: boolean; onCreate: () => void };
   // 같은 이름의 프로젝트가 있으면 이름 칸 아래에 알리고 올리지 않음 (TC-18)
   isNameTaken?: boolean;
 }
+
+const NAME_MAX_LENGTH = 100;
 
 const LABEL_CLASS = 'text-[13px] font-medium text-fg-sub';
 
@@ -73,7 +73,6 @@ const UploadForm = ({
   onPickFileHandled,
   onSubmit,
   newVersion,
-  targetProjectName,
   createLater,
   isNameTaken = false,
 }: UploadFormProps) => {
@@ -168,16 +167,16 @@ const UploadForm = ({
     onModeChange('pdf');
   };
 
-  // 새 버전 · 기획서 없이 만든 프로젝트는 이미 있는 프로젝트라 이름을 받지 않음
+  // 새 버전은 이미 있는 프로젝트라 이름을 받지 않음
+  const isNameTooLong = projectName.trim().length > NAME_MAX_LENGTH;
   const isNameValid =
     Boolean(newVersion) ||
-    targetProjectName !== undefined ||
-    (Boolean(projectName.trim()) && !isNameTaken);
+    (Boolean(projectName.trim()) && !isNameTooLong && !isNameTaken);
   const canSubmit =
     isNameValid &&
     (mode === 'pdf' ? file?.status === 'READY' : Boolean(text.trim()));
 
-  // 이름이 비었거나 이미 있으면 이름 칸으로. 고른 파일 · 쓴 글은 저장되지 않으므로 있으면 한 번 확인
+  // 이름이 비었거나 쓸 수 없으면 이름 칸으로. 고른 파일 · 쓴 글은 저장되지 않으므로 있으면 한 번 확인
   const handleCreateLater = () => {
     if (!isNameValid) {
       setIsNameRequired(!projectName.trim());
@@ -220,13 +219,6 @@ const UploadForm = ({
               <span className="font-semibold">{newVersion.toLabel}</span>
             </p>
           </div>
-        ) : targetProjectName !== undefined ? (
-          <div className="flex flex-col gap-2">
-            <p className={LABEL_CLASS}>프로젝트</p>
-            <p className="w-fit max-w-full rounded-lg bg-subtle px-3.5 py-2.5 text-sm leading-normal font-semibold break-words">
-              {targetProjectName}
-            </p>
-          </div>
         ) : (
           <div className="flex w-[480px] max-w-full flex-col gap-2">
             <label htmlFor={nameId} className={LABEL_CLASS}>
@@ -245,9 +237,11 @@ const UploadForm = ({
               error={
                 isNameTaken
                   ? '이미 있는 프로젝트 이름이에요.'
-                  : isNameRequired && !projectName.trim()
-                    ? '프로젝트 이름을 써 주세요.'
-                    : undefined
+                  : isNameTooLong
+                    ? `프로젝트 이름은 ${NAME_MAX_LENGTH}자까지 쓸 수 있어요.`
+                    : isNameRequired && !projectName.trim()
+                      ? '프로젝트 이름을 써 주세요.'
+                      : undefined
               }
               onChange={(event) => {
                 setIsNameRequired(false);

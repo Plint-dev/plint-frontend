@@ -59,7 +59,8 @@ const isForbidden = (error: unknown) =>
 interface UploadFlowProps {
   // 06a 새 버전 올리기면 버전 · 취소
   newVersion?: { fromLabel: string; toLabel: string; onCancel: () => void };
-  // 기획서 없이 만든 프로젝트에 첫 기획서를 올리면 그 프로젝트 이름 (이름을 받지 않음)
+  // 기획서 없이 만든 프로젝트에 첫 기획서를 올리면 그 프로젝트의 저장된 이름.
+  // 이름 칸에 채워 두고, 고치면 올릴 때 저장함
   targetProjectName?: string;
   // 새 프로젝트를 올릴 때만: 기획서 없이 이름만으로 만들기 (나중에 올리기)
   createLater?: { isPending: boolean; onCreate: (name: string) => void };
@@ -76,7 +77,9 @@ interface UploadFlowProps {
 
 // none: 안내 없음 · draft: 파일 · 글을 골랐는데 아직 안 올림 · uploading: 올리는 중
 // unanalyzed: 올려서 프로젝트가 생겼는데 분석 시작 전
-export type UploadLeaveState = 'none' | 'draft' | 'uploading' | 'unanalyzed';
+// renamed: 이미 있는 프로젝트의 이름만 고치고 아직 저장하지 않음
+export type UploadLeaveState =
+  'none' | 'draft' | 'renamed' | 'uploading' | 'unanalyzed';
 
 // 올리기 (03a~03d · 06a) → 추출 결과 확인 (03e~03g) → AI 분석
 const UploadFlow = ({
@@ -94,7 +97,7 @@ const UploadFlow = ({
     resumeVersionId === undefined ? 'upload' : 'review',
   );
   const [mode, setMode] = useState<UploadMode>('pdf');
-  const [projectName, setProjectName] = useState('');
+  const [projectName, setProjectName] = useState(targetProjectName ?? '');
   const [file, setFile] = useState<UploadFile | null>(null);
   const [text, setText] = useState('');
   const [shouldPickFile, setShouldPickFile] = useState(false);
@@ -119,7 +122,10 @@ const UploadFlow = ({
         ? 'uploading'
         : file !== null || text.trim() !== ''
           ? 'draft'
-          : 'none';
+          : targetProjectName !== undefined &&
+              projectName.trim() !== targetProjectName
+            ? 'renamed'
+            : 'none';
   useEffect(() => {
     onLeaveStateChange?.(leaveState);
   }, [leaveState, onLeaveStateChange]);
@@ -218,9 +224,9 @@ const UploadFlow = ({
 
   // 처음 올리기 전에만 (올린 뒤엔 방금 만든 프로젝트라 같은 이름이 당연함)
   const isProjectNameTaken =
-    versionId === null &&
+    // 이미 있는 프로젝트는 다시 올릴 때도 이름을 저장하므로 확인 (자기 이름은 화면이 뺌)
+    (versionId === null || targetProjectName !== undefined) &&
     !newVersion &&
-    targetProjectName === undefined &&
     // 나중에 올리기로 방금 만든 프로젝트가 같은 이름으로 잡히지 않게
     !createLater?.isPending &&
     Boolean(projectName.trim()) &&
@@ -318,7 +324,6 @@ const UploadFlow = ({
       onPickFileHandled={handlePickFileHandled}
       onSubmit={() => void handleSubmit()}
       newVersion={newVersion}
-      targetProjectName={targetProjectName}
       // 한 번 올린 뒤 다시 올리기면 프로젝트가 이미 있어서 숨김
       createLater={
         createLater && versionId === null
