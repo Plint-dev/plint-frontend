@@ -1,5 +1,7 @@
 import { useId, useState } from 'react';
+import { Link } from 'react-router';
 
+import { teamSettingPath } from '@/components/layout/menu';
 import ChipToggleGroup from '@/components/member/ChipToggleGroup';
 import {
   FIELD_OPTIONS,
@@ -119,23 +121,42 @@ const MemberFormModal = ({
         </div>
 
         {mode === 'invite' && (
-          <Input
-            variant="dialog"
-            type="email"
-            label="이메일"
-            placeholder={`jiwoo@${teamDomain ?? 'groserylab.kr'}`}
-            hint={
-              teamDomain
-                ? `@${teamDomain} 메일만 초대할 수 있어요. 비워 두고 링크를 복사하면, 이 도메인 메일로 링크를 연 첫 한 사람이 들어올 수 있어요`
-                : '팀 도메인이 없어서 초대할 사람의 메일을 꼭 입력해야 해요. 이 메일로 가입한 사람만 들어올 수 있어요'
-            }
-            value={email}
-            error={emailError}
-            onChange={(event) => {
-              setEmail(event.target.value);
-              setEmailError(undefined);
-            }}
-          />
+          <div className="flex flex-col gap-1.5">
+            <Input
+              variant="dialog"
+              type="email"
+              label="이메일"
+              placeholder={`jiwoo@${teamDomain ?? 'groserylab.kr'}`}
+              hint={
+                teamDomain
+                  ? `@${teamDomain} 메일만 초대할 수 있어요. 비워 두고 링크를 복사하면, 이 도메인 메일로 링크를 연 첫 한 사람이 들어올 수 있어요`
+                  : '팀 도메인이 없어서 초대할 사람의 메일을 꼭 입력해야 해요. 이 메일로 가입한 사람만 들어올 수 있어요'
+              }
+              value={email}
+              error={emailError}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setEmailError(undefined);
+              }}
+            />
+            {!teamDomain && (
+              <p className="text-xs leading-normal text-fg-sub">
+                회사 메일을 쓰면{' '}
+                {/* 팀 정보 탭으로 옮기면 이 창도 닫힘. 보내는 동안에는 결과를 놓치지 않게 막음 */}
+                <Link
+                  to={teamSettingPath('INFO')}
+                  aria-disabled={Boolean(submittingVia)}
+                  onClick={(event) => {
+                    if (submittingVia) event.preventDefault();
+                  }}
+                  className="font-medium text-primary hover:underline"
+                >
+                  팀 설정
+                </Link>
+                에서 도메인을 정할 수 있어요
+              </p>
+            )}
+          </div>
         )}
 
         <div className="flex flex-col gap-2">
