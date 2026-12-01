@@ -52,22 +52,11 @@ const AdminJobPostReportListPage = () => {
     }
     if (reportsQuery.data.items.length === 0) {
       return (
-        <div className="flex flex-col items-center gap-3 rounded-lg bg-subtle px-5 py-10 text-sm leading-normal text-fg-sub">
-          <p>
-            {isFiltered
-              ? '조건에 맞는 신고가 없어요'
-              : '아직 들어온 신고가 없어요'}
-          </p>
-          {isFiltered && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => list.clear(['status'])}
-            >
-              조건 지우기
-            </Button>
-          )}
-        </div>
+        <p className="rounded-lg bg-subtle px-5 py-10 text-center text-sm leading-normal text-fg-sub">
+          {isFiltered
+            ? '조건에 맞는 신고가 없어요'
+            : '아직 들어온 신고가 없어요'}
+        </p>
       );
     }
     return (
@@ -142,16 +131,18 @@ const AdminJobPostReportListPage = () => {
 
       <AdminSearchBar
         search={search}
-        placeholder="공고 제목 · 팀 이름 · 신고자 이메일"
+        label="공고 제목 · 팀 이름 · 신고자 이메일 검색"
         onKeywordChange={list.setKeyword}
         onPeriodChange={list.setPeriod}
+        isFiltered={isFiltered}
+        onReset={() => list.clear(['status'])}
         filters={
           <Dropdown
             triggerLabel={`공고 상태, 현재 ${status ? POST_STATUS_LABEL[status] : '전체'}`}
             triggerClassName={filterChipClass(status !== null)}
             trigger={
               <>
-                {status ? POST_STATUS_LABEL[status] : '상태 전체'}
+                {status ? POST_STATUS_LABEL[status] : '상태'}
                 <ArrowDownIcon size={12} />
               </>
             }

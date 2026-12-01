@@ -65,22 +65,11 @@ const AdminServiceFeedbackListPage = () => {
     }
     if (feedbacksQuery.data.items.length === 0) {
       return (
-        <div className="flex flex-col items-center gap-3 rounded-lg bg-subtle px-5 py-10 text-sm leading-normal text-fg-sub">
-          <p>
-            {isFiltered
-              ? '조건에 맞는 피드백이 없어요'
-              : '아직 받은 피드백이 없어요'}
-          </p>
-          {isFiltered && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => list.clear(['kind'])}
-            >
-              조건 지우기
-            </Button>
-          )}
-        </div>
+        <p className="rounded-lg bg-subtle px-5 py-10 text-center text-sm leading-normal text-fg-sub">
+          {isFiltered
+            ? '조건에 맞는 피드백이 없어요'
+            : '아직 받은 피드백이 없어요'}
+        </p>
       );
     }
     return (
@@ -130,9 +119,11 @@ const AdminServiceFeedbackListPage = () => {
 
       <AdminSearchBar
         search={search}
-        placeholder="작성자 이메일"
+        label="작성자 이메일 검색"
         onKeywordChange={list.setKeyword}
         onPeriodChange={list.setPeriod}
+        isFiltered={isFiltered || sort !== 'LATEST'}
+        onReset={() => list.clear(['kind', 'sort'])}
         filters={
           <>
             <Dropdown
@@ -162,7 +153,7 @@ const AdminServiceFeedbackListPage = () => {
               triggerClassName={filterChipClass(kind !== null)}
               trigger={
                 <>
-                  {kind ? SERVICE_FEEDBACK_KIND_LABEL[kind] : '종류 전체'}
+                  {kind ? SERVICE_FEEDBACK_KIND_LABEL[kind] : '종류'}
                   <ArrowDownIcon size={12} />
                 </>
               }
