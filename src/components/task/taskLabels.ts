@@ -1,3 +1,4 @@
+import { formatMonthDay } from '@/lib/date';
 import { JOB } from '@/types/code';
 
 import type { TaskMark, TaskStatus } from '@/features/task/types';
@@ -40,3 +41,9 @@ export const DEFAULT_TASK_FILTERS: TaskFilterValues = {
   statuses: TASK_STATUSES,
   isBlockedOnly: false,
 };
+
+// 12/7 ~ 12/8 (하루면 12/7)
+export const formatTaskPeriod = (start: string, end: string) =>
+  start === end
+    ? formatMonthDay(start)
+    : `${formatMonthDay(start)} ~ ${formatMonthDay(end)}`;

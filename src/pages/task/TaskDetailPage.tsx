@@ -78,7 +78,8 @@ const TaskDetailPage = () => {
   const { connected: isGithubConnected, branch, pullRequests } = task.github;
   const hasPullRequest = pullRequests.length > 0;
   // 상위 태스크로 고를 수 있는 건 맨 위 태스크만 (세부 작업은 한 단계까지)
-  const parentOptions = (listQuery.data?.groups ?? []).flatMap((group) =>
+  const groups = listQuery.data?.groups ?? [];
+  const parentOptions = groups.flatMap((group) =>
     group.tasks.map(({ taskId: id, label, title }) => ({
       taskId: id,
       label,
@@ -360,6 +361,7 @@ const TaskDetailPage = () => {
           key={`${task.taskId}-${task.label}`}
           task={task}
           members={members}
+          groups={groups}
           parentOptions={parentOptions}
           onSave={handleSave}
           isSaving={updateTask.isPending}
