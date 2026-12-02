@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import AuthCard from '@/components/auth/AuthCard';
 import AuthDivider from '@/components/auth/AuthDivider';
@@ -14,6 +14,8 @@ import { useSignupStore } from '@/features/auth/signupStore';
 import useGoogleLogin from '@/features/auth/useGoogleLogin';
 import { createVerifyState } from '@/features/auth/verifyState';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
+
+import type { PasswordResetLocationState } from '@/pages/auth/PasswordResetPage';
 
 const LOGIN_ERROR = '이메일 또는 비밀번호를 다시 확인해 주세요.';
 
@@ -34,13 +36,17 @@ const GOOGLE_ERROR_FALLBACK = '로그인하지 못했습니다. 다시 시도해
 // 01a 로그인
 const LoginPage = () => {
   const navigate = useNavigate();
+  // 비밀번호 재설정을 마치고 오면 그 이메일을 채워 둠
+  const { state } = useLocation() as {
+    state: PasswordResetLocationState | null;
+  };
   const [searchParams, setSearchParams] = useSearchParams();
   const { showToast } = useToast();
   const login = useLogin();
   const sendEmailCode = useSendEmailCode();
   const googleLogin = useGoogleLogin();
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(state?.email ?? '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string>();
 
@@ -120,6 +126,13 @@ const LoginPage = () => {
           }}
           error={error}
         />
+        <Link
+          to="/password/reset"
+          state={{ email: email.trim() } satisfies PasswordResetLocationState}
+          className="-mt-2 self-end text-[11px] leading-normal text-fg-sub hover:text-fg"
+        >
+          비밀번호를 잊으셨나요?
+        </Link>
         <Button
           type="submit"
           size="lg"

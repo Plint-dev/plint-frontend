@@ -11,6 +11,7 @@ import EmailVerifyPage from '@/pages/auth/EmailVerifyPage';
 import InviteAcceptPage from '@/pages/auth/InviteAcceptPage';
 import InviteWaitingPage from '@/pages/auth/InviteWaitingPage';
 import LoginPage from '@/pages/auth/LoginPage';
+import PasswordResetPage from '@/pages/auth/PasswordResetPage';
 import SignupPage from '@/pages/auth/SignupPage';
 import DocumentComparePage from '@/pages/document/DocumentComparePage';
 import DocumentNewVersionPage from '@/pages/document/DocumentNewVersionPage';
@@ -62,6 +63,7 @@ const router = createBrowserRouter([
     children: [
       // 01 로그인 · 가입 · 초대
       { path: '/login', element: <LoginPage /> },
+      { path: '/password/reset', element: <PasswordResetPage /> },
       { path: '/signup', element: <SignupPage /> },
       { path: '/signup/verify', element: <EmailVerifyPage /> },
       { path: '/invite/:inviteCode', element: <InviteAcceptPage /> },

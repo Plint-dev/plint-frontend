@@ -33,6 +33,9 @@ export const accountApi = {
     http.delete<{ loggedOut: number }>('/auth/sessions', {
       params: { others: true },
     }),
+  // AUTH-22 비밀번호 변경 (지금 기기만 남기고 다른 기기 로그아웃)
+  changePassword: (body: { currentPassword: string; newPassword: string }) =>
+    http.patch<{ loggedOut: number }>('/auth/password', body),
   // AUTH-19 계정 삭제 (대표 관리자인 팀이 있으면 409)
   deleteAccount: () => http.delete<null>('/me'),
 };

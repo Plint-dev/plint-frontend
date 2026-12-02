@@ -13,10 +13,13 @@ import { inviteTokenStorage } from '@/features/auth/session';
 import { useSignupStore } from '@/features/auth/signupStore';
 import useGoogleLogin from '@/features/auth/useGoogleLogin';
 import { createVerifyState } from '@/features/auth/verifyState';
+import {
+  PASSWORD_PATTERN,
+  PASSWORD_RULE_MESSAGE,
+} from '@/features/auth/passwordRule';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
 
 interface SignupErrors {
   name?: string;
@@ -35,8 +38,7 @@ const validate = (
   if (!name.trim()) errors.name = '이름을 입력해 주세요.';
   if (!EMAIL_PATTERN.test(email.trim()))
     errors.email = '이메일 형식을 다시 확인해 주세요.';
-  if (!PASSWORD_PATTERN.test(password))
-    errors.password = '8자 이상, 영문과 숫자를 함께 사용해 주세요.';
+  if (!PASSWORD_PATTERN.test(password)) errors.password = PASSWORD_RULE_MESSAGE;
   if (!passwordConfirm)
     errors.passwordConfirm = '비밀번호를 한 번 더 입력해 주세요.';
   else if (passwordConfirm !== password)

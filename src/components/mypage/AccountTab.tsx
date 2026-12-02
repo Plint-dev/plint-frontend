@@ -6,6 +6,7 @@ import {
   MySection,
   RowButton,
 } from '@/components/mypage/MySection';
+import PasswordChangeModal from '@/components/mypage/PasswordChangeModal';
 import Modal from '@/components/ui/Modal';
 import useToast from '@/components/ui/useToast';
 import {
@@ -32,7 +33,7 @@ const deviceLabel = (session: LoginSession) =>
     ? `${session.device} · 마지막 접속 ${formatMonthDay(toSeoulDate(session.lastUsedAt))}`
     : session.device;
 
-// 20c 마이페이지 · 계정 (로그인 · 로그인 기기 · 계정 삭제) + 20d 삭제 확인 창
+// 20c 마이페이지 · 계정 (로그인 · 비밀번호 변경 · 로그인 기기 · 계정 삭제) + 20d 삭제 확인 창
 const AccountTab = ({
   email,
   loginMethods,
@@ -41,6 +42,7 @@ const AccountTab = ({
 }: AccountTabProps) => {
   const { showToast } = useToast();
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [isPasswordOpen, setIsPasswordOpen] = useState(false);
   const titleId = useId();
   const sessionsQuery = useLoginSessions();
   const { logoutOthers } = useLogoutSessions();
@@ -78,7 +80,17 @@ const AccountTab = ({
             <p className="truncate">{email}</p>
             <p className="shrink-0 text-xs text-fg-sub">· 바꿀 수 없어요</p>
           </InfoRow>
-          <InfoRow label="로그인 방식">
+          <InfoRow
+            label="로그인 방식"
+            action={
+              // Google로만 가입한 계정은 바꿀 비밀번호가 없음
+              loginMethods.includes('PASSWORD') && (
+                <RowButton onClick={() => setIsPasswordOpen(true)}>
+                  비밀번호 변경
+                </RowButton>
+              )
+            }
+          >
             <p className="truncate text-[13px] text-fg-sub">{email}</p>
             {loginMethods.includes('GOOGLE') && (
               <span className="shrink-0 rounded bg-success-soft px-1.5 py-px text-[11px] font-semibold text-success">
@@ -149,6 +161,11 @@ const AccountTab = ({
           </RowButton>
         </div>
       </MySection>
+
+      <PasswordChangeModal
+        isOpen={isPasswordOpen}
+        onClose={() => setIsPasswordOpen(false)}
+      />
 
       <Modal
         isOpen={isDeleteOpen}
