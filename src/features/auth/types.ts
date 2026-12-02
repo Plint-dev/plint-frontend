@@ -31,6 +31,17 @@ export interface EmailCodeSendResponse {
   expiresInSec: number;
 }
 
+// AUTH-20 · 21 비밀번호 재설정. 가입 여부와 관계없이 코드 요청 응답은 같음
+export interface PasswordResetCodeRequest {
+  email: string;
+}
+
+export interface PasswordResetRequest {
+  email: string;
+  code: string;
+  newPassword: string;
+}
+
 export interface EmailVerifyRequest {
   email: string;
   code: string;

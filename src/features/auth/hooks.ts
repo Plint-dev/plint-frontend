@@ -42,6 +42,12 @@ export const useSignup = () => useMutation({ mutationFn: authApi.signup });
 export const useSendEmailCode = () =>
   useMutation({ mutationFn: authApi.sendEmailCode });
 
+export const useSendPasswordResetCode = () =>
+  useMutation({ mutationFn: authApi.sendPasswordResetCode });
+
+export const useResetPassword = () =>
+  useMutation({ mutationFn: authApi.resetPassword });
+
 // 로그인 · 메일 인증으로 세션을 바꿀 때 이전 계정의 서버 데이터(내 정보 · 메뉴 등)와 고른 팀을 지움
 // 로그아웃 없이 다른 계정으로 로그인해도 새 계정의 /me로 판단하게
 const resetAccountState = (queryClient: QueryClient) => {

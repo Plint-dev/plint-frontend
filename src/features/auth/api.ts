@@ -12,6 +12,8 @@ import type {
   LoginRequest,
   LoginResponse,
   Me,
+  PasswordResetCodeRequest,
+  PasswordResetRequest,
   SignupRequest,
   SignupResponse,
 } from '@/features/auth/types';
@@ -25,6 +27,12 @@ export const authApi = {
   // AUTH-02 이메일 인증 코드 확인 (성공하면 로그인과 같음, Refresh는 쿠키)
   verifyEmail: (body: EmailVerifyRequest) =>
     http.post<EmailVerifyResponse>('/auth/email/verify', body),
+  // AUTH-20 비밀번호 재설정 코드 보내기 (가입하지 않은 이메일도 같은 응답, 1분에 한 번)
+  sendPasswordResetCode: (body: PasswordResetCodeRequest) =>
+    http.post<EmailCodeSendResponse>('/auth/password/reset/code', body),
+  // AUTH-21 비밀번호 재설정 (성공하면 모든 기기 로그아웃, 로그인은 다시)
+  resetPassword: (body: PasswordResetRequest) =>
+    http.post<void>('/auth/password/reset', body),
   // AUTH-03 이메일 회원가입
   signup: (body: SignupRequest) =>
     http.post<SignupResponse>('/auth/signup', body),
