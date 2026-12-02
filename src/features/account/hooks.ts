@@ -86,6 +86,16 @@ export const useLogoutSessions = () => {
   return { logoutOne, logoutOthers };
 };
 
+// AUTH-22. 다른 기기가 로그아웃되므로 기기 목록을 다시 받음
+export const useChangePassword = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: accountApi.changePassword,
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: accountKeys.sessions() }),
+  });
+};
+
 // AUTH-19. 성공하면 화면에서 로그아웃과 같은 정리(useLogout의 onSuccess)를 함
 export const useDeleteAccount = () =>
   useMutation({ mutationFn: accountApi.deleteAccount });
