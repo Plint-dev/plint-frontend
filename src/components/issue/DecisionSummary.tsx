@@ -1,8 +1,9 @@
-import { STATUS } from '@/components/issue/issueLabels';
+import { SECTION_HEAD, STATUS } from '@/components/issue/issueLabels';
 import { cn } from '@/lib/cn';
 import { formatMonthDay, toSeoulDate } from '@/lib/date';
 
 import type { IssueDetail } from '@/features/issue/types';
+import RefText from '@/components/common/RefText';
 
 interface DecisionSummaryProps {
   status: IssueDetail['status'];
@@ -11,16 +12,16 @@ interface DecisionSummaryProps {
   hasRequirements: boolean;
 }
 
-const ROW_LABEL = 'w-20 shrink-0 text-[13px] text-fg-sub';
+const ROW_LABEL = 'text-xs text-fg-sub';
 
-// 상자는 하늘색 하나, 결과는 라벨 색으로 (승인 · 반영 파랑, 반려 빨강, 보류 · 종료 회색)
-const BADGE = {
-  green: 'bg-primary-fill text-on-primary-fill',
-  red: 'bg-danger text-on-status',
-  gray: 'bg-fg-sub text-on-status',
+// 결과는 글자 색으로만 (승인 · 반영 파랑, 반려 빨강, 보류 · 종료 회색)
+const RESULT_COLOR = {
+  green: 'text-primary',
+  red: 'text-danger',
+  gray: 'text-fg-sub',
 } as const;
 
-// 09b 결정된 이슈의 결정 내용 (결과 · 사유 · 바꾼 문장 · 고른 선택지)
+// 09b 오른쪽 칸의 결정 내용 (결과 · 누가 언제 · 사유 · 바꾼 문장 · 고른 선택지)
 const DecisionSummary = ({
   status,
   decision,
@@ -32,56 +33,39 @@ const DecisionSummary = ({
     hasRequirements;
 
   const { color, label } = STATUS[status];
-  const badge = BADGE[color === 'green' || color === 'red' ? color : 'gray'];
+  const resultColor =
+    RESULT_COLOR[color === 'green' || color === 'red' ? color : 'gray'];
 
   return (
     <section
       aria-labelledby="decision-summary-title"
-      className="flex flex-col gap-3 rounded-xl border-[1.5px] border-primary/40 bg-primary-soft px-5 py-4 leading-normal"
+      className="flex flex-col gap-3 leading-normal"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 id="decision-summary-title" className="text-[15px] font-semibold">
-          {status === 'HELD' ? '지난 결정' : '결정 결과'}
-        </h2>
-        <span
-          className={cn('rounded-md px-2 py-0.5 text-xs font-semibold', badge)}
-        >
-          {label}
-        </span>
-      </div>
-      <hr className="border-fg/10" />
-
-      <div className="flex gap-3">
-        <span className={ROW_LABEL}>결정한 사람</span>
-        <p className="text-sm">{decision.decidedBy}</p>
-      </div>
-
-      <div className="flex gap-3">
-        <span className={ROW_LABEL}>결정 날짜</span>
-        <p className="text-sm">
-          {formatMonthDay(toSeoulDate(decision.decidedAt))}
+      <h2 id="decision-summary-title" className={SECTION_HEAD}>
+        {status === 'HELD' ? '지난 결정' : '결정 결과'}
+      </h2>
+      <div className="flex flex-col gap-0.5">
+        <p className={cn('text-lg font-semibold', resultColor)}>{label}</p>
+        <p className="flex gap-2 text-xs text-fg-sub">
+          <span>{decision.decidedBy}</span>
+          <span>{formatMonthDay(toSeoulDate(decision.decidedAt))}</span>
         </p>
       </div>
 
-      <div className="flex gap-3">
-        <span className={ROW_LABEL}>사유</span>
-        <p className="min-w-0 flex-1 text-sm whitespace-pre-wrap">
-          {decision.reason || '사유 없음'}
-        </p>
-      </div>
+      <p className="text-sm whitespace-pre-wrap">
+        {decision.reason || '사유 없음'}
+      </p>
 
       {decision.changes.length > 0 && (
-        <div className="flex gap-3">
+        <div className="flex flex-col gap-1.5">
           <span className={ROW_LABEL}>바꾼 문장</span>
-          <ul className="flex min-w-0 flex-1 flex-col gap-2">
+          <ul className="flex flex-col gap-2">
             {decision.changes.map((change) => (
               <li
                 key={change.label}
-                className="flex flex-col items-start gap-1.5 rounded-lg bg-surface px-3 py-2.5 text-[13px]"
+                className="flex flex-col gap-1 rounded-lg border border-line bg-surface px-3 py-2.5 text-[13px]"
               >
-                <span className="rounded-md bg-primary-soft px-1.5 py-0.5 text-xs font-semibold text-primary">
-                  {change.label}
-                </span>
+                <span className="text-xs text-fg-sub">{change.label}</span>
                 <p className="text-fg-sub line-through">{change.beforeText}</p>
                 <p>
                   <span className="mr-2 text-fg-sub">→</span>
@@ -93,28 +77,21 @@ const DecisionSummary = ({
         </div>
       )}
 
-      {isKept && (
-        <div className="flex gap-3">
-          <span className={ROW_LABEL}>바꾼 문장</span>
-          <p className="text-[13px] text-fg-sub">없음</p>
-        </div>
-      )}
+      {isKept && <p className="text-[13px] text-fg-sub">바꾼 문장 없음</p>}
 
       {decision.appliedVersion && (
-        <div className="flex gap-3">
-          <span className={ROW_LABEL}>반영 버전</span>
-          <p className="text-sm">{decision.appliedVersion}</p>
-        </div>
+        <p className="text-[13px]">
+          <span className={cn(ROW_LABEL, 'mr-2')}>반영 버전</span>
+          {decision.appliedVersion}
+        </p>
       )}
 
       {decision.option && (
-        <div className="flex gap-3">
-          <span className={ROW_LABEL}>고른 선택지</span>
-          <p className="text-[13px]">
-            <span className="mr-2 font-medium">{decision.option.label}</span>
-            {decision.option.title}
-          </p>
-        </div>
+        <p className="text-[13px]">
+          <span className={cn(ROW_LABEL, 'mr-2')}>고른 선택지</span>
+          <span className="mr-1.5 font-medium">{decision.option.label}</span>
+          <RefText text={decision.option.title} />
+        </p>
       )}
     </section>
   );

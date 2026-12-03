@@ -4,13 +4,12 @@ import { Link, useNavigate, useParams } from 'react-router';
 import AiJudgeSection from '@/components/issue/AiJudgeSection';
 import DecisionForm from '@/components/issue/DecisionForm';
 import DecisionSummary from '@/components/issue/DecisionSummary';
-import IssueInfoPanel from '@/components/issue/IssueInfoPanel';
+import IssueMetaLine from '@/components/issue/IssueMetaLine';
 import {
   CLOSE_REASON_MESSAGE,
   DECISION_LABEL,
   DETECT_TYPE,
-  ISSUE_TYPE_LABEL,
-  SEVERITY,
+  SECTION_HEAD,
   STATUS,
   isPendingStatus,
   toConflictType,
@@ -20,7 +19,6 @@ import OpinionList from '@/components/issue/OpinionList';
 import OpinionRequestList from '@/components/issue/OpinionRequestList';
 import OpinionRequestModal from '@/components/issue/OpinionRequestModal';
 import Button from '@/components/ui/Button';
-import StatusDot from '@/components/ui/StatusDot';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import PageTop from '@/components/layout/PageTop';
@@ -38,7 +36,8 @@ import {
 } from '@/features/issue/hooks';
 import { useCurrentProject, useTeamMembers } from '@/features/team/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
-import { daysUntil, formatMonthDay } from '@/lib/date';
+import { cn } from '@/lib/cn';
+import { formatMonthDay, formatMonthDayTime } from '@/lib/date';
 
 import type { DecisionDraft } from '@/components/issue/DecisionForm';
 import type {
@@ -47,10 +46,45 @@ import type {
 } from '@/features/issue/types';
 import type { IssueOpinion } from '@/components/issue/OpinionList';
 import BackLink from '@/components/ui/BackLink';
+import RefText from '@/components/common/RefText';
+import { RefKnownContext } from '@/components/common/useRefPreview';
 
-const SECTION_TITLE = 'text-[15px] leading-normal font-semibold';
+// 쟁점의 요구사항: 두 개면 마주 보게 (서로 부딪히는 문장), 그 밖에는 위아래로
+const RequirementPair = ({
+  requirements,
+}: {
+  requirements: { requirementId: number; label: string; text: string }[];
+}) => {
+  if (requirements.length === 0) return null;
+  const isPair = requirements.length === 2;
+  return (
+    <ul
+      className={cn(
+        'flex rounded-lg border border-line text-sm leading-normal',
+        isPair ? 'items-stretch' : 'flex-col divide-y divide-line',
+      )}
+    >
+      {requirements.map((requirement, index) => (
+        <li key={requirement.requirementId} className="flex min-w-0 flex-1">
+          {isPair && index === 1 && (
+            <span aria-hidden="true" className="self-center px-1 text-fg-faint">
+              ↔
+            </span>
+          )}
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-4 py-3">
+            <span className="font-mono text-xs text-fg-sub">
+              {requirement.label}
+            </span>
+            <p>{requirement.text}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+};
 
 // 09b 이슈 상세 (관리자) · 09h · 09i (관리자 아닌 멤버: 의견 작성 · 수정)
+// 왼쪽은 읽는 칸(쟁점 · AI 참고 선택지 · 의견), 오른쪽은 할 일 칸(결정 · 의견 작성 · 결정 결과)
 // 같은 화면에서 다른 이슈로 옮기면 상세 · AI 판단 상태를 그 이슈 기준으로 새로 시작
 const IssueDetailPage = () => {
   const { issueId } = useParams();
@@ -107,19 +141,27 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
   const isPending = isPendingStatus(issue.status);
   const decisionSummary = issue.decision && (
     <DecisionSummary
+      key="summary"
       status={issue.status}
       decision={issue.decision}
       hasRequirements={issue.requirements.length > 0}
     />
   );
   const detectType = toConflictType(issue.detectType);
-  const dDay = issue.deadline ? daysUntil(issue.deadline) : null;
+  // 글 안의 R-번호 중 이 이슈에 걸린 요구사항은 서버에 다시 묻지 않음
+  const knownRefs = Object.fromEntries(
+    issue.requirements.map((requirement) => [
+      requirement.label,
+      { title: requirement.text },
+    ]),
+  );
   const opinions: IssueOpinion[] = issue.opinions.items.map((opinion) => ({
     id: opinion.opinionId,
     requestId: opinion.opinionRequestId,
     name: opinion.name,
     jobs: opinion.jobs,
-    date: formatMonthDay(opinion.answeredAt.slice(0, 10)),
+    date: formatMonthDayTime(opinion.answeredAt),
+    editedDate: opinion.editedAt ? formatMonthDayTime(opinion.editedAt) : null,
     body: opinion.body,
     isMine: opinion.editable,
   }));
@@ -195,226 +237,197 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
       },
     );
 
-  const myAnswerRow = issue.myRequest && {
-    label: '내 답변',
-    value: issue.myRequest.answered ? (
-      '보냄'
-    ) : (
-      <span className="text-conflict">
-        아직
-        {issue.myRequest.deadline &&
-          ` · ${formatMonthDay(issue.myRequest.deadline)}까지`}
-      </span>
+  // 오른쪽 결정 칸: 결정 전이면 할 일(결정 · 의견 작성), 결정 뒤면 결과. 할 일이 없으면 칸을 두지 않음
+  const canDecideHere = isAdmin && isPending && issue.permissions.canDecide;
+  const writesOpinion =
+    issue.permissions.canWriteOpinion &&
+    !!issue.myRequest &&
+    !issue.myRequest.answered &&
+    isPending;
+  const railItems = [
+    decisionSummary,
+    isAdmin &&
+      isPending &&
+      (canDecideHere ? (
+        <DecisionForm
+          key="decide"
+          requirements={issue.requirements}
+          isDeciding={decideIssue.isPending}
+          onDecide={handleDecide}
+        />
+      ) : (
+        <p key="decide" className="text-[13px] leading-normal text-fg-sub">
+          요구사항이 걸린 이슈는 기획 직무 관리자가 결정해요.
+        </p>
+      )),
+    writesOpinion && issue.myRequest && (
+      <OpinionForm
+        key="opinion"
+        request={{
+          requester: issue.myRequest.requestedBy,
+          deadline: issue.myRequest.deadline
+            ? formatMonthDay(issue.myRequest.deadline)
+            : '미정',
+          content: issue.myRequest.content ?? '',
+        }}
+        onSubmit={handleOpinionSubmit}
+        isSubmitting={writeOpinion.isPending}
+      />
     ),
-  };
+    !isPending && !issue.decision && (
+      <p key="closed" className="text-[13px] leading-normal text-fg-sub">
+        {issue.closeReason
+          ? CLOSE_REASON_MESSAGE[issue.closeReason]
+          : `${STATUS[issue.status].label}된 이슈예요.`}
+      </p>
+    ),
+  ].filter(Boolean);
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageTop gap={6}>
-        <BackLink to="/issues">이슈 · 결정</BackLink>
+    <RefKnownContext.Provider value={knownRefs}>
+      <div className="flex flex-col gap-6">
+        <PageTop gap={6}>
+          <BackLink to="/issues">이슈 · 결정</BackLink>
 
-        <div className="flex flex-col gap-4">
-          {/* 이슈 번호는 제목 앞에 흐리게 (목록 번호 칸과 같은 I-번호) */}
-          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-            <span className="mr-2 text-fg-muted">{issue.label}</span>{' '}
-            {issue.title}
-          </h1>
-          <div className="flex flex-wrap items-center gap-2.5">
-            {detectType && (
-              <StatusDot
-                color={DETECT_TYPE[detectType].color}
-                label={DETECT_TYPE[detectType].label}
-              />
-            )}
-            {issue.severity && (
-              <StatusDot
-                color={SEVERITY[issue.severity].color}
-                label={SEVERITY[issue.severity].label}
-              />
-            )}
-            <StatusDot color="gray" label={ISSUE_TYPE_LABEL[issue.issueType]} />
-            {isPending && dDay !== null && dDay <= 0 && (
-              <span className="rounded bg-conflict px-2 py-0.5 text-xs leading-normal font-medium text-on-status">
-                {dDay === 0 ? '오늘 마감' : '기한 지남'}
+          <div className="flex flex-col gap-1.5">
+            {/* 번호 옆에 유형(상호 모순 등). AI가 찾은 이슈에만 있음 */}
+            <div className="flex items-center gap-2 leading-normal">
+              <span className="font-mono text-xs text-fg-muted">
+                {issue.label}
               </span>
-            )}
-          </div>
-        </div>
-      </PageTop>
-
-      <div className="flex items-start gap-6">
-        <div className="flex min-w-0 flex-1 flex-col gap-10">
-          {/* 결정된 이슈는 어떻게 결정됐는지를 맨 위에 */}
-          {!isPending && decisionSummary}
-
-          <section className="flex flex-col gap-3">
-            <h2 className={SECTION_TITLE}>쟁점</h2>
-            {/* AI 이슈의 summary는 description(판정 이유)을 300자로 자른 것이라 전문 하나만 */}
-            {(issue.description ?? issue.summary) && (
-              <p className="text-sm leading-normal whitespace-pre-wrap">
-                {issue.description ?? issue.summary}
-              </p>
-            )}
-            {issue.quote && (
-              <div className="flex flex-col gap-1.5 rounded-lg bg-fill px-3 py-2 text-[13px] leading-normal">
-                <p>{issue.quote.text}</p>
-                {issue.quote.proposedText && (
-                  <p className="text-primary">→ {issue.quote.proposedText}</p>
-                )}
-              </div>
-            )}
-            {issue.requirements.map((requirement) => (
-              <p
-                key={requirement.requirementId}
-                className="rounded-lg bg-fill px-3 py-2 text-[13px] leading-normal"
-              >
-                {requirement.label} {requirement.text}
-              </p>
-            ))}
-          </section>
-
-          {options && (
-            <AiJudgeSection
-              status={options.status}
-              perspectives={options.perspectives}
-              options={options.items}
-              isRetrying={retryOptions.isPending}
-              onRetry={() =>
-                options.jobId !== null &&
-                retryOptions.mutate(options.jobId, { onError: showApiError })
-              }
-            />
-          )}
-
-          <section className="flex flex-col gap-4">
-            <div className="flex items-center justify-between">
-              <h2 className={SECTION_TITLE}>
-                의견 {issue.opinions.answered}/
-                {Math.max(issue.opinions.requested, issue.opinions.answered)}
-              </h2>
-              {issue.permissions.canRequestOpinion && isPending && (
-                <Button
-                  variant="outline-primary"
-                  size="sm"
-                  onClick={() => {
-                    setRequestKey(requestKey + 1);
-                    setIsRequestOpen(true);
-                  }}
-                >
-                  + 의견 요청
-                </Button>
+              {detectType && (
+                <span className="text-xs font-medium text-fg-sub">
+                  {DETECT_TYPE[detectType].label}
+                </span>
               )}
             </div>
-            {/* 요청마다 그 요청에 대한 답을 바로 아래에 (요청이 없으면 빈 안내) */}
-            {issue.opinions.requests.length > 0 ? (
-              <OpinionRequestList
-                requests={issue.opinions.requests}
-                renderAnswers={(opinionRequestId) => {
-                  const answers = opinions.filter(
-                    (opinion) => opinion.requestId === opinionRequestId,
-                  );
-                  return (
-                    answers.length > 0 && (
-                      <OpinionList
-                        opinions={answers}
-                        canEdit={isPending}
-                        onEdit={handleOpinionEdit}
-                      />
-                    )
-                  );
-                }}
-              />
-            ) : (
-              <OpinionList
-                opinions={opinions}
-                canEdit={isPending}
-                onEdit={handleOpinionEdit}
+            <h1 className="text-[26px] leading-[1.35] font-semibold tracking-[-0.02em]">
+              {issue.title}
+            </h1>
+            <IssueMetaLine
+              issue={issue}
+              isPending={isPending}
+              edit={
+                isAdmin && isPending
+                  ? {
+                      members: membersQuery.data ?? [],
+                      isSaving: updateIssue.isPending,
+                      onChange: handleUpdate,
+                    }
+                  : undefined
+              }
+            />
+          </div>
+        </PageTop>
+
+        <div className="flex items-start gap-10">
+          <div className="flex max-w-[880px] min-w-0 flex-1 flex-col gap-10">
+            <section className="flex flex-col gap-3">
+              <h2 className={SECTION_HEAD}>쟁점</h2>
+              {/* AI 이슈의 summary는 description(판정 이유)을 300자로 자른 것이라 전문 하나만 */}
+              {(issue.description ?? issue.summary) && (
+                <p className="text-[15px] leading-[1.6] whitespace-pre-wrap">
+                  <RefText text={issue.description ?? issue.summary ?? ''} />
+                </p>
+              )}
+              {issue.quote && (
+                <div className="flex flex-col gap-1 border-l-2 border-fg pl-3 text-sm leading-normal">
+                  <p>{issue.quote.text}</p>
+                  {issue.quote.proposedText && (
+                    <p className="text-primary">→ {issue.quote.proposedText}</p>
+                  )}
+                </div>
+              )}
+              <RequirementPair requirements={issue.requirements} />
+            </section>
+
+            {options && (
+              <AiJudgeSection
+                status={options.status}
+                perspectives={options.perspectives}
+                myJobs={team.jobs}
+                options={options.items}
+                isRetrying={retryOptions.isPending}
+                onRetry={() =>
+                  options.jobId !== null &&
+                  retryOptions.mutate(options.jobId, { onError: showApiError })
+                }
               />
             )}
-          </section>
 
-          {/* 의견 요청을 받은 멤버만, 보내기 전까지 */}
-          {issue.permissions.canWriteOpinion &&
-            issue.myRequest &&
-            !issue.myRequest.answered &&
-            isPending && (
-              <OpinionForm
-                request={{
-                  requester: issue.myRequest.requestedBy,
-                  deadline: issue.myRequest.deadline
-                    ? formatMonthDay(issue.myRequest.deadline)
-                    : '미정',
-                  content: issue.myRequest.content ?? '',
-                }}
-                onSubmit={handleOpinionSubmit}
-                isSubmitting={writeOpinion.isPending}
-              />
-            )}
+            <section className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between">
+                <h2 className={SECTION_HEAD}>
+                  의견 {issue.opinions.answered}/
+                  {Math.max(issue.opinions.requested, issue.opinions.answered)}
+                </h2>
+                {issue.permissions.canRequestOpinion && isPending && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setRequestKey(requestKey + 1);
+                      setIsRequestOpen(true);
+                    }}
+                  >
+                    + 의견 요청
+                  </Button>
+                )}
+              </div>
+              {/* 요청마다 그 요청에 대한 답을 바로 아래에 (요청이 없으면 빈 안내) */}
+              {issue.opinions.requests.length > 0 ? (
+                <OpinionRequestList
+                  requests={issue.opinions.requests}
+                  renderAnswers={(opinionRequestId) => {
+                    const answers = opinions.filter(
+                      (opinion) => opinion.requestId === opinionRequestId,
+                    );
+                    return (
+                      answers.length > 0 && (
+                        <OpinionList
+                          isNested
+                          opinions={answers}
+                          canEdit={isPending}
+                          onEdit={handleOpinionEdit}
+                        />
+                      )
+                    );
+                  }}
+                />
+              ) : (
+                <OpinionList
+                  opinions={opinions}
+                  canEdit={isPending}
+                  onEdit={handleOpinionEdit}
+                />
+              )}
+            </section>
+          </div>
 
-          {/* 보류한 이슈는 다시 결정하니 결정 칸 바로 위에 지난 결정 */}
-          {isPending && decisionSummary}
-
-          {isAdmin &&
-            isPending &&
-            (issue.permissions.canDecide ? (
-              <DecisionForm
-                requirements={issue.requirements}
-                isDeciding={decideIssue.isPending}
-                onDecide={handleDecide}
-              />
-            ) : (
-              <p className="rounded-xl bg-subtle px-4 py-3.5 text-[13px] leading-normal text-fg-sub">
-                요구사항이 걸린 이슈는 기획 직무 관리자가 결정해요.
-              </p>
-            ))}
-
-          {!isPending && !issue.decision && (
-            <p className="rounded-xl bg-subtle px-4 py-3.5 text-[13px] leading-normal text-fg-sub">
-              {issue.closeReason
-                ? CLOSE_REASON_MESSAGE[issue.closeReason]
-                : `${STATUS[issue.status].label}된 이슈예요.`}
-            </p>
+          {/* 고정된 윗부분 바로 아래(+24px)에 붙어 따라옴 */}
+          {railItems.length > 0 && (
+            <aside
+              aria-label={isPending ? '결정' : '결정 결과'}
+              className="sticky top-[calc(var(--page-sticky-top)+var(--page-top-height,0px)+1.5rem)] flex w-[340px] shrink-0 flex-col gap-6 border-l border-line pl-8 [&>*+*]:border-t [&>*+*]:border-line [&>*+*]:pt-6"
+            >
+              {railItems}
+            </aside>
           )}
         </div>
 
-        {/* 고정된 윗부분 바로 아래(+24px)에 붙어 따라옴 */}
-        <div className="sticky top-[calc(var(--page-sticky-top)+var(--page-top-height,0px)+1.5rem)] w-[300px] shrink-0">
-          <IssueInfoPanel
-            issue={issue}
-            opinionRow={
-              isAdmin
-                ? {
-                    label: '요청한 의견',
-                    // 1/3만 쓰면 날짜처럼 읽혀 문장으로
-                    value: `${issue.opinions.requested}명 중 ${issue.opinions.answered}명 답변`,
-                  }
-                : (myAnswerRow ?? undefined)
-            }
-            edit={
-              isAdmin && isPending
-                ? {
-                    members: membersQuery.data ?? [],
-                    isSaving: updateIssue.isPending,
-                    onChange: handleUpdate,
-                  }
-                : undefined
-            }
-          />
-        </div>
+        <OpinionRequestModal
+          // 열 때마다 입력을 새로 시작 (창은 닫기만 하고 지우지 않아야 토스트 위치가 따라감)
+          key={requestKey}
+          isOpen={isRequestOpen}
+          issueTitle={issue.title}
+          issueDeadline={issue.deadline}
+          candidates={candidatesQuery.data}
+          isSubmitting={requestOpinions.isPending}
+          onClose={() => setIsRequestOpen(false)}
+          onSubmit={handleRequest}
+        />
       </div>
-
-      <OpinionRequestModal
-        // 열 때마다 입력을 새로 시작 (창은 닫기만 하고 지우지 않아야 토스트 위치가 따라감)
-        key={requestKey}
-        isOpen={isRequestOpen}
-        issueTitle={issue.title}
-        issueDeadline={issue.deadline}
-        candidates={candidatesQuery.data}
-        isSubmitting={requestOpinions.isPending}
-        onClose={() => setIsRequestOpen(false)}
-        onSubmit={handleRequest}
-      />
-    </div>
+    </RefKnownContext.Provider>
   );
 };
 

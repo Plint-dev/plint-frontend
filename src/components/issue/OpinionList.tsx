@@ -7,6 +7,7 @@ import Textarea from '@/components/ui/Textarea';
 import { cn } from '@/lib/cn';
 
 import type { Job } from '@/types/code';
+import RefText from '@/components/common/RefText';
 
 // 화면에 보여 줄 의견 한 개 (ISS-03 의견을 옮겨 담음)
 export interface IssueOpinion {
@@ -15,8 +16,10 @@ export interface IssueOpinion {
   requestId: number;
   name: string;
   jobs: Job[];
-  // M/D
+  // M/D HH:mm (처음 보낸 시각)
   date: string;
+  // 고친 시각 M/D HH:mm (고친 적 없으면 null)
+  editedDate: string | null;
   body: string;
   // 내 의견이고 아직 결정 전이면 고칠 수 있음
   isMine: boolean;
@@ -28,10 +31,17 @@ interface OpinionListProps {
   canEdit: boolean;
   // 저장에 성공하면 편집을 닫음 (실패하면 고친 글을 그대로 둠)
   onEdit: (id: number, body: string) => Promise<unknown>;
+  // 요청 아래 들여 쓴 답이면 줄마다 선 없이
+  isNested?: boolean;
 }
 
-// 09b 의견 목록 · 09i 내 의견 수정
-const OpinionList = ({ opinions, canEdit, onEdit }: OpinionListProps) => {
+// 09b 의견 목록 (요청 아래 선으로 이어지는 기록) · 09i 내 의견 수정
+const OpinionList = ({
+  opinions,
+  canEdit,
+  onEdit,
+  isNested = false,
+}: OpinionListProps) => {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
@@ -62,27 +72,49 @@ const OpinionList = ({ opinions, canEdit, onEdit }: OpinionListProps) => {
 
   if (opinions.length === 0) {
     return (
-      <p className="text-[13px] leading-normal text-fg-sub">
+      <p className="border-t border-line py-4 text-[13px] leading-normal text-fg-sub">
         아직 도착한 의견이 없어요.
       </p>
     );
   }
 
   return (
-    <ul className="flex flex-col gap-4">
+    <ul className="flex flex-col">
       {opinions.map((opinion) => (
-        <li key={opinion.id} className="flex gap-2.5">
+        <li
+          key={opinion.id}
+          className={cn(
+            'flex gap-3',
+            isNested ? 'py-2.5' : 'border-b border-line py-3.5',
+          )}
+        >
           <Avatar name={opinion.name} />
           <div className="flex min-w-0 flex-1 flex-col gap-1 leading-normal">
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="font-semibold">{opinion.name}</span>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-[13px] font-semibold">{opinion.name}</span>
               <span
                 className={cn(
                   'flex-1',
                   opinion.isMine ? 'font-semibold' : 'text-fg-muted',
                 )}
               >
-                {memberJobLabel(opinion)} · {opinion.date}
+                {memberJobLabel(opinion)}
+                {/* 고쳤으면 고친 시각을 보여 주고, 처음 보낸 시각은 올리면 보임 */}
+                <span
+                  className="ml-2"
+                  title={
+                    opinion.editedDate
+                      ? `처음 보낸 시각 ${opinion.date}`
+                      : undefined
+                  }
+                >
+                  {opinion.editedDate ?? opinion.date}
+                </span>
+                {opinion.editedDate && (
+                  <span className="ml-1.5 font-normal text-fg-muted">
+                    (수정됨)
+                  </span>
+                )}
               </span>
               {opinion.isMine && canEdit && editingId !== opinion.id && (
                 <button
@@ -124,7 +156,9 @@ const OpinionList = ({ opinions, canEdit, onEdit }: OpinionListProps) => {
                 </div>
               </div>
             ) : (
-              <p className="text-[13px] whitespace-pre-line">{opinion.body}</p>
+              <p className="text-sm whitespace-pre-line">
+                <RefText text={opinion.body} />
+              </p>
             )}
           </div>
         </li>

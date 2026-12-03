@@ -120,3 +120,7 @@ export const requesterLabel = ({
   requester.kind === 'MEMBER'
     ? (requester.name ?? '-')
     : SOURCE_LABEL[requester.kind];
+
+// 09b 이슈 상세의 장 제목 (쟁점 · AI 참고 선택지 · 의견 · 수정안): 작고 흐리게, 내용이 먼저 보이게
+export const SECTION_HEAD =
+  'text-xs leading-normal font-semibold tracking-[0.03em] text-fg-sub';

@@ -124,6 +124,8 @@ export interface IssueOpinionItem {
   jobs: Job[];
   body: string;
   answeredAt: string;
+  // 고친 시각 (고친 적 없으면 null)
+  editedAt: string | null;
   // 내 의견이고 아직 결정 전
   editable: boolean;
 }

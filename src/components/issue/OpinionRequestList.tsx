@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 
-import { formatMonthDay } from '@/lib/date';
-import { cn } from '@/lib/cn';
+import Avatar from '@/components/ui/Avatar';
+import { formatMonthDayTime } from '@/lib/date';
 
 import type { IssueOpinionRequest } from '@/features/issue/types';
+import RefText from '@/components/common/RefText';
 
 interface OpinionRequestListProps {
   requests: IssueOpinionRequest[];
@@ -11,60 +12,56 @@ interface OpinionRequestListProps {
   renderAnswers: (opinionRequestId: number) => ReactNode;
 }
 
-const answeredCount = (request: IssueOpinionRequest) =>
-  request.recipients.filter((recipient) => recipient.answered).length;
-
-// 의견 스레드: 요청(누가 무엇을 물었는지 · 요청 대상마다 답했는지) 아래에 그 요청의 답 (팀 멤버 누구나)
+// 의견 기록: 요청(누가 무엇을 물었는지) 다음에 그 요청의 답을 시간 순으로 (팀 멤버 누구나)
+// 답한 사람은 답에서 보이니, 아직 답하지 않은 사람만 요청 아래에 적음
 const OpinionRequestList = ({
   requests,
   renderAnswers,
 }: OpinionRequestListProps) => (
-  <ul aria-label="의견 요청" className="flex flex-col gap-6">
-    {requests.map((request) => (
-      <li key={request.opinionRequestId} className="flex flex-col gap-3">
-        <div className="flex flex-col gap-2 rounded-[10px] bg-subtle px-4 py-3 text-[13px] leading-normal">
-          <p className="text-xs text-fg-sub">
-            <span className="font-semibold text-fg">{request.requestedBy}</span>{' '}
-            님이 요청 · {formatMonthDay(request.requestedAt.slice(0, 10))}
-          </p>
-          <p className="whitespace-pre-line">{request.content}</p>
-          {/* 요청 대상: 칸 이름을 붙여 요청한 사람과 헷갈리지 않게. 답했으면 ✓, 아직이면 흐리게 */}
-          <div className="flex items-center gap-3 border-t border-line pt-2 text-xs">
-            <span className="shrink-0 text-fg-sub">요청 대상</span>
-            <ul className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-              {request.recipients.map((recipient) => (
-                <li
-                  key={recipient.userId}
-                  className={cn(
-                    'flex items-center gap-1',
-                    recipient.answered
-                      ? 'font-medium text-fg'
-                      : 'text-fg-faint',
-                  )}
-                >
-                  {recipient.name}
-                  {recipient.answered && (
-                    <span aria-hidden="true" className="text-primary">
-                      ✓
-                    </span>
-                  )}
-                  <span className="sr-only">
-                    {recipient.answered ? '답변 완료' : '답변 전'}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <span className="shrink-0 text-fg-sub">
-              {request.recipients.length}명 중 {answeredCount(request)}명 답변
-            </span>
+  <ul aria-label="의견 요청" className="flex flex-col border-t border-line">
+    {requests.map((request) => {
+      const answers = renderAnswers(request.opinionRequestId);
+      const waiting = request.recipients.filter(
+        (recipient) => !recipient.answered,
+      );
+      return (
+        <li
+          key={request.opinionRequestId}
+          className="flex flex-col border-b border-line pb-1"
+        >
+          <div className="flex gap-3 py-3.5 leading-normal">
+            <Avatar
+              name={request.requestedBy}
+              className="bg-fg text-on-status"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <p className="flex items-center gap-2 text-[13px]">
+                <span className="font-semibold">{request.requestedBy}</span>
+                <span className="text-xs text-fg-muted">의견 요청</span>
+                <span className="text-xs text-fg-muted">
+                  {formatMonthDayTime(request.requestedAt)}
+                </span>
+              </p>
+              <p className="text-sm whitespace-pre-line">
+                <RefText text={request.content} />
+              </p>
+              {waiting.length > 0 && (
+                <p className="text-xs text-fg-sub">
+                  {waiting.map((recipient) => recipient.name).join(', ')} 님이
+                  아직 답하지 않았어요
+                </p>
+              )}
+            </div>
           </div>
-        </div>
-        {/* 답은 요청 왼쪽 선에 이어 들여 씀 */}
-        <div className="ml-4 border-l-2 border-line pl-4 empty:hidden">
-          {renderAnswers(request.opinionRequestId)}
-        </div>
-      </li>
-    ))}
+          {/* 답은 요청 아래로 들여 쓰고 왼쪽 선으로 이어서, 어느 요청의 답인지 보이게 */}
+          {answers && (
+            <div className="mb-3 ml-3.5 border-l-2 border-line pl-6">
+              {answers}
+            </div>
+          )}
+        </li>
+      );
+    })}
   </ul>
 );
 

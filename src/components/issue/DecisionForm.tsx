@@ -7,6 +7,7 @@ import Dropdown from '@/components/ui/Dropdown';
 import DropdownItem from '@/components/ui/DropdownItem';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/Textarea';
+import { SECTION_HEAD } from '@/components/issue/issueLabels';
 
 import type { DecisionResult } from '@/features/issue/types';
 
@@ -30,9 +31,7 @@ interface DecisionFormProps {
   onDecide: (draft: DecisionDraft) => void;
 }
 
-const SECTION_TITLE = 'text-[15px] leading-normal font-semibold';
-
-// 09b 수정안 · 결정 사유 · 보류 / 반려 / 승인 (결정할 수 있는 관리자만)
+// 09b 오른쪽 결정 칸: 수정안 · 결정 사유 · 승인 / 보류 · 반려 (결정할 수 있는 관리자만)
 const DecisionForm = ({
   requirements,
   isDeciding,
@@ -86,12 +85,12 @@ const DecisionForm = ({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {target && (
-        <section className="flex flex-col gap-3">
-          <h2 className={SECTION_TITLE}>수정안</h2>
-          <div className="flex flex-col gap-2 rounded-xl bg-subtle p-4 leading-normal">
-            <div className="flex items-center justify-between">
+        <section className="flex flex-col gap-2.5">
+          <h2 className={SECTION_HEAD}>수정안</h2>
+          <div className="flex flex-col gap-1 rounded-lg border border-line bg-surface px-3 py-2.5 leading-normal">
+            <div className="flex items-center justify-between gap-2">
               <p className="text-xs text-fg-sub">지금 문장</p>
               {requirements.length > 1 && (
                 <Dropdown
@@ -120,19 +119,21 @@ const DecisionForm = ({
                 </Dropdown>
               )}
             </div>
-            <p className="text-sm">
-              <span className="mr-2">{target.label}</span>
+            <p className="text-[13px]">
+              <span className="mr-2 font-mono text-xs text-fg-sub">
+                {target.label}
+              </span>
               {target.text}
             </p>
-            <div className="mt-3">
-              <Input
-                ref={afterRef}
-                label="바꾼 문장"
-                isRequired
-                value={afterText}
-                onChange={(event) => setAfterText(event.target.value)}
-              />
-            </div>
+          </div>
+          <div className="mt-1">
+            <Input
+              ref={afterRef}
+              label="바꾼 문장"
+              isRequired
+              value={afterText}
+              onChange={(event) => setAfterText(event.target.value)}
+            />
           </div>
         </section>
       )}
@@ -145,31 +146,37 @@ const DecisionForm = ({
         onChange={(event) => setReason(event.target.value)}
       />
 
-      <div className="flex justify-end gap-2">
-        <Button
-          variant="secondary"
-          size="lg"
-          disabled={isDeciding || !hasReason}
-          onClick={() => decide('HELD')}
-        >
-          보류
-        </Button>
-        <Button
-          variant="secondary"
-          size="lg"
-          disabled={isDeciding || !hasReason}
-          onClick={() => decide('REJECTED')}
-        >
-          반려
-        </Button>
+      {/* 승인을 가장 크게, 보류 · 반려는 아래에 반씩 */}
+      <div className="flex flex-col gap-2">
         <Button
           size="lg"
+          className="w-full"
           isLoading={isDeciding}
           disabled={!canApprove}
           onClick={() => decide('APPROVED')}
         >
           승인
         </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="lg"
+            className="flex-1"
+            disabled={isDeciding || !hasReason}
+            onClick={() => decide('HELD')}
+          >
+            보류
+          </Button>
+          <Button
+            variant="outline"
+            size="lg"
+            className="flex-1"
+            disabled={isDeciding || !hasReason}
+            onClick={() => decide('REJECTED')}
+          >
+            반려
+          </Button>
+        </div>
       </div>
 
       {target && (
