@@ -13,6 +13,7 @@ import DropdownDivider from '@/components/ui/DropdownDivider';
 import DropdownItem from '@/components/ui/DropdownItem';
 import { formatMonthDay } from '@/lib/date';
 import { FIELD_LABEL } from '@/types/code';
+import RefCode from '@/components/common/RefCode';
 
 import type {
   RequirementDetail,
@@ -125,8 +126,10 @@ const RequirementDetailPanel = ({
         {detail?.decision && (
           <>
             <Row label="결정">
-              {detail.decision.label} ·{' '}
-              {formatMonthDay(detail.decision.decidedAt)}
+              <RefCode label={detail.decision.label} />
+              <span className="ml-2">
+                {formatMonthDay(detail.decision.decidedAt)}
+              </span>
             </Row>
             <Row label="사유">{detail.decision.reason}</Row>
           </>

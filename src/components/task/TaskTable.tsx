@@ -6,6 +6,7 @@ import {
 import StatusDot from '@/components/ui/StatusDot';
 import { cn } from '@/lib/cn';
 import { JOB_LABEL } from '@/types/code';
+import RefCode from '@/components/common/RefCode';
 
 import type {
   TaskGroup,
@@ -170,7 +171,11 @@ const TaskTable = ({
                   {requirement ? (
                     <span className="flex items-center gap-2.5">
                       <span className="shrink-0 rounded-md bg-surface px-2 py-0.5 text-xs font-semibold text-primary">
-                        {requirement.label}
+                        <RefCode
+                          label={requirement.label}
+                          preview={{ title: requirement.text }}
+                          className="font-sans no-underline"
+                        />
                       </span>
                       <span className="truncate font-semibold">
                         {requirement.text}
