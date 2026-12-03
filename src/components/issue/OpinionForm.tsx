@@ -2,6 +2,8 @@ import { useState } from 'react';
 
 import Button from '@/components/ui/Button';
 import Textarea from '@/components/ui/Textarea';
+import { SECTION_HEAD } from '@/components/issue/issueLabels';
+import RefText from '@/components/common/RefText';
 
 interface OpinionFormProps {
   request: { requester: string; deadline: string; content: string };
@@ -10,7 +12,7 @@ interface OpinionFormProps {
   isSubmitting?: boolean;
 }
 
-// 09h 의견 작성 (의견 요청을 받은 사람만)
+// 09h 오른쪽 칸의 의견 작성 (의견 요청을 받은 사람만)
 const OpinionForm = ({
   request,
   onSubmit,
@@ -28,17 +30,19 @@ const OpinionForm = ({
   };
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-[15px] leading-normal font-semibold">의견 작성</h2>
-      <div className="flex flex-col gap-3 rounded-xl bg-subtle p-4 leading-normal">
-        <div className="flex flex-col gap-1">
+    <section className="flex flex-col gap-2.5 leading-normal">
+      <h2 className={SECTION_HEAD}>의견 작성</h2>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1 rounded-lg border border-line bg-surface px-3 py-2.5">
           <p className="text-[13px] text-fg-sub">
             {request.requester} 님 요청
             <span className="ml-2 font-medium text-conflict">
               {request.deadline}까지
             </span>
           </p>
-          <p className="text-sm">{request.content}</p>
+          <p className="text-sm">
+            <RefText text={request.content} />
+          </p>
         </div>
         <Textarea
           variant="dialog"
@@ -53,7 +57,7 @@ const OpinionForm = ({
         />
         <Button
           size="lg"
-          className="self-end"
+          className="w-full"
           isLoading={isSubmitting}
           onClick={handleSubmit}
         >

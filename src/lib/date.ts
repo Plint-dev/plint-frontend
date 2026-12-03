@@ -28,6 +28,17 @@ export const formatMonthDay = (date: string) => {
   return `${month}/${day}`;
 };
 
+// 시각(오프셋 포함) → 서울 기준 "12/3 14:05"
+export const formatMonthDayTime = (dateTime: string) => {
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Seoul',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(dateTime));
+  return `${formatMonthDay(toSeoulDate(dateTime))} ${time}`;
+};
+
 // 서버 날짜(YYYY-MM-DD, 서울 기준) → 요일 한 글자 (월 ~ 일)
 export const formatWeekdayKo = (date: string) =>
   new Intl.DateTimeFormat('ko-KR', {
