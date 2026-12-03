@@ -3,6 +3,11 @@ import Dropdown from '@/components/ui/Dropdown';
 import DropdownItem from '@/components/ui/DropdownItem';
 import { memberOptionLabel } from '@/components/issue/issueLabels';
 import { cn } from '@/lib/cn';
+import {
+  META_FIELD as FIELD,
+  META_LABEL as FIELD_LABEL,
+  META_TRIGGER as EDIT_TRIGGER,
+} from '@/components/ui/metaField';
 import { addDaysFromToday, daysUntil, formatMonthDay } from '@/lib/date';
 
 import type { IssueDetail, IssueUpdateRequest } from '@/features/issue/types';
@@ -22,15 +27,6 @@ interface IssueMetaLineProps {
 
 // 결정 기한은 오늘(서울)부터 2주 안에서 고름. 지금 기한이 그 밖이면 맨 앞에 둠
 const DEADLINE_DAYS = 14;
-
-// 이름표 + 값 한 칸. 바꿀 수 있으면 테두리 있는 버튼, 아니면 글자만
-const FIELD =
-  'inline-flex h-8 items-center gap-2 rounded-md px-2.5 text-[13px] leading-none';
-const EDIT_TRIGGER = cn(
-  FIELD,
-  'cursor-pointer border border-line bg-surface hover:border-border-strong hover:bg-subtle disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-);
-const FIELD_LABEL = 'text-xs text-fg-sub';
 
 const deadlineText = (deadline: string | null) => {
   if (!deadline) return { text: '미정', isUrgent: false };

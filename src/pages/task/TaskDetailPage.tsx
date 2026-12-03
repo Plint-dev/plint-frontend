@@ -29,14 +29,14 @@ import { useCurrentProject, useTeamMembers } from '@/features/team/hooks';
 
 import type { TaskMemberOption } from '@/components/task/TaskCreatePanel';
 import BackLink from '@/components/ui/BackLink';
+import { META_LABEL, META_TRIGGER } from '@/components/ui/metaField';
+import { SECTION_HEAD } from '@/components/issue/issueLabels';
 import type {
   GithubConnectRequest,
   TaskPatchRequest,
   TaskPullRequest,
   TaskStatus,
 } from '@/features/task/types';
-
-const SECTION_TITLE = 'text-[15px] leading-normal font-semibold';
 
 // 11a 태스크 상세 · 11b 상태 바꾸기 · 11d 세부 작업 · 11e GitHub 연결 전
 const TaskDetailPage = () => {
@@ -179,21 +179,27 @@ const TaskDetailPage = () => {
         <PageTop gap={6}>
           <BackLink to="/tasks">태스크</BackLink>
 
-          <div className="flex flex-col gap-4">
-            <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-              {task.label} {task.title}
+          <div className="flex flex-col gap-1.5">
+            <span className="font-mono text-xs leading-normal text-fg-muted">
+              {task.label}
+            </span>
+            <h1 className="text-[26px] leading-[1.35] font-semibold tracking-[-0.02em]">
+              {task.title}
             </h1>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-2 text-sm leading-normal">
               <Dropdown
                 triggerLabel={`상태, 현재 ${TASK_STATUS[task.status].label}`}
-                triggerClassName="flex cursor-pointer items-center gap-1.5 rounded-md border border-transparent px-1.5 py-0.5 hover:border-border-strong aria-expanded:border-fg"
+                triggerClassName={META_TRIGGER}
                 trigger={
                   <>
+                    <span className={META_LABEL}>상태</span>
                     <StatusDot
                       color={TASK_STATUS[task.status].color}
                       label={TASK_STATUS[task.status].label}
                     />
-                    <ArrowDownIcon size={10} className="text-fg-sub" />
+                    <span className="text-fg-muted">
+                      <ArrowDownIcon size={10} />
+                    </span>
                   </>
                 }
               >
@@ -217,16 +223,22 @@ const TaskDetailPage = () => {
                 ))}
               </Dropdown>
               {task.changedByDecision && (
-                <StatusDot color="yellow" label="결정으로 변경됨" />
+                <span className="ml-2 text-[13px]">
+                  <StatusDot color="yellow" label="결정으로 변경됨" />
+                </span>
               )}
-              {task.blocked && <StatusDot color="orange" label="막힘" />}
+              {task.blocked && (
+                <span className="ml-2 text-[13px]">
+                  <StatusDot color="orange" label="막힘" />
+                </span>
+              )}
             </div>
           </div>
         </PageTop>
 
         {(task.requirement || task.decision) && (
           <section className="flex flex-col gap-3">
-            <h2 className={SECTION_TITLE}>연결 요구사항·결정</h2>
+            <h2 className={SECTION_HEAD}>연결 요구사항·결정</h2>
             <dl className="flex flex-col gap-2 rounded-xl bg-subtle px-4 py-3.5 text-[13px] leading-normal">
               {task.requirement && (
                 <div className="flex items-center gap-3">
@@ -258,7 +270,7 @@ const TaskDetailPage = () => {
           {isGithubConnected ? (
             <>
               <div className="flex items-center justify-between gap-3">
-                <h2 className={SECTION_TITLE}>
+                <h2 className={SECTION_HEAD}>
                   GitHub · PR{' '}
                   <span className="font-normal text-fg-muted">
                     {pullRequests.length}
@@ -321,7 +333,7 @@ const TaskDetailPage = () => {
             </>
           ) : (
             <>
-              <h2 className={SECTION_TITLE}>GitHub</h2>
+              <h2 className={SECTION_HEAD}>GitHub</h2>
               <div className="flex flex-col items-center gap-4 rounded-xl bg-subtle px-6 py-10 leading-normal">
                 <p className="text-sm font-semibold">
                   GitHub가 아직 연결되지 않았어요
