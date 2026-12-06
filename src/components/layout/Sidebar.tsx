@@ -196,8 +196,8 @@ const Sidebar = ({
               className={cn(
                 'flex flex-col gap-0.5',
                 // 묶음 사이 간격. 홈 바로 아래는 간격만, 그 뒤 묶음은 위에 구분선
-                index > 0 && 'mt-3 pt-1',
-                index > 1 && 'border-t border-sidebar-line',
+                index === 1 && 'mt-1.5',
+                index > 1 && 'mt-3 border-t border-sidebar-line pt-1',
               )}
             >
               {group.label && (
