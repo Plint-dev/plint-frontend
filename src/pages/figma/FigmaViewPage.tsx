@@ -161,7 +161,7 @@ const FigmaViewPage = () => {
         isOpen={isDeleteOpen}
         type="danger"
         title="링크를 삭제할까요?"
-        description="Plint 목록에서만 빠지고 피그마 파일은 그대로예요."
+        description="목록에서만 빠지고, 피그마 파일은 Figma에서 지워지지 않아요."
         confirmLabel="삭제"
         isConfirmDisabled={deleteLink.isPending}
         onConfirm={() => void handleDelete()}
