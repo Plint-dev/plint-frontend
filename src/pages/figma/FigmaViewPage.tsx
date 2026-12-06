@@ -107,10 +107,16 @@ const FigmaViewPage = () => {
                   <span aria-hidden>·</span>
                 </>
               )}
-              <span>
-                {link.createdByName} ·{' '}
-                {formatMonthDay(toSeoulDate(link.createdAt))} 등록
-              </span>
+              <span>{formatMonthDay(toSeoulDate(link.createdAt))} 등록</span>
+              {link.figmaEditedAt && (
+                <>
+                  <span aria-hidden>·</span>
+                  <span>
+                    {formatMonthDay(toSeoulDate(link.figmaEditedAt))} 마지막
+                    편집
+                  </span>
+                </>
+              )}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">

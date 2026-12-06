@@ -23,6 +23,8 @@ export interface FigmaLink {
   createdById: number;
   createdByName: string;
   createdAt: string;
+  // 피그마 파일을 마지막으로 편집한 시각 (못 읽었으면 null)
+  figmaEditedAt: string | null;
   // 이름 바꾸기 · 삭제 가능 (추가한 사람 또는 팀 관리자)
   editable: boolean;
 }
