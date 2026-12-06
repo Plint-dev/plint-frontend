@@ -197,7 +197,7 @@ const Sidebar = ({
                 'flex flex-col gap-0.5',
                 // 묶음 사이는 구분선 없이 간격만 (홈 바로 아래는 조금 좁게)
                 index === 1 && 'mt-1.5',
-                index > 1 && 'mt-4',
+                index > 1 && 'mt-2.5',
               )}
             >
               {group.label && (
