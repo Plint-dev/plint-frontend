@@ -110,15 +110,10 @@ const FigmaListPage = () => {
   return (
     <div className="flex flex-col gap-6">
       <PageTop gap={6}>
-        <div className="flex items-end justify-between gap-4">
-          <div className="flex flex-col gap-1.5 leading-normal">
-            <h1 className="text-[26px] font-semibold tracking-[-0.02em]">
-              Figma
-            </h1>
-            <p className="text-sm text-fg-sub">
-              팀이 쓰는 피그마 화면을 모아 두고, Plint 안에서 바로 열어 봐요.
-            </p>
-          </div>
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
+            Figma
+          </h1>
           <CreateButton disabled={projectId === undefined} onClick={openAdd}>
             링크 추가
           </CreateButton>
