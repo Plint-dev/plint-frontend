@@ -103,6 +103,21 @@ const FigmaLinkAddModal = ({
           </button>
         </div>
 
+        <Input
+          variant="dialog"
+          label="이름"
+          hint={
+            !isNameEdited && fileName ? '링크에서 자동으로 채웠어요' : undefined
+          }
+          placeholder="목록에 보일 이름"
+          maxLength={100}
+          value={shownName}
+          onChange={(event) => {
+            setIsNameEdited(true);
+            setName(event.target.value);
+          }}
+        />
+
         <div className="flex flex-col gap-2">
           <Input
             variant="dialog"
@@ -131,21 +146,6 @@ const FigmaLinkAddModal = ({
             />
           )}
         </div>
-
-        <Input
-          variant="dialog"
-          label="이름"
-          hint={
-            !isNameEdited && fileName ? '링크에서 자동으로 채웠어요' : undefined
-          }
-          placeholder="목록에 보일 이름"
-          maxLength={100}
-          value={shownName}
-          onChange={(event) => {
-            setIsNameEdited(true);
-            setName(event.target.value);
-          }}
-        />
 
         <p className="flex gap-2 rounded-lg bg-primary-soft px-3 py-2.5 text-[13px] leading-normal text-fg">
           <span aria-hidden className="text-primary">
@@ -214,7 +214,7 @@ const PreviewResult = ({
       <>
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="truncate text-sm font-semibold">{fileName}</p>
-          <p className="text-xs text-fg-sub">{kindLabel}</p>
+          <KindBadge label={kindLabel} />
         </div>
         <p className="shrink-0 text-xs font-medium text-success">✓ 확인됨</p>
       </>
@@ -223,14 +223,22 @@ const PreviewResult = ({
       <>
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="text-sm font-semibold">비공개 파일</p>
-          <p className="text-xs text-fg-sub">
-            {kindLabel} · 공유를 바꾼 뒤 다시 확인해 주세요
+          <p className="flex items-center gap-1.5 text-xs text-fg-sub">
+            <KindBadge label={kindLabel} />
+            공유를 바꾼 뒤 다시 확인해 주세요
           </p>
         </div>
         <RetryButton onClick={onRetry} />
       </>
     )}
   </div>
+);
+
+// 종류(디자인 · 프로토타입 · FigJam) 라벨. 목록 카드와 같은 모양
+const KindBadge = ({ label }: { label: string }) => (
+  <span className="w-fit shrink-0 rounded-md border border-line bg-surface px-1.5 text-[11px] leading-[18px] font-medium text-fg">
+    {label}
+  </span>
 );
 
 const RetryButton = ({ onClick }: { onClick: () => void }) => (
