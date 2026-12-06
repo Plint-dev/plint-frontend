@@ -12,7 +12,7 @@ import { useFigmaPreview } from '@/features/figma/hooks';
 import { getErrorMessage } from '@/lib/apiError';
 
 export const FIGMA_URL_ERROR =
-  '피그마 파일 링크를 넣어 주세요 (디자인 · 프로토타입 · FigJam)';
+  '피그마 파일 링크를 넣어 주세요 (디자인 / 프로토타입 / FigJam 가능)';
 
 interface FigmaLinkAddModalProps {
   projectId: number | undefined;
@@ -194,7 +194,7 @@ const PreviewResult = ({
     {/* 작은 미리보기는 받아 온 썸네일이 있을 때만 */}
     {!isChecking && thumbnailUrl && (
       <div className="h-12 w-[72px] shrink-0 overflow-hidden rounded-md bg-secondary">
-        <img src={thumbnailUrl} alt="" className="size-full object-cover" />
+        <img src={thumbnailUrl} alt="" className="size-full object-cover object-top" />
       </div>
     )}
     {isChecking ? (
