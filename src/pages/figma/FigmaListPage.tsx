@@ -82,7 +82,7 @@ const FigmaListPage = () => {
   const allLinks = listQuery.data?.links;
   // 추가한 사람 목록: 나를 맨 앞에, 나머지는 이름순
   const creatorOptions = [
-    { value: 'ALL', label: '추가한 사람: 전체' },
+    { value: 'ALL', label: '모든 사람' },
     ...[
       ...new Map(
         (allLinks ?? []).map((link) => [link.createdById, link.createdByName]),
@@ -95,7 +95,7 @@ const FigmaListPage = () => {
       )
       .map(([id, name]) => ({
         value: String(id),
-        label: `추가한 사람: ${id === me.id ? `${name} (나)` : name}`,
+        label: id === me.id ? `${name} (나)` : name,
       })),
   ];
   const byCreator = allLinks?.filter(
