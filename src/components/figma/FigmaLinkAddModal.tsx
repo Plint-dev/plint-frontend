@@ -151,7 +151,7 @@ const FigmaLinkAddModal = ({
           <span aria-hidden className="text-primary">
             ⓘ
           </span>
-          {SHARE_NOTICE}
+          <span className="whitespace-pre-line">{SHARE_NOTICE}</span>
         </p>
 
         <div className="flex justify-end gap-2">

@@ -177,7 +177,9 @@ const FigmaEmbed = ({ link }: { link: FigmaLink }) => {
     return (
       <div className="flex h-[560px] flex-col items-center justify-center gap-3 rounded-xl border border-line bg-subtle px-6 text-center leading-normal">
         <p className="text-sm font-semibold">비공개 파일</p>
-        <p className="max-w-[420px] text-[13px] text-fg-sub">{SHARE_NOTICE}</p>
+        <p className="max-w-[480px] text-[13px] whitespace-pre-line text-fg-sub">
+          {SHARE_NOTICE}
+        </p>
         <a
           href={link.url}
           target="_blank"
