@@ -20,7 +20,7 @@ import { formatMonthDay, toSeoulDate } from '@/lib/date';
 import type { FigmaLink } from '@/features/figma/types';
 
 // Figma 보기 (시안 B). 피그마 embed를 iframe으로 바로 띄움 (페이지 고르기 · 확대는 embed 기본 기능)
-// 이름 바꾸기 · 삭제는 시안에 없어 더보기(⋯) 메뉴로, 추가한 사람 · 관리자에게만
+// 이름 변경 · 삭제는 시안에 없어 더보기(⋯) 메뉴로, 추가한 사람 · 관리자에게만
 const FigmaViewPage = () => {
   const navigate = useNavigate();
   const { figmaLinkId: idParam } = useParams();
@@ -71,7 +71,7 @@ const FigmaViewPage = () => {
     try {
       await renameLink.mutateAsync({ figmaLinkId: link.figmaLinkId, name });
       setIsRenameOpen(false);
-      showToast({ message: '이름을 바꿨어요' });
+      showToast({ message: '이름을 변경했어요' });
     } catch (error) {
       showApiError(error);
     }
@@ -133,7 +133,7 @@ const FigmaViewPage = () => {
                 trigger={<span aria-hidden>⋯</span>}
               >
                 <DropdownItem onClick={() => setIsRenameOpen(true)}>
-                  이름 바꾸기
+                  이름 변경
                 </DropdownItem>
                 <DropdownItem
                   tone="danger"
@@ -233,7 +233,7 @@ const RenameModal = ({
         className="flex flex-col gap-4"
       >
         <h2 id={titleId} className="text-lg leading-normal font-semibold">
-          이름 바꾸기
+          이름 변경
         </h2>
         <Input
           variant="dialog"
