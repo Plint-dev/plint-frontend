@@ -47,13 +47,14 @@ export interface MenuGroup {
   items: MenuItem[];
 }
 
-// 순서 · 묶음은 Figma 사이드바 v3 기준
+// 묶음: 기획 관리 · 프로젝트 협업 · 프로젝트 운영 · 개인 메뉴 (홈은 묶음 없이 맨 위). 묶음 사이 구분선
 export const MENU_GROUPS: MenuGroup[] = [
   {
     items: [{ key: 'home', label: '홈', path: '/', menu: MENU.HOME }],
   },
+  // 기획서 분석부터 요구사항 · 의사결정까지
   {
-    label: '기획',
+    label: '기획 관리',
     items: [
       {
         key: 'document',
@@ -79,18 +80,12 @@ export const MENU_GROUPS: MenuGroup[] = [
         path: '/requirements',
         menu: MENU.REQUIREMENT,
       },
-      // 서버 메뉴 코드가 없어 프로젝트 멤버 모두에게
-      { key: 'figma', label: 'Figma', path: '/figma', isEveryone: true },
+      { key: 'issue', label: '이슈 / 결정', path: '/issues', menu: MENU.ISSUE },
     ],
   },
+  // 직무 간 함께 보는 실제 진행
   {
-    label: '결정',
-    items: [
-      { key: 'issue', label: '이슈 · 결정', path: '/issues', menu: MENU.ISSUE },
-    ],
-  },
-  {
-    label: '실행',
+    label: '프로젝트 협업',
     items: [
       { key: 'task', label: '태스크', path: '/tasks', menu: MENU.TASK },
       {
@@ -99,11 +94,14 @@ export const MENU_GROUPS: MenuGroup[] = [
         path: '/schedule',
         menu: MENU.SCHEDULE,
       },
+      // 서버 메뉴 코드가 없어 프로젝트 멤버 모두에게
+      { key: 'figma', label: 'Figma', path: '/figma', isEveryone: true },
     ],
   },
   // 사용자 피드백(팀 앱의 피드백 수집)은 메뉴에서만 뺌. 화면 · API는 남겨 둠, 의견은 마이페이지 피드백으로
+  // 프로젝트 · 팀 구성 관리
   {
-    label: '프로젝트',
+    label: '프로젝트 운영',
     items: [
       {
         key: 'project',
@@ -111,11 +109,6 @@ export const MENU_GROUPS: MenuGroup[] = [
         path: '/projects',
         isAdminOnly: true,
       },
-    ],
-  },
-  {
-    label: '팀',
-    items: [
       {
         key: 'recruit',
         label: '팀원 모집',
@@ -130,9 +123,9 @@ export const MENU_GROUPS: MenuGroup[] = [
       },
     ],
   },
-  // 팀과 상관없는 내 메뉴
+  // 프로젝트에 매이지 않는 내 메뉴
   {
-    label: 'MY',
+    label: '개인 메뉴',
     items: [
       // 18 팀 찾기 모집 공고 (팀 화면 밖). 관리자도 다른 팀에 지원할 수 있어 모두에게
       {

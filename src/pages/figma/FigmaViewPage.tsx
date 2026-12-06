@@ -20,7 +20,7 @@ import { formatMonthDay, toSeoulDate } from '@/lib/date';
 import type { FigmaLink } from '@/features/figma/types';
 
 // Figma 보기 (시안 B). 피그마 embed를 iframe으로 바로 띄움 (페이지 고르기 · 확대는 embed 기본 기능)
-// 이름 바꾸기 · 삭제는 시안에 없어 더보기(⋯) 메뉴로, 추가한 사람 · 관리자에게만
+// 이름 변경 · 삭제는 시안에 없어 더보기(⋯) 메뉴로, 추가한 사람 · 관리자에게만
 const FigmaViewPage = () => {
   const navigate = useNavigate();
   const { figmaLinkId: idParam } = useParams();
@@ -71,7 +71,7 @@ const FigmaViewPage = () => {
     try {
       await renameLink.mutateAsync({ figmaLinkId: link.figmaLinkId, name });
       setIsRenameOpen(false);
-      showToast({ message: '이름을 바꿨어요' });
+      showToast({ message: '이름을 변경했어요' });
     } catch (error) {
       showApiError(error);
     }
@@ -107,10 +107,16 @@ const FigmaViewPage = () => {
                   <span aria-hidden>·</span>
                 </>
               )}
-              <span>
-                {link.createdByName} ·{' '}
-                {formatMonthDay(toSeoulDate(link.createdAt))} 등록
-              </span>
+              <span>{formatMonthDay(toSeoulDate(link.createdAt))} 등록</span>
+              {link.figmaEditedAt && (
+                <>
+                  <span aria-hidden>·</span>
+                  <span>
+                    {formatMonthDay(toSeoulDate(link.figmaEditedAt))} 마지막
+                    편집
+                  </span>
+                </>
+              )}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -133,7 +139,7 @@ const FigmaViewPage = () => {
                 trigger={<span aria-hidden>⋯</span>}
               >
                 <DropdownItem onClick={() => setIsRenameOpen(true)}>
-                  이름 바꾸기
+                  이름 변경
                 </DropdownItem>
                 <DropdownItem
                   tone="danger"
@@ -161,7 +167,7 @@ const FigmaViewPage = () => {
         isOpen={isDeleteOpen}
         type="danger"
         title="링크를 삭제할까요?"
-        description="Plint 목록에서만 빠지고 피그마 파일은 그대로예요."
+        description="목록에서만 빠지고, 피그마 파일은 Figma에서 지워지지 않아요."
         confirmLabel="삭제"
         isConfirmDisabled={deleteLink.isPending}
         onConfirm={() => void handleDelete()}
@@ -176,8 +182,10 @@ const FigmaEmbed = ({ link }: { link: FigmaLink }) => {
   if (!link.previewable) {
     return (
       <div className="flex h-[560px] flex-col items-center justify-center gap-3 rounded-xl border border-line bg-subtle px-6 text-center leading-normal">
-        <p className="text-sm font-semibold">미리 볼 수 없어요</p>
-        <p className="max-w-[420px] text-[13px] text-fg-sub">{SHARE_NOTICE}</p>
+        <p className="text-sm font-semibold">비공개 파일</p>
+        <p className="max-w-[480px] text-[13px] whitespace-pre-line text-fg-sub">
+          {SHARE_NOTICE}
+        </p>
         <a
           href={link.url}
           target="_blank"
@@ -231,7 +239,7 @@ const RenameModal = ({
         className="flex flex-col gap-4"
       >
         <h2 id={titleId} className="text-lg leading-normal font-semibold">
-          이름 바꾸기
+          이름 변경
         </h2>
         <Input
           variant="dialog"

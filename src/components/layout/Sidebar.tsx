@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import { MENU_GROUPS } from '@/components/layout/menu';
+import MenuIcon from '@/components/layout/MenuIcon';
 import SidebarLink from '@/components/layout/SidebarLink';
 import ArrowDownIcon from '@/components/ui/ArrowDownIcon';
 import Avatar from '@/components/ui/Avatar';
@@ -79,8 +80,9 @@ const Sidebar = ({
         <li key={item.key}>
           <Link
             to={item.path}
-            className="flex h-10 items-center gap-1.5 rounded-lg pr-3 pl-3 text-sm leading-normal text-fg hover:bg-sidebar-hover focus-visible:outline-2 focus-visible:outline-primary"
+            className="flex h-10 items-center gap-2.5 rounded-lg pr-3 pl-3 text-sm leading-normal text-fg hover:bg-sidebar-hover focus-visible:outline-2 focus-visible:outline-primary"
           >
+            <MenuIcon name={item.key} />
             {item.label}
             <OutsideIcon />
           </Link>
@@ -91,7 +93,10 @@ const Sidebar = ({
     if (!item.children) {
       return (
         <li key={item.key}>
-          <SidebarLink to={item.path}>{item.label}</SidebarLink>
+          <SidebarLink to={item.path}>
+            <MenuIcon name={item.key} />
+            {item.label}
+          </SidebarLink>
         </li>
       );
     }
@@ -112,6 +117,7 @@ const Sidebar = ({
               : 'hover:bg-sidebar-hover',
           )}
         >
+          <MenuIcon name={item.key} />
           {item.label}
           <ArrowDownIcon
             size={14}
@@ -185,7 +191,15 @@ const Sidebar = ({
           const labelId = `${groupIdPrefix}-${index}`;
 
           return (
-            <div key={group.label ?? index} className="flex flex-col gap-0.5">
+            <div
+              key={group.label ?? index}
+              className={cn(
+                'flex flex-col gap-0.5',
+                // 묶음 사이 간격. 홈 바로 아래는 간격만, 그 뒤 묶음은 위에 구분선
+                index === 1 && 'mt-1.5',
+                index > 1 && 'mt-3 border-t border-sidebar-line pt-1',
+              )}
+            >
               {group.label && (
                 <p
                   id={labelId}
