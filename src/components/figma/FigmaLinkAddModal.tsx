@@ -6,6 +6,7 @@ import {
   SHARE_NOTICE,
 } from '@/components/figma/figmaLabels';
 import Button from '@/components/ui/Button';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import Input from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
 import { useFigmaPreview } from '@/features/figma/hooks';
@@ -19,6 +20,8 @@ interface FigmaLinkAddModalProps {
   isSubmitting: boolean;
   // 서버가 링크를 거절했을 때 링크 칸 아래에 보여 줄 문구 (중복 · 형식)
   urlError: string;
+  // 서버가 이름을 거절했을 때 이름 칸 아래에 보여 줄 문구 (같은 이름)
+  nameError: string;
   onClose: () => void;
   onSubmit: (body: { url: string; name?: string }) => void;
 }
@@ -29,6 +32,7 @@ const FigmaLinkAddModal = ({
   projectId,
   isSubmitting,
   urlError,
+  nameError,
   onClose,
   onSubmit,
 }: FigmaLinkAddModalProps) => {
@@ -40,6 +44,9 @@ const FigmaLinkAddModal = ({
   const [checkedUrl, setCheckedUrl] = useState('');
   // 서버 거절 문구는 보낸 링크 그대로일 때만 (링크를 고치면 지움)
   const [submittedUrl, setSubmittedUrl] = useState('');
+  const [submittedName, setSubmittedName] = useState('');
+  // 쓰던 중에 닫으려 하면 한 번 더 물음
+  const [isLeaveOpen, setIsLeaveOpen] = useState(false);
 
   const trimmedUrl = url.trim();
   const isValidUrl = isFigmaFileUrl(trimmedUrl);
@@ -67,103 +74,135 @@ const FigmaLinkAddModal = ({
       : trimmedUrl === submittedUrl
         ? urlError
         : '';
+  // 서버 거절 문구는 보낸 이름 그대로일 때만
+  const shownNameError = shownName.trim() === submittedName ? nameError : '';
+  const isDirty = url.trim() !== '' || name.trim() !== '';
+  const requestClose = () => {
+    if (isDirty) {
+      setIsLeaveOpen(true);
+      return;
+    }
+    onClose();
+  };
   // 이름은 피그마 파일 이름으로 채워지거나 직접 써야 함 (서버도 둘 다 없으면 거절)
   const canSubmit = isValidUrl && shownName.trim() !== '';
 
   return (
-    <Modal
-      isOpen
-      onClose={onClose}
-      labelledBy={titleId}
-      className="flex w-[520px] flex-col"
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!canSubmit) return;
-          setSubmittedUrl(trimmedUrl);
-          onSubmit({
-            url: trimmedUrl,
-            name: shownName.trim() || undefined,
-          });
-        }}
-        className="flex flex-col gap-5"
+    <>
+      <Modal
+        isOpen
+        onClose={requestClose}
+        labelledBy={titleId}
+        className="flex w-[520px] flex-col"
       >
-        <div className="flex items-center justify-between">
-          <h2 id={titleId} className="text-lg leading-normal font-semibold">
-            Figma 링크 추가
-          </h2>
-          <button
-            type="button"
-            aria-label="닫기"
-            onClick={onClose}
-            className="flex size-7 cursor-pointer items-center justify-center rounded-md text-lg text-fg-sub hover:bg-secondary"
-          >
-            ×
-          </button>
-        </div>
-
-        <Input
-          variant="dialog"
-          label="이름"
-          hint={
-            !isNameEdited && fileName ? '링크에서 자동으로 채웠어요' : undefined
-          }
-          placeholder="목록에 보일 이름"
-          maxLength={100}
-          value={shownName}
-          onChange={(event) => {
-            setIsNameEdited(true);
-            setName(event.target.value);
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!canSubmit) return;
+            setSubmittedUrl(trimmedUrl);
+            setSubmittedName(shownName.trim());
+            onSubmit({
+              url: trimmedUrl,
+              name: shownName.trim() || undefined,
+            });
           }}
-        />
+          className="flex flex-col gap-5"
+        >
+          <div className="flex items-center justify-between">
+            <h2 id={titleId} className="text-lg leading-normal font-semibold">
+              Figma 링크 추가
+            </h2>
+            <button
+              type="button"
+              aria-label="닫기"
+              onClick={requestClose}
+              className="flex size-7 cursor-pointer items-center justify-center rounded-md text-lg text-fg-sub hover:bg-secondary"
+            >
+              ×
+            </button>
+          </div>
 
-        <div className="flex flex-col gap-2">
           <Input
             variant="dialog"
-            label="피그마 링크"
-            placeholder="https://www.figma.com/design/..."
-            value={url}
-            error={formatError}
-            data-autofocus
-            onChange={(event) => setUrl(event.target.value)}
+            label="이름"
+            hint={
+              !isNameEdited && fileName
+                ? '링크에서 자동으로 채웠어요'
+                : undefined
+            }
+            placeholder="목록에 보일 이름"
+            maxLength={100}
+            value={shownName}
+            error={shownNameError}
+            onChange={(event) => {
+              setIsNameEdited(true);
+              setName(event.target.value);
+            }}
           />
-          {isValidUrl && (
-            <PreviewResult
-              isChecking={checkedUrl !== trimmedUrl || previewQuery.isFetching}
-              errorMessage={
-                previewQuery.isError
-                  ? getErrorMessage(previewQuery.error, {
-                      FIGMA_400_INVALID_URL: FIGMA_URL_ERROR,
-                    })
-                  : ''
-              }
-              kindLabel={preview ? FIGMA_KIND_LABEL[preview.kind] : ''}
-              fileName={fileName}
-              thumbnailUrl={preview?.thumbnailUrl ?? null}
-              isPreviewable={preview?.previewable ?? false}
-              onRetry={() => void previewQuery.refetch()}
+
+          <div className="flex flex-col gap-2">
+            <Input
+              variant="dialog"
+              label="피그마 링크"
+              placeholder="https://www.figma.com/design/..."
+              value={url}
+              error={formatError}
+              data-autofocus
+              onChange={(event) => setUrl(event.target.value)}
             />
-          )}
-        </div>
+            {isValidUrl && (
+              <PreviewResult
+                isChecking={
+                  checkedUrl !== trimmedUrl || previewQuery.isFetching
+                }
+                errorMessage={
+                  previewQuery.isError
+                    ? getErrorMessage(previewQuery.error, {
+                        FIGMA_400_INVALID_URL: FIGMA_URL_ERROR,
+                      })
+                    : ''
+                }
+                kindLabel={preview ? FIGMA_KIND_LABEL[preview.kind] : ''}
+                fileName={fileName}
+                thumbnailUrl={preview?.thumbnailUrl ?? null}
+                isPreviewable={preview?.previewable ?? false}
+                onRetry={() => void previewQuery.refetch()}
+              />
+            )}
+          </div>
 
-        <p className="flex gap-2 rounded-lg bg-primary-soft px-3 py-2.5 text-[13px] leading-normal text-fg">
-          <span aria-hidden className="text-primary">
-            ⓘ
-          </span>
-          <span className="whitespace-pre-line">{SHARE_NOTICE}</span>
-        </p>
+          <p className="flex gap-2 rounded-lg bg-primary-soft px-3 py-2.5 text-[13px] leading-normal text-fg">
+            <span aria-hidden className="text-primary">
+              ⓘ
+            </span>
+            <span className="whitespace-pre-line">{SHARE_NOTICE}</span>
+          </p>
 
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>
-            취소
-          </Button>
-          <Button type="submit" disabled={!canSubmit} isLoading={isSubmitting}>
-            추가
-          </Button>
-        </div>
-      </form>
-    </Modal>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={requestClose}>
+              취소
+            </Button>
+            <Button
+              type="submit"
+              disabled={!canSubmit}
+              isLoading={isSubmitting}
+            >
+              추가
+            </Button>
+          </div>
+        </form>
+      </Modal>
+      <ConfirmDialog
+        isOpen={isLeaveOpen}
+        title="작성 중인 내용을 삭제할까요?"
+        description="지금까지 작성한 내용은 저장되지 않아요."
+        type="danger"
+        confirmLabel="삭제"
+        cancelLabel="계속 쓰기"
+        onConfirm={onClose}
+        onCancel={() => setIsLeaveOpen(false)}
+      />
+    </>
   );
 };
 

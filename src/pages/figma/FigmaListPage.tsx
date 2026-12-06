@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import FigmaCard from '@/components/figma/FigmaCard';
+import { DUPLICATED_NAME_ERROR } from '@/components/figma/figmaLabels';
 import FigmaLinkAddModal, {
   FIGMA_URL_ERROR,
 } from '@/components/figma/FigmaLinkAddModal';
@@ -69,6 +70,7 @@ const FigmaListPage = () => {
   const [keyword, setKeyword] = useState('');
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [urlError, setUrlError] = useState('');
+  const [nameError, setNameError] = useState('');
 
   // 입력이 멈추고 0.3초 뒤에 검색
   useEffect(() => {
@@ -118,11 +120,13 @@ const FigmaListPage = () => {
 
   const openAdd = () => {
     setUrlError('');
+    setNameError('');
     setIsAddOpen(true);
   };
 
   const handleAdd = async (body: { url: string; name?: string }) => {
     setUrlError('');
+    setNameError('');
     try {
       const { figmaLinkId } = await createLink.mutateAsync(body);
       setIsAddOpen(false);
@@ -134,7 +138,9 @@ const FigmaListPage = () => {
         },
       });
     } catch (error) {
-      if (isApiError(error, 'FIGMA_409_DUPLICATED')) {
+      if (isApiError(error, 'FIGMA_409_DUPLICATED_NAME')) {
+        setNameError(DUPLICATED_NAME_ERROR);
+      } else if (isApiError(error, 'FIGMA_409_DUPLICATED')) {
         setUrlError('이미 추가한 링크예요');
       } else if (isApiError(error, 'FIGMA_400_INVALID_URL')) {
         setUrlError(FIGMA_URL_ERROR);
@@ -270,6 +276,7 @@ const FigmaListPage = () => {
           projectId={projectId}
           isSubmitting={createLink.isPending}
           urlError={urlError}
+          nameError={nameError}
           onClose={() => setIsAddOpen(false)}
           onSubmit={(body) => void handleAdd(body)}
         />

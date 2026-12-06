@@ -1,7 +1,11 @@
 import { useId, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
-import { FIGMA_KIND_LABEL, SHARE_NOTICE } from '@/components/figma/figmaLabels';
+import {
+  DUPLICATED_NAME_ERROR,
+  FIGMA_KIND_LABEL,
+  SHARE_NOTICE,
+} from '@/components/figma/figmaLabels';
 import PageTop from '@/components/layout/PageTop';
 import BackLink from '@/components/ui/BackLink';
 import Button from '@/components/ui/Button';
@@ -31,6 +35,7 @@ const FigmaViewPage = () => {
   const linkQuery = useFigmaLink(figmaLinkId);
   const { renameLink, deleteLink } = useFigmaMutations(project?.projectId);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
+  const [renameError, setRenameError] = useState('');
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
   if (linkQuery.isPending) return null;
@@ -69,11 +74,16 @@ const FigmaViewPage = () => {
 
   const handleRename = async (name: string) => {
     try {
+      setRenameError('');
       await renameLink.mutateAsync({ figmaLinkId: link.figmaLinkId, name });
       setIsRenameOpen(false);
       showToast({ message: '이름을 변경했어요' });
     } catch (error) {
-      showApiError(error);
+      if (isApiError(error, 'FIGMA_409_DUPLICATED_NAME')) {
+        setRenameError(DUPLICATED_NAME_ERROR);
+      } else {
+        showApiError(error);
+      }
     }
   };
 
@@ -138,7 +148,12 @@ const FigmaViewPage = () => {
                 align="right"
                 trigger={<span aria-hidden>⋯</span>}
               >
-                <DropdownItem onClick={() => setIsRenameOpen(true)}>
+                <DropdownItem
+                  onClick={() => {
+                    setRenameError('');
+                    setIsRenameOpen(true);
+                  }}
+                >
                   이름 변경
                 </DropdownItem>
                 <DropdownItem
@@ -159,6 +174,7 @@ const FigmaViewPage = () => {
         <RenameModal
           name={link.name}
           isSaving={renameLink.isPending}
+          error={renameError}
           onClose={() => setIsRenameOpen(false)}
           onSubmit={(name) => void handleRename(name)}
         />
@@ -210,6 +226,8 @@ const FigmaEmbed = ({ link }: { link: FigmaLink }) => {
 interface RenameModalProps {
   name: string;
   isSaving: boolean;
+  // 서버가 거절한 문구 (같은 이름). 보낸 이름 그대로일 때만 보여 줌
+  error: string;
   onClose: () => void;
   onSubmit: (name: string) => void;
 }
@@ -217,52 +235,79 @@ interface RenameModalProps {
 const RenameModal = ({
   name,
   isSaving,
+  error,
   onClose,
   onSubmit,
 }: RenameModalProps) => {
   const titleId = useId();
   const [value, setValue] = useState(name);
+  const [submitted, setSubmitted] = useState('');
+  // 바꾸던 중에 닫으려 하면 한 번 더 물음
+  const [isLeaveOpen, setIsLeaveOpen] = useState(false);
   const trimmed = value.trim();
+  const isDirty = trimmed !== name;
+  const requestClose = () => {
+    if (isDirty) {
+      setIsLeaveOpen(true);
+      return;
+    }
+    onClose();
+  };
 
   return (
-    <Modal
-      isOpen
-      onClose={onClose}
-      labelledBy={titleId}
-      className="flex w-[440px] flex-col"
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (trimmed) onSubmit(trimmed);
-        }}
-        className="flex flex-col gap-4"
+    <>
+      <Modal
+        isOpen
+        onClose={requestClose}
+        labelledBy={titleId}
+        className="flex w-[440px] flex-col"
       >
-        <h2 id={titleId} className="text-lg leading-normal font-semibold">
-          이름 변경
-        </h2>
-        <Input
-          variant="dialog"
-          label="이름"
-          maxLength={100}
-          value={value}
-          data-autofocus
-          onChange={(event) => setValue(event.target.value)}
-        />
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>
-            취소
-          </Button>
-          <Button
-            type="submit"
-            disabled={!trimmed || trimmed === name}
-            isLoading={isSaving}
-          >
-            저장
-          </Button>
-        </div>
-      </form>
-    </Modal>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!trimmed) return;
+            setSubmitted(trimmed);
+            onSubmit(trimmed);
+          }}
+          className="flex flex-col gap-4"
+        >
+          <h2 id={titleId} className="text-lg leading-normal font-semibold">
+            이름 변경
+          </h2>
+          <Input
+            variant="dialog"
+            label="이름"
+            maxLength={100}
+            value={value}
+            error={trimmed === submitted ? error : ''}
+            data-autofocus
+            onChange={(event) => setValue(event.target.value)}
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={requestClose}>
+              취소
+            </Button>
+            <Button
+              type="submit"
+              disabled={!trimmed || trimmed === name}
+              isLoading={isSaving}
+            >
+              저장
+            </Button>
+          </div>
+        </form>
+      </Modal>
+      <ConfirmDialog
+        isOpen={isLeaveOpen}
+        title="변경 중인 이름을 버릴까요?"
+        description="지금까지 바꾼 이름은 저장되지 않아요."
+        type="danger"
+        confirmLabel="버리기"
+        cancelLabel="계속 쓰기"
+        onConfirm={onClose}
+        onCancel={() => setIsLeaveOpen(false)}
+      />
+    </>
   );
 };
 

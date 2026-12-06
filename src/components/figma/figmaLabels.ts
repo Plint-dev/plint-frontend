@@ -16,3 +16,6 @@ export const isFigmaFileUrl = (value: string) =>
 
 export const SHARE_NOTICE =
   '팀원도 보려면 피그마에서 공유를 "링크가 있는 누구나 보기"로 바꿔 주세요.\n공유가 막혀 있으면 미리보기 대신 피그마로 가는 링크만 보여요.';
+
+// 같은 프로젝트에 같은 이름이 있을 때 (FIGMA_409_DUPLICATED_NAME)
+export const DUPLICATED_NAME_ERROR = '같은 이름의 링크가 이미 있어요';
