@@ -17,6 +17,8 @@ import DocumentComparePage from '@/pages/document/DocumentComparePage';
 import DocumentNewVersionPage from '@/pages/document/DocumentNewVersionPage';
 import DocumentReviewPage from '@/pages/document/DocumentReviewPage';
 import DocumentUploadPage from '@/pages/document/DocumentUploadPage';
+import FigmaListPage from '@/pages/figma/FigmaListPage';
+import FigmaViewPage from '@/pages/figma/FigmaViewPage';
 import FeedbackPage from '@/pages/feedback/FeedbackPage';
 import FeedbackUploadPage from '@/pages/feedback/FeedbackUploadPage';
 import PublicFeedbackFormPage from '@/pages/feedback/PublicFeedbackFormPage';
@@ -142,6 +144,10 @@ const router = createBrowserRouter([
                       },
                     ],
                   },
+
+                  // Figma 링크 모아 보기 (메뉴 권한과 상관없이 모두)
+                  { path: '/figma', element: <FigmaListPage /> },
+                  { path: '/figma/:figmaLinkId', element: <FigmaViewPage /> },
 
                   // 09 이슈 · 결정
                   {

@@ -55,3 +55,12 @@ export const MENU = {
 } as const;
 
 export type Menu = (typeof MENU)[keyof typeof MENU];
+
+// Figma 링크 종류 (링크 주소로 서버가 정함: /design · /proto · /board)
+export const FIGMA_KIND = {
+  DESIGN: 'DESIGN',
+  PROTOTYPE: 'PROTOTYPE',
+  FIGJAM: 'FIGJAM',
+} as const;
+
+export type FigmaKind = (typeof FIGMA_KIND)[keyof typeof FIGMA_KIND];
