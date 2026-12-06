@@ -7,19 +7,38 @@ import FigmaLinkAddModal, {
 } from '@/components/figma/FigmaLinkAddModal';
 import PageTop from '@/components/layout/PageTop';
 import Button from '@/components/ui/Button';
+import Select from '@/components/ui/Select';
 import CreateButton from '@/components/ui/CreateButton';
 import useApiErrorToast from '@/components/ui/useApiErrorToast';
 import useToast from '@/components/ui/useToast';
 import { useFigmaLinks, useFigmaMutations } from '@/features/figma/hooks';
+import { useMember } from '@/features/auth/member';
 import { useCurrentProject } from '@/features/team/hooks';
 import { getErrorMessage, isApiError } from '@/lib/apiError';
 import { cn } from '@/lib/cn';
 import { FIGMA_KIND } from '@/types/code';
 
-import type { FigmaLinkListResponse } from '@/features/figma/types';
+import type { FigmaLink, FigmaLinkListResponse } from '@/features/figma/types';
 import type { FigmaKind } from '@/types/code';
 
 type KindFilter = FigmaKind | 'ALL';
+type SortKey = 'LATEST' | 'OLDEST' | 'NAME';
+
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: 'LATEST', label: '최근 추가순' },
+  { value: 'OLDEST', label: '오래된순' },
+  { value: 'NAME', label: '이름순' },
+];
+
+const sortLinks = (links: FigmaLink[], sort: SortKey) => {
+  const sorted = [...links];
+  if (sort === 'NAME') {
+    sorted.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  } else if (sort === 'OLDEST') {
+    sorted.reverse(); // 서버는 최근 추가순으로 줌
+  }
+  return sorted;
+};
 
 const KIND_FILTERS: {
   value: KindFilter;
@@ -33,7 +52,7 @@ const KIND_FILTERS: {
 ];
 
 // Figma 목록 (시안 A). 팀이 쓰는 피그마 파일 링크를 모아 두고 카드를 누르면 보기 화면
-// 종류 필터 · 파일 이름 검색은 서버(FIG-02), 최근 추가한 순
+// 파일 이름 검색은 서버(FIG-02). 추가한 사람 · 종류 · 정렬은 받은 목록에서 (쪽 나눔이 없어 한 번에 다 받음)
 const FigmaListPage = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -41,7 +60,11 @@ const FigmaListPage = () => {
   const { projectsQuery, project } = useCurrentProject();
   const projectId = project?.projectId;
 
+  const { me } = useMember();
   const [kind, setKind] = useState<KindFilter>('ALL');
+  const [sort, setSort] = useState<SortKey>('LATEST');
+  // 추가한 사람: 'ALL' 또는 사용자 ID
+  const [creator, setCreator] = useState('ALL');
   const [query, setQuery] = useState('');
   const [keyword, setKeyword] = useState('');
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -54,9 +77,42 @@ const FigmaListPage = () => {
   }, [query]);
 
   const listQuery = useFigmaLinks(projectId, {
-    kind: kind === 'ALL' ? undefined : kind,
     keyword: keyword || undefined,
   });
+  const allLinks = listQuery.data?.links;
+  // 추가한 사람 목록: 나를 맨 앞에, 나머지는 이름순
+  const creatorOptions = [
+    { value: 'ALL', label: '추가한 사람: 전체' },
+    ...[
+      ...new Map(
+        (allLinks ?? []).map((link) => [link.createdById, link.createdByName]),
+      ),
+    ]
+      .sort(
+        ([aId, aName], [bId, bName]) =>
+          Number(bId === me.id) - Number(aId === me.id) ||
+          aName.localeCompare(bName, 'ko'),
+      )
+      .map(([id, name]) => ({
+        value: String(id),
+        label: `추가한 사람: ${id === me.id ? `${name} (나)` : name}`,
+      })),
+  ];
+  const byCreator = allLinks?.filter(
+    (link) => creator === 'ALL' || String(link.createdById) === creator,
+  );
+  const counts = byCreator && {
+    all: byCreator.length,
+    design: byCreator.filter((link) => link.kind === 'DESIGN').length,
+    prototype: byCreator.filter((link) => link.kind === 'PROTOTYPE').length,
+    figjam: byCreator.filter((link) => link.kind === 'FIGJAM').length,
+  };
+  const shownLinks =
+    byCreator &&
+    sortLinks(
+      byCreator.filter((link) => kind === 'ALL' || link.kind === kind),
+      sort,
+    );
   const list = listQuery.data;
   const { createLink } = useFigmaMutations(projectId);
 
@@ -103,8 +159,8 @@ const FigmaListPage = () => {
 
   const emptyMessage = keyword
     ? `'${keyword}'에 맞는 파일이 없어요`
-    : kind !== 'ALL'
-      ? '이 종류의 파일이 없어요'
+    : kind !== 'ALL' || creator !== 'ALL'
+      ? '조건에 맞는 파일이 없어요'
       : '아직 추가한 피그마 링크가 없어요';
 
   return (
@@ -123,7 +179,7 @@ const FigmaListPage = () => {
           <div role="group" aria-label="종류" className="flex gap-1.5">
             {KIND_FILTERS.map((filter) => {
               const isSelected = kind === filter.value;
-              const count = list?.counts[filter.count];
+              const count = counts?.[filter.count];
               return (
                 <button
                   key={filter.value}
@@ -144,6 +200,20 @@ const FigmaListPage = () => {
             })}
           </div>
           <span className="flex-1" />
+          <Select
+            aria-label="정렬"
+            variant="filter"
+            value={sort}
+            options={SORT_OPTIONS}
+            onChange={(value) => setSort(value as SortKey)}
+          />
+          <Select
+            aria-label="추가한 사람"
+            variant="filter"
+            value={creator}
+            options={creatorOptions}
+            onChange={setCreator}
+          />
           <input
             type="search"
             aria-label="파일 이름 검색"
@@ -166,10 +236,10 @@ const FigmaListPage = () => {
         </div>
       ) : (
         list &&
-        (list.links.length === 0 ? (
+        (!shownLinks || shownLinks.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-16 text-center leading-normal">
             <p className="text-sm text-fg-sub">{emptyMessage}</p>
-            {!keyword && kind === 'ALL' && (
+            {!keyword && kind === 'ALL' && creator === 'ALL' && (
               <Button variant="outline" size="sm" onClick={openAdd}>
                 링크 추가
               </Button>
@@ -183,7 +253,7 @@ const FigmaListPage = () => {
               listQuery.isPlaceholderData && 'opacity-60',
             )}
           >
-            {list.links.map((link) => (
+            {shownLinks.map((link) => (
               <FigmaCard key={link.figmaLinkId} link={link} />
             ))}
           </div>
