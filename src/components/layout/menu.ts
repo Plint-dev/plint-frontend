@@ -8,6 +8,7 @@ export type MenuKey =
   | 'home'
   | 'document'
   | 'requirement'
+  | 'figma'
   | 'issue'
   | 'task'
   | 'schedule'
@@ -78,6 +79,8 @@ export const MENU_GROUPS: MenuGroup[] = [
         path: '/requirements',
         menu: MENU.REQUIREMENT,
       },
+      // 서버 메뉴 코드가 없어 프로젝트 멤버 모두에게
+      { key: 'figma', label: 'Figma', path: '/figma', isEveryone: true },
     ],
   },
   {

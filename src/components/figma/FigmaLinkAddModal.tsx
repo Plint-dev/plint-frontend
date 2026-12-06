@@ -1,0 +1,222 @@
+import { useEffect, useId, useState } from 'react';
+
+import {
+  FIGMA_KIND_LABEL,
+  isFigmaFileUrl,
+  SHARE_NOTICE,
+} from '@/components/figma/figmaLabels';
+import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
+import Modal from '@/components/ui/Modal';
+import { useFigmaPreview } from '@/features/figma/hooks';
+import { getErrorMessage } from '@/lib/apiError';
+
+export const FIGMA_URL_ERROR =
+  '피그마 파일 링크를 넣어 주세요 (디자인 · 프로토타입 · FigJam)';
+
+interface FigmaLinkAddModalProps {
+  projectId: number | undefined;
+  isSubmitting: boolean;
+  // 서버가 링크를 거절했을 때 링크 칸 아래에 보여 줄 문구 (중복 · 형식)
+  urlError: string;
+  onClose: () => void;
+  onSubmit: (body: { url: string; name?: string }) => void;
+}
+
+// Figma 링크 추가 창 (시안 C). 링크를 붙여 넣으면 파일 이름 · 미리보기를 확인하고 이름을 채움
+// 열 때마다 새로 그림 (부모가 열려 있을 때만 렌더)
+const FigmaLinkAddModal = ({
+  projectId,
+  isSubmitting,
+  urlError,
+  onClose,
+  onSubmit,
+}: FigmaLinkAddModalProps) => {
+  const titleId = useId();
+  const [url, setUrl] = useState('');
+  const [name, setName] = useState('');
+  const [isNameEdited, setIsNameEdited] = useState(false);
+  // 붙여 넣기 · 입력이 멈추고 0.4초 뒤에 확인
+  const [checkedUrl, setCheckedUrl] = useState('');
+  // 서버 거절 문구는 보낸 링크 그대로일 때만 (링크를 고치면 지움)
+  const [submittedUrl, setSubmittedUrl] = useState('');
+
+  const trimmedUrl = url.trim();
+  const isValidUrl = isFigmaFileUrl(trimmedUrl);
+
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setCheckedUrl(isValidUrl ? trimmedUrl : ''),
+      400,
+    );
+    return () => window.clearTimeout(timer);
+  }, [trimmedUrl, isValidUrl]);
+
+  const previewQuery = useFigmaPreview(projectId, checkedUrl);
+  const preview =
+    checkedUrl === trimmedUrl && previewQuery.isSuccess
+      ? previewQuery.data
+      : undefined;
+  const fileName = preview?.fileName ?? '';
+  // 이름을 직접 고치기 전까지는 피그마 파일 이름을 따라감
+  const shownName = isNameEdited ? name : fileName;
+
+  const formatError =
+    trimmedUrl && !isValidUrl
+      ? FIGMA_URL_ERROR
+      : trimmedUrl === submittedUrl
+        ? urlError
+        : '';
+  // 이름은 피그마 파일 이름으로 채워지거나 직접 써야 함 (서버도 둘 다 없으면 거절)
+  const canSubmit = isValidUrl && shownName.trim() !== '';
+
+  return (
+    <Modal
+      isOpen
+      onClose={onClose}
+      labelledBy={titleId}
+      className="flex w-[520px] flex-col"
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!canSubmit) return;
+          setSubmittedUrl(trimmedUrl);
+          onSubmit({
+            url: trimmedUrl,
+            name: shownName.trim() || undefined,
+          });
+        }}
+        className="flex flex-col gap-5"
+      >
+        <div className="flex items-center justify-between">
+          <h2 id={titleId} className="text-lg leading-normal font-semibold">
+            Figma 링크 추가
+          </h2>
+          <button
+            type="button"
+            aria-label="닫기"
+            onClick={onClose}
+            className="flex size-7 cursor-pointer items-center justify-center rounded-md text-lg text-fg-sub hover:bg-secondary"
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Input
+            variant="dialog"
+            label="피그마 링크"
+            placeholder="https://www.figma.com/design/..."
+            value={url}
+            error={formatError}
+            data-autofocus
+            onChange={(event) => setUrl(event.target.value)}
+          />
+          {isValidUrl && (
+            <PreviewResult
+              isChecking={checkedUrl !== trimmedUrl || previewQuery.isFetching}
+              errorMessage={
+                previewQuery.isError
+                  ? getErrorMessage(previewQuery.error, {
+                      FIGMA_400_INVALID_URL: FIGMA_URL_ERROR,
+                    })
+                  : ''
+              }
+              kindLabel={preview ? FIGMA_KIND_LABEL[preview.kind] : ''}
+              fileName={fileName}
+              thumbnailUrl={preview?.thumbnailUrl ?? null}
+              isPreviewable={preview?.previewable ?? false}
+            />
+          )}
+        </div>
+
+        <Input
+          variant="dialog"
+          label="이름"
+          hint={
+            !isNameEdited && fileName ? '링크에서 자동으로 채웠어요' : undefined
+          }
+          placeholder="목록에 보일 이름"
+          maxLength={100}
+          value={shownName}
+          onChange={(event) => {
+            setIsNameEdited(true);
+            setName(event.target.value);
+          }}
+        />
+
+        <p className="flex gap-2 rounded-lg bg-primary-soft px-3 py-2.5 text-[13px] leading-normal text-fg">
+          <span aria-hidden className="text-primary">
+            ⓘ
+          </span>
+          {SHARE_NOTICE}
+        </p>
+
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={onClose}>
+            취소
+          </Button>
+          <Button type="submit" disabled={!canSubmit} isLoading={isSubmitting}>
+            추가
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+};
+
+interface PreviewResultProps {
+  isChecking: boolean;
+  errorMessage: string;
+  kindLabel: string;
+  fileName: string;
+  thumbnailUrl: string | null;
+  isPreviewable: boolean;
+}
+
+// 링크 칸 아래 확인 결과: 작은 미리보기 · 파일 이름 · 종류 · 미리 볼 수 있는지
+const PreviewResult = ({
+  isChecking,
+  errorMessage,
+  kindLabel,
+  fileName,
+  thumbnailUrl,
+  isPreviewable,
+}: PreviewResultProps) => (
+  <div
+    aria-live="polite"
+    className="flex items-center gap-3 rounded-lg bg-subtle p-2.5 leading-normal"
+  >
+    <div className="flex h-12 w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-md bg-secondary">
+      {thumbnailUrl && (
+        <img src={thumbnailUrl} alt="" className="size-full object-cover" />
+      )}
+    </div>
+    {isChecking ? (
+      <p className="text-[13px] text-fg-sub">링크를 확인하고 있어요</p>
+    ) : errorMessage ? (
+      <p className="text-[13px] text-danger">{errorMessage}</p>
+    ) : (
+      <>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <p className="truncate text-sm font-semibold">
+            {fileName || '파일 이름을 가져오지 못했어요'}
+          </p>
+          <p className="text-xs text-fg-sub">{kindLabel}</p>
+        </div>
+        <p
+          className={
+            isPreviewable
+              ? 'shrink-0 text-xs font-medium text-success'
+              : 'shrink-0 text-xs font-medium text-warning'
+          }
+        >
+          {isPreviewable ? '✓ 미리 볼 수 있어요' : '미리 볼 수 없어요'}
+        </p>
+      </>
+    )}
+  </div>
+);
+
+export default FigmaLinkAddModal;
