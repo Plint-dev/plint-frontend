@@ -262,13 +262,13 @@ const PreviewResult = ({
         <p className="shrink-0 text-xs font-medium text-success">✓ 확인됨</p>
       </>
     ) : (
-      // 피그마가 파일 정보를 주지 않음 = 공유가 막힌 파일. 공유를 바꾼 뒤 다시 확인
+      // 피그마가 파일 정보를 주지 않음 = 공유가 막힌 파일. 공유로 바꾼 뒤 다시 확인
       <>
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="text-sm font-semibold">비공개 파일</p>
           <p className="flex items-center gap-1.5 text-xs text-fg-sub">
             <KindBadge label={kindLabel} />
-            공유를 바꾼 뒤 다시 확인해 주세요
+            공유로 바꾼 뒤 다시 확인해 주세요
           </p>
         </div>
         <RetryButton onClick={onRetry} />
