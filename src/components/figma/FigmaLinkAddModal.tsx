@@ -194,7 +194,11 @@ const PreviewResult = ({
     {/* 작은 미리보기는 받아 온 썸네일이 있을 때만 */}
     {!isChecking && thumbnailUrl && (
       <div className="h-12 w-[72px] shrink-0 overflow-hidden rounded-md bg-secondary">
-        <img src={thumbnailUrl} alt="" className="size-full object-cover object-top" />
+        <img
+          src={thumbnailUrl}
+          alt=""
+          className="size-full object-cover object-top"
+        />
       </div>
     )}
     {isChecking ? (
