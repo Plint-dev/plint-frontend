@@ -36,12 +36,10 @@ const FigmaCard = ({ link }: FigmaCardProps) => {
             </span>
           </>
         ) : (
-          <div className="flex flex-col items-center gap-1.5 px-6 text-center leading-normal">
-            <p className="text-sm font-semibold">미리 볼 수 없어요</p>
+          <div className="flex flex-col items-center gap-1 px-6 text-center leading-normal">
+            <p className="text-sm font-semibold">비공개 파일</p>
             <p className="text-xs text-fg-sub">
-              피그마에서 "링크가 있는 누구나 보기"로
-              <br />
-              공유하면 여기서 바로 보여요
+              피그마에서 공유를 바꾸면 보여요
             </p>
           </div>
         )}

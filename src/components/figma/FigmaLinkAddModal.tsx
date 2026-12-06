@@ -127,6 +127,7 @@ const FigmaLinkAddModal = ({
               fileName={fileName}
               thumbnailUrl={preview?.thumbnailUrl ?? null}
               isPreviewable={preview?.previewable ?? false}
+              onRetry={() => void previewQuery.refetch()}
             />
           )}
         </div>
@@ -173,9 +174,10 @@ interface PreviewResultProps {
   fileName: string;
   thumbnailUrl: string | null;
   isPreviewable: boolean;
+  onRetry: () => void;
 }
 
-// 링크 칸 아래 확인 결과: 작은 미리보기 · 파일 이름 · 종류 · 미리 볼 수 있는지
+// 링크 칸 아래 확인 결과: 작은 미리보기 · 파일 이름 · 종류. 비공개 · 실패면 다시 확인
 const PreviewResult = ({
   isChecking,
   errorMessage,
@@ -183,6 +185,7 @@ const PreviewResult = ({
   fileName,
   thumbnailUrl,
   isPreviewable,
+  onRetry,
 }: PreviewResultProps) => (
   <div
     aria-live="polite"
@@ -194,29 +197,39 @@ const PreviewResult = ({
       )}
     </div>
     {isChecking ? (
-      <p className="text-[13px] text-fg-sub">링크를 확인하고 있어요</p>
+      <p className="flex-1 text-[13px] text-fg-sub">링크를 확인하고 있어요</p>
     ) : errorMessage ? (
-      <p className="text-[13px] text-danger">{errorMessage}</p>
-    ) : (
+      <>
+        <p className="flex-1 text-[13px] text-danger">{errorMessage}</p>
+        <RetryButton onClick={onRetry} />
+      </>
+    ) : isPreviewable ? (
       <>
         <div className="flex min-w-0 flex-1 flex-col">
-          <p className="truncate text-sm font-semibold">
-            {fileName || '파일 이름을 가져오지 못했어요'}
-          </p>
+          <p className="truncate text-sm font-semibold">{fileName}</p>
           <p className="text-xs text-fg-sub">{kindLabel}</p>
         </div>
-        <p
-          className={
-            isPreviewable
-              ? 'shrink-0 text-xs font-medium text-success'
-              : 'shrink-0 text-xs font-medium text-warning'
-          }
-        >
-          {isPreviewable ? '✓ 미리 볼 수 있어요' : '미리 볼 수 없어요'}
-        </p>
+        <p className="shrink-0 text-xs font-medium text-success">✓ 확인됨</p>
+      </>
+    ) : (
+      // 피그마가 파일 정보를 주지 않음 = 공유가 막힌 파일. 공유를 바꾼 뒤 다시 확인
+      <>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <p className="text-sm font-semibold">비공개 파일</p>
+          <p className="text-xs text-fg-sub">
+            {kindLabel} · 공유를 바꾼 뒤 다시 확인해 주세요
+          </p>
+        </div>
+        <RetryButton onClick={onRetry} />
       </>
     )}
   </div>
+);
+
+const RetryButton = ({ onClick }: { onClick: () => void }) => (
+  <Button variant="outline" size="xs" className="shrink-0" onClick={onClick}>
+    다시 확인
+  </Button>
 );
 
 export default FigmaLinkAddModal;
