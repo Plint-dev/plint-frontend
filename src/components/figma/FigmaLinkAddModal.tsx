@@ -189,15 +189,22 @@ const PreviewResult = ({
 }: PreviewResultProps) => (
   <div
     aria-live="polite"
-    className="flex items-center gap-3 rounded-lg bg-subtle p-2.5 leading-normal"
+    className="flex items-center gap-3 rounded-lg bg-subtle min-h-[68px] p-2.5 pl-3 leading-normal"
   >
-    <div className="flex h-12 w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-md bg-secondary">
-      {thumbnailUrl && (
+    {/* 작은 미리보기는 받아 온 썸네일이 있을 때만 */}
+    {!isChecking && thumbnailUrl && (
+      <div className="h-12 w-[72px] shrink-0 overflow-hidden rounded-md bg-secondary">
         <img src={thumbnailUrl} alt="" className="size-full object-cover" />
-      )}
-    </div>
+      </div>
+    )}
     {isChecking ? (
-      <p className="flex-1 text-[13px] text-fg-sub">링크를 확인하고 있어요</p>
+      <p className="flex flex-1 items-center gap-2 text-[13px] text-fg-sub">
+        <span
+          aria-hidden
+          className="size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
+        />
+        링크를 확인하고 있어요
+      </p>
     ) : errorMessage ? (
       <>
         <p className="flex-1 text-[13px] text-danger">{errorMessage}</p>
