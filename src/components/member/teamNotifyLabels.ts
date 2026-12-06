@@ -2,7 +2,7 @@ import type { NotifyGroup } from '@/features/team/types';
 
 export const NOTIFY_GROUP_LABEL: Record<NotifyGroup, string> = {
   DOCUMENT: '기획서 · 요구사항',
-  ISSUE: '이슈 · 결정',
+  ISSUE: '이슈 / 결정',
   TASK: '태스크',
   FEEDBACK: '피드백',
   TEAM: '팀',

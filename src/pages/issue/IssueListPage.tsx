@@ -111,7 +111,7 @@ const TAB_LABEL: Record<IssueTab, string> = {
   ALL: '전체',
 };
 
-// 09a 이슈 · 결정 목록 (관리자) · 09g (관리자 아닌 멤버: 받은 요청 탭)
+// 09a 이슈 / 결정 목록 (관리자) · 09g (관리자 아닌 멤버: 받은 요청 탭)
 // 거르기 · 정렬(결정 기한이 가까운 순) · 페이지는 서버(ISS-01)
 const IssueListPage = () => {
   const navigate = useNavigate();
@@ -235,7 +235,7 @@ const IssueListPage = () => {
       <PageTop gap={6}>
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-[26px] leading-normal font-semibold tracking-[-0.02em]">
-            이슈 · 결정
+            이슈 / 결정
           </h1>
           <CreateButton
             // 프로젝트가 정해져야 올릴 수 있음 (불러오는 중 · 기획서 없음)

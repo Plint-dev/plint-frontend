@@ -126,7 +126,7 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
         </p>
         {isNotFound ? (
           <Link to="/issues" className="text-[13px] font-medium text-primary">
-            이슈 · 결정 목록으로
+            이슈 / 결정 목록으로
           </Link>
         ) : (
           <Button variant="outline" onClick={() => void issueQuery.refetch()}>
@@ -287,7 +287,7 @@ const IssueDetailContent = ({ issueId }: { issueId: number }) => {
     <RefKnownContext.Provider value={knownRefs}>
       <div className="flex flex-col gap-6">
         <PageTop gap={6}>
-          <BackLink to="/issues">이슈 · 결정</BackLink>
+          <BackLink to="/issues">이슈 / 결정</BackLink>
 
           <div className="flex flex-col gap-1.5">
             {/* 번호 옆에 유형(상호 모순 등). AI가 찾은 이슈에만 있음 */}
