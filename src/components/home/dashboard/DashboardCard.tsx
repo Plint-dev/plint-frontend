@@ -31,17 +31,32 @@ export const DashboardCard = ({
   </section>
 );
 
-interface SummaryProps {
+export interface DashboardStat {
+  label: string;
   value: number;
-  text: string;
+  // 숫자 오른쪽에 붙는 칩 (지난주 비교 등)
+  extra?: ReactNode;
 }
 
-// 큰 숫자 + 설명 (26 건 · 지난주보다 4건 많아요)
-export const DashboardSummary = ({ value, text }: SummaryProps) => (
-  <p className="flex items-baseline gap-1.5 leading-normal">
-    <span className="text-[28px] font-bold">{value}</span>
-    <span className="text-[13px] text-fg-sub">{text}</span>
-  </p>
+// 이름 위 · 큰 숫자 아래, 칸 사이는 세로 구분선 (새 이슈 27건)
+export const DashboardStats = ({ items }: { items: DashboardStat[] }) => (
+  <dl className="flex items-stretch divide-x divide-line leading-normal">
+    {items.map((item) => (
+      <div
+        key={item.label}
+        className="flex min-w-0 flex-1 flex-col gap-1 px-6 first:pl-0 last:pr-0"
+      >
+        <dt className="text-[13px] text-fg-sub">{item.label}</dt>
+        <dd className="flex items-baseline gap-0.5">
+          <span className="text-[26px] leading-none font-bold tabular-nums">
+            {item.value}
+          </span>
+          <span className="text-sm font-medium text-fg-sub">건</span>
+          {item.extra}
+        </dd>
+      </div>
+    ))}
+  </dl>
 );
 
 interface EmptyProps {
