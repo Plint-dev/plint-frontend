@@ -1,6 +1,6 @@
 import {
   DashboardCard,
-  DashboardSummary,
+  DashboardStats,
 } from '@/components/home/dashboard/DashboardCard';
 import LineChart from '@/components/home/dashboard/LineChart';
 
@@ -33,10 +33,27 @@ interface WeeklyIssueCardProps {
   busyThreshold: number;
 }
 
-const diffText = (diff: number) => {
-  if (diff > 0) return `지난주보다 ${diff}건 많아요`;
-  if (diff < 0) return `지난주보다 ${-diff}건 적어요`;
-  return '지난주와 같아요';
+// 지난주와 비교한 칩 (↑ 지난주보다 17건). 늘면 빨강, 줄면 초록, 같으면 회색
+const WeekDiff = ({ diff }: { diff: number }) => {
+  const tone =
+    diff > 0
+      ? 'bg-danger-soft text-danger'
+      : diff < 0
+        ? 'bg-success-soft text-success'
+        : 'bg-secondary text-fg-sub';
+  const text =
+    diff > 0
+      ? `↑ 지난주보다 ${diff}건`
+      : diff < 0
+        ? `↓ 지난주보다 ${-diff}건`
+        : '지난주와 같아요';
+  return (
+    <span
+      className={`ml-2 self-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}
+    >
+      {text}
+    </span>
+  );
 };
 
 export const WeeklyIssueCard = ({
@@ -51,15 +68,23 @@ export const WeeklyIssueCard = ({
     <DashboardCard
       title="이번 주 이슈"
       aside={
-        <p className="flex shrink-0 items-center gap-1.5 text-xs leading-normal text-fg-sub">
-          <span aria-hidden="true" className="size-2 rounded-full bg-danger" />
-          {busyThreshold}건 이상 · 이슈 많은 날
-        </p>
+        <ul className="flex shrink-0 items-center gap-3 text-xs leading-normal text-fg-sub">
+          {/* 이 그래프는 팀 전체 프로젝트에서 하루에 생긴 이슈 수 */}
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-0.5 w-3.5 bg-primary" />팀
+            이슈
+          </li>
+        </ul>
       }
     >
-      <DashboardSummary
-        value={total}
-        text={`건 · ${diffText(total - lastWeekTotal)}`}
+      <DashboardStats
+        items={[
+          {
+            label: '새 이슈',
+            value: total,
+            extra: <WeekDiff diff={total - lastWeekTotal} />,
+          },
+        ]}
       />
       <LineChart
         days={points}
@@ -97,7 +122,7 @@ export const ProjectIssueCard = ({
 
   return (
     <DashboardCard
-      title={`${projectName} · 프로젝트 이슈`}
+      title={`${projectName} 이슈`}
       aside={
         <ul className="flex shrink-0 items-center gap-3 text-xs leading-normal text-fg-sub">
           <li className="flex items-center gap-1.5">
@@ -111,10 +136,30 @@ export const ProjectIssueCard = ({
         </ul>
       }
     >
-      <DashboardSummary
-        value={sum(created)}
-        text={`건 생김 · ${sum(resolved)}건 해결 · 미결 ${openCount}건`}
-      />
+      <div className="flex items-end justify-between gap-4">
+        <DashboardStats
+          items={[
+            {
+              label: '새 이슈',
+              value: sum(created),
+            },
+          ]}
+        />
+        {/* 해결 · 미결은 오른쪽에 작게 */}
+        <dl className="flex shrink-0 items-center gap-4 text-[13px] leading-normal">
+          {[
+            { label: '해결', value: sum(resolved) },
+            { label: '미결', value: openCount },
+          ].map((item) => (
+            <div key={item.label} className="flex items-center gap-1.5">
+              <dt className="flex items-center gap-1.5 text-fg-sub">
+                {item.label}
+              </dt>
+              <dd className="font-semibold tabular-nums">{item.value}건</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
       <LineChart
         days={points}
         {...chartScale([...created, ...resolved], 6)}
