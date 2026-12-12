@@ -6,10 +6,11 @@ import {
   IssuePreview,
   ReflectPreview,
 } from '@/components/landing/LandingPreview';
+import LandingGuides from '@/components/landing/LandingGuides';
 import Reveal from '@/components/landing/Reveal';
 import { cn } from '@/lib/cn';
 
-// 로그인 전 소개 화면. Figma '랜딩 시안' · 랜딩 H (B 히어로 + A 기능 + F 파란 CTA)
+// 로그인 전 소개 화면. Figma '랜딩 시안' · 랜딩 J (랜딩 H + 사용 가이드)
 // 화면 속 숫자 · 문구는 시안 예시 그대로 (확정 문구는 기획 확인 후)
 
 const CTA_CLASS =
@@ -57,6 +58,9 @@ const LandingPage = () => {
           aria-label="주요 메뉴"
           className="flex items-center gap-5 text-sm font-medium md:gap-7"
         >
+          <a href="#guide" className="text-fg-sub">
+            사용 가이드
+          </a>
           <Link to="/find-team" className="text-fg-sub">
             모집 공고
           </Link>
@@ -114,6 +118,8 @@ const LandingPage = () => {
             </div>
           ))}
         </section>
+
+        <LandingGuides />
 
         {/* 마감 CTA: 화면 끝까지 꽉 찬 파란 박스 (모서리 각짐) */}
         <section className="flex flex-col items-center gap-5 bg-primary-fill px-5 py-24 text-center text-on-primary-fill md:px-16">
